@@ -11,13 +11,13 @@
   const d = document;
   const SITE = (d.currentScript && d.currentScript.dataset.modo === 'site') || window.SUPORTE_MODO === 'site';
   const M = SITE ? {
-    chave: 'sp-site-', faq: '/suporte/faq-vendas.js?v=1', global: 'SuporteFAQVendas', fab: 'Fale com a gente', fabAria: 'Fale com a gente: dúvidas e atendimento',
-    tit: 'Fale com a gente', sub: 'Dúvidas sobre a Sua Escala 5x2', titChat: 'Atendimento', busca: 'Busque: preço, garantia, Pix, contador…',
-    conversar: 'Conversar com o atendimento', ola: 'Olá! Tire aqui suas dúvidas sobre a Sua Escala 5x2: como funciona, preço, garantia e a nova lei.',
+    chave: 'sp-site-', faq: '/suporte/faq-vendas.js?v=2', global: 'SuporteFAQVendas', fab: 'Fale com a gente', fabAria: 'Fale com a gente: dúvidas e atendimento',
+    tit: 'Fale com a gente', sub: 'Dúvidas sobre a Sua Escala 5x2', titChat: 'Atendimento', busca: 'Busque: preço, planos, Pix, contador…',
+    conversar: 'Conversar com o atendimento', ola: 'Olá! Tire aqui suas dúvidas sobre a Sua Escala 5x2: como funciona, planos, preço e a nova lei.',
     zapTexto: 'Uma pessoa da nossa equipe responde pelo WhatsApp. A mensagem já vai pronta com a sua dúvida.', zapBotao: 'Falar com uma pessoa no WhatsApp',
     mensagem: '/api/atendimento/mensagem', chamado: '/api/atendimento/chamado', max: 800,
   } : {
-    chave: 'sp-', faq: '/suporte/faq.js?v=1', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
+    chave: 'sp-', faq: '/suporte/faq.js?v=2', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
     tit: 'Ajuda', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Assistente', busca: 'Busque: trocar folga, férias, contador…',
     conversar: 'Conversar com o assistente', ola: 'Olá! Sou o assistente da Sua Escala 5x2. Escreva a sua dúvida sobre o app ou a nova lei.',
     zapTexto: 'Uma pessoa do suporte continua o atendimento pelo WhatsApp. A mensagem já vai pronta com o seu nome, a empresa e a dúvida.', zapBotao: 'Falar com o suporte no WhatsApp',
@@ -290,7 +290,7 @@
   function desenhaChat() {
     const corpo = painel.p.querySelector('#spCorpo');
     const inicio = `<div class="sp-m ass">${esc(M.ola)}</div>`;
-    const cta = SITE && msgs.some(m => m.de === 'assistente') && !ocupado ? `<a class="sp-btn cheio sp-cta" href="${esc(linkSite('/#preco'))}" data-link>Quero a Sua Escala 5x2 · R$ 97</a>` : '';
+    const cta = SITE && msgs.some(m => m.de === 'assistente') && !ocupado ? `<a class="sp-btn cheio sp-cta" href="${esc(linkSite('/#preco'))}" data-link>Ver os planos</a>` : '';
     corpo.innerHTML = `<div class="sp-chat" id="spChat" role="log" aria-label="Conversa com o assistente">${inicio}${msgs.map(m => `<div class="sp-m ${m.de === 'cliente' ? 'cli' : m.aviso ? 'aviso' : 'ass'}">${esc(m.texto)}</div>`).join('')}
       ${ocupado ? '<div class="sp-dig" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}
       ${cta}

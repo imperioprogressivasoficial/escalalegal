@@ -1,6 +1,6 @@
 # Sua Escala 5x2 — gerador de escala 5x2
 
-- `/`: página de vendas (R$ 97).
+- `/`: página de vendas (planos mensal R$ 19,90 e anual R$ 97).
 - `/app`: o app. A empresa monta equipes e funcionários, gera a escala 5x2, ajusta com um clique, imprime e copia para o WhatsApp.
 - `/obrigado`: página pós-compra (configure no checkout como "página de obrigado").
 - `/admin`: painel com clientes, liberação manual, link de acesso para mandar no WhatsApp e histórico de pagamentos.
@@ -52,13 +52,13 @@ O webhook entende **Kiwify, Hotmart, Eduzz, Cakto, Ticto, Clickmax** e qualquer 
 
    No final, ele mostra a senha do `/admin` e a URL do webhook.
 3. **Complete o `.env`** (`nano /opt/escalalegal/.env`):
-   - `CHECKOUT_URL`: link do pagamento.
+   - `CHECKOUT_URL_MENSAL` e `CHECKOUT_URL_ANUAL`: links de pagamento dos dois planos (`PRECO_MENSAL=19.90` e `PRECO_ANUAL=97` são os preços mostrados no site).
    - `SMTP_*`: e-mail que entrega o acesso. Na Hostinger: `smtp.hostinger.com`, porta `465`, com o e-mail e a senha da caixa.
    - `SUPORTE_WHATSAPP`: ex.: `5571999999999`.
 
    Depois rode de novo `bash deploy/instalar.sh`.
 4. **Na plataforma de pagamento:**
-   - **Webhook de vendas:** cole a URL que o instalador mostrou (`https://SEU_DOMINIO/api/webhook/pagamento?token=...`). Marque os eventos de compra aprovada, reembolso e chargeback.
+   - **Webhook de vendas:** cole a URL que o instalador mostrou (`https://SEU_DOMINIO/api/webhook/pagamento?token=...`). Marque os eventos de compra aprovada, assinatura renovada, assinatura cancelada, assinatura atrasada, reembolso e chargeback.
    - **Página de obrigado:** `https://SEU_DOMINIO/obrigado`.
 5. **Teste a liberação sem pagar:**
    ```bash

@@ -8,14 +8,18 @@ const { gerarEscala, SETORES } = require('./public/scheduler.js');
 const { interpretaPagamento } = require('./pagamento.js');
 const { criaFila, modelo } = require('./email.js');
 const Cadastro = require('./public/cadastro.js');
+const Planos = require('./planos.js');
 
 const {
   DATABASE_URL, SESSION_SECRET, ADMIN_USER = 'admin', ADMIN_PASS, WEBHOOK_TOKEN, N8N_WEBHOOK_URL, META_PIXEL_ID,
-  CHECKOUT_URL = '', LIBERAR_TUDO, PORT = 3000, DOMAIN, SUPORTE_WHATSAPP = '', TRUST_PROXY = '1', NODE_ENV,
-  PRECO = '97', COMISSAO_PERCENT = '0',
+  LIBERAR_TUDO, PORT = 3000, DOMAIN, SUPORTE_WHATSAPP = '', TRUST_PROXY = '1', NODE_ENV,
+  COMISSAO_PERCENT = '0',
 } = process.env;
-// indicação: o link de indicação só registra quem indicou. Comissão desligada (COMISSAO_PERCENT=0); se um dia ligar, paga COMISSAO_PERCENT % do PRECO por compra aprovada
-const VALOR_COMISSAO = Math.round((+String(PRECO).replace(',', '.') || 97) * (+COMISSAO_PERCENT || 0)) / 100;
+// planos: PRECO_MENSAL (19,90) e PRECO_ANUAL (97); links CHECKOUT_URL_MENSAL e CHECKOUT_URL_ANUAL (CHECKOUT_URL antigo = anual)
+const PLANOS = Planos.config(process.env);
+const CHECKOUT_URL = PLANOS.checkout.anual;
+// indicação: o link de indicação só registra quem indicou. Comissão desligada (COMISSAO_PERCENT=0); se um dia ligar, paga COMISSAO_PERCENT % do PRECO_ANUAL por compra aprovada
+const VALOR_COMISSAO = Math.round(PLANOS.anual * (+COMISSAO_PERCENT || 0)) / 100;
 const PRODUCAO = NODE_ENV === 'production';
 const APP_URL = (process.env.APP_URL || (DOMAIN ? `https://${DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/$/, '');
 // blog e gerador grátis no subdomínio (mesmo app, separado pelo Host): BLOG_DOMAIN ou blog.DOMAIN
@@ -123,10 +127,13 @@ function leSessao(req) {
   if (!id || !sig || !(+exp > Date.now()) || !iguais(sig, assina(`${id}.${ver}.${exp}`))) return null;
   return { id: +id, v: +ver };
 }
+const ACESSO_SQL = `(acesso_liberado and (acesso_ate is null or acesso_ate > now())) acesso_liberado,
+  (acesso_liberado and acesso_ate is not null and acesso_ate <= now()) vencido, acesso_ate, plano, plano_status`;
 const logado = erro(async (req, res, next) => {
   const s = leSessao(req);
   if (!s) return res.status(401).json({ erro: 'Entre na sua conta.' });
-  const { rows } = await q('select id, nome, empresa, email, whatsapp, acesso_liberado, sessao_v from usuarios where id=$1', [s.id]);
+  // acesso_liberado já vem "efetivo": plano vencido (acesso_ate passou) conta como não liberado; os dados continuam lidos e exportáveis
+  const { rows } = await q(`select id, nome, empresa, email, whatsapp, ${ACESSO_SQL}, sessao_v from usuarios where id=$1`, [s.id]);
   if (!rows[0] || rows[0].sessao_v !== s.v) return res.status(401).json({ erro: 'Entre na sua conta.' });
   req.u = rows[0]; next();
 });
@@ -202,33 +209,60 @@ async function registraIndicacao(email, comprador, codigo) {
   await q(`insert into comissoes (afiliado_id, comprador_email, valor) values ($1,$2,$3)
     on conflict (comprador_email) do update set status='devida', criado_em=now() where comissoes.status='cancelada'`, [af[0].id, email, VALOR_COMISSAO]);
 }
-async function liberarCompra({ email, nome, whatsapp, transacao, origem, ref }) {
-  await q(`insert into compras (email, origem, nome, transacao, whatsapp, status) values ($1,$2,$3,$4,$5,'aprovada')
+async function liberarCompra({ email, nome, whatsapp, transacao, origem, ref, plano = 'vitalicio', assinatura_id, valor, acesso_ate }) {
+  const agora = new Date();
+  const { rows: cr } = await q('select status, transacao, pedido_em, acesso_ate from compras where email=$1', [email]);
+  const { rows: ur } = await q('select * from usuarios where email=$1', [email]);
+  const c = cr[0], atual = ur[0];
+  const semFim = !!(atual && atual.acesso_liberado && !atual.acesso_ate && (!atual.plano || atual.plano === 'vitalicio')); // acesso sem vencimento (compra antiga)
+  // o mesmo pedido chegando duas vezes (approved + renewed, ou reenvio da plataforma) não soma dois períodos
+  const duplicado = plano !== 'vitalicio' && !!transacao && c?.transacao === transacao && c.status === 'aprovada' && c.pedido_em && agora - new Date(c.pedido_em) < 2 * 864e5;
+  let planoFinal = plano, ate;
+  if (acesso_ate !== undefined) ate = acesso_ate;
+  else if (plano === 'vitalicio') ate = null;
+  else if (semFim) { planoFinal = 'vitalicio'; ate = null; } // quem tem acesso sem vencimento não perde ao assinar
+  else if (duplicado) ate = atual?.acesso_ate || c?.acesso_ate || null;
+  else ate = Planos.novoVencimento(plano, atual?.acesso_liberado ? atual.acesso_ate : null, agora);
+  await q(`insert into compras (email, origem, nome, transacao, whatsapp, status, plano, acesso_ate, assinatura_id, plano_status, pedido_em, pedidos)
+    values ($1,$2,$3,$4,$5,'aprovada',$6,$7,$8,'ativa',now(), case when $4::text is null then '{}'::text[] else array[$4::text] end)
     on conflict (email) do update set status='aprovada', atualizado_em=now(), whatsapp=coalesce(nullif(excluded.whatsapp,''), compras.whatsapp),
-      transacao=coalesce(nullif(excluded.transacao,''), compras.transacao), nome=coalesce(nullif(excluded.nome,''), compras.nome)`,
-  [email, origem, nome || null, transacao || null, whatsapp || null]);
-  const { rows } = await q('select * from usuarios where email=$1', [email]);
-  let u = rows[0], novo = false, link = null;
+      transacao=coalesce(nullif(excluded.transacao,''), compras.transacao), nome=coalesce(nullif(excluded.nome,''), compras.nome),
+      plano=excluded.plano, acesso_ate=excluded.acesso_ate, assinatura_id=coalesce(nullif(excluded.assinatura_id,''), compras.assinatura_id),
+      plano_status='ativa', pedido_em=case when $4::text is null then compras.pedido_em else now() end,
+      pedidos=case when $4::text is null or $4::text = any(compras.pedidos) then compras.pedidos else array_append(compras.pedidos, $4::text) end`,
+  [email, origem, nome || null, transacao || null, whatsapp || null, planoFinal, ate, assinatura_id || null]);
+  let u = atual, novo = false, link = null;
   if (!u) {
     const r = await q(`insert into usuarios (nome, email, whatsapp, acesso_liberado, liberado_em, origem) values ($1,$2,$3,true,now(),$4)
       on conflict (email) do nothing returning *`, [nome || email.split('@')[0], email, whatsapp || null, origem]);
     if (r.rows[0]) { u = r.rows[0]; novo = true; } else u = (await q('select * from usuarios where email=$1', [email])).rows[0];
   }
-  const jaTinha = u.acesso_liberado && !novo;
-  if (!u.acesso_liberado) await q('update usuarios set acesso_liberado=true, liberado_em=now() where id=$1', [u.id]);
+  const venceuAntes = !!(u.acesso_ate && new Date(u.acesso_ate) <= agora);
+  const jaTinha = u.acesso_liberado && !novo && !venceuAntes;
+  await q(`update usuarios set acesso_liberado=true, liberado_em=case when acesso_liberado then coalesce(liberado_em, now()) else now() end,
+    plano=$2, acesso_ate=$3, assinatura_id=coalesce(nullif($4,''), assinatura_id), plano_status='ativa' where id=$1`, [u.id, planoFinal, ate, assinatura_id || '']);
   if (whatsapp && !u.whatsapp) await q('update usuarios set whatsapp=$1 where id=$2', [whatsapp, u.id]);
   if (origem !== 'manual') await registraIndicacao(email, u, ref).catch(e => console.error('indicação:', e.message));
   if (!jaTinha) {
     if (!u.senha_hash) link = await enviaBoasVindas(u);
     else await enviaLiberado(u);
-    if (origem !== 'manual') site.compraMeta({ email, nome: u.nome || nome, whatsapp: u.whatsapp, transacao }).catch(e => console.error('Meta:', e.message));
-    enviar(N8N_WEBHOOK_URL, { evento: 'compra_aprovada', nome: u.nome, email, whatsapp: u.whatsapp || null, conta_nova: novo, link_acesso: link || `${APP_URL}/app` });
+    if (origem !== 'manual') site.compraMeta({ email, nome: u.nome || nome, whatsapp: u.whatsapp, transacao, valor }).catch(e => console.error('Meta:', e.message));
+    enviar(N8N_WEBHOOK_URL, { evento: 'compra_aprovada', nome: u.nome, email, whatsapp: u.whatsapp || null, conta_nova: novo, plano: planoFinal, link_acesso: link || `${APP_URL}/app` });
+  } else if (!duplicado && planoFinal !== 'vitalicio') {
+    enviar(N8N_WEBHOOK_URL, { evento: 'assinatura_renovada', email, plano: planoFinal, acesso_ate: ate });
   }
-  return { usuario_id: u.id, conta_nova: novo, ja_estava_liberado: jaTinha, link };
+  return { usuario_id: u.id, conta_nova: novo, ja_estava_liberado: jaTinha, link, plano: planoFinal, acesso_ate: ate, ...(duplicado && { duplicado: true }) };
+}
+// cancelada / atrasada: não mexe no vencimento (quem pagou usa até o fim do período), só registra a situação
+async function marcaAssinatura(email, status) {
+  await q("update compras set plano_status=$2, atualizado_em=now() where email=$1 and plano in ('mensal','anual')", [email, status]);
+  const { rowCount } = await q("update usuarios set plano_status=$2 where email=$1 and plano in ('mensal','anual')", [email, status]);
+  return rowCount > 0;
 }
 
 // ---------- conta ----------
-app.get('/api/config', (_req, res) => res.json({ checkout: CHECKOUT_URL, setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: VALOR_COMISSAO }));
+const infoPlanos = () => ({ mensal: PLANOS.mensal, anual: PLANOS.anual, por_mes_anual: PLANOS.por_mes_anual, economia: PLANOS.economia, economia_pct: PLANOS.economia_pct });
+app.get('/api/config', (_req, res) => res.json({ checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: VALOR_COMISSAO }));
 
 app.post('/api/cadastro', limite(8), erro(async (req, res) => {
   const b = req.body || {};
@@ -255,6 +289,8 @@ app.post('/api/cadastro', limite(8), erro(async (req, res) => {
     const { rows } = await q(`insert into usuarios (nome, empresa, email, whatsapp, senha_hash, acesso_liberado, liberado_em, origem, ultimo_acesso)
       values ($1,$2,$3,$4,$5,$6, case when $6 then now() end, $7, now()) returning id, sessao_v`,
     [nome, empresa || null, email, whatsapp, await hashSenha(senha), !!compra[0], contador ? 'contador' : 'cadastro']);
+    if (compra[0]) await q(`update usuarios u set plano=c.plano, acesso_ate=c.acesso_ate, assinatura_id=c.assinatura_id, plano_status=c.plano_status
+      from compras c where c.email=u.email and u.id=$1`, [rows[0].id]);
     const ind = codigoInd('ind_' + limpa(b.ref, 20));
     if (ind) await q('update usuarios set indicado_por=(select id from usuarios where ref_codigo=$1 and id<>$2) where id=$2', [ind, rows[0].id]).catch(() => {});
     criaSessao(res, rows[0]);
@@ -309,7 +345,9 @@ app.get('/api/eu', logado, erro(async (req, res) => {
   const { rows } = await q(`select m.conta_id id, coalesce(c.empresa, c.nome) empresa, m.papel from membros m
     join usuarios c on c.id=m.conta_id where m.usuario_id=$1 order by c.empresa`, [u.id]);
   const { rows: o } = await q('select origem from usuarios where id=$1', [u.id]);
-  res.json({ ...u, acesso_liberado: u.acesso_liberado || LIBERAR_TUDO === '1', checkout: CHECKOUT_URL,
+  const plano = u.plano || (u.acesso_liberado || u.vencido ? 'vitalicio' : null);
+  res.json({ ...u, plano, acesso_liberado: u.acesso_liberado || LIBERAR_TUDO === '1', checkout: PLANOS.checkout[plano === 'mensal' || plano === 'anual' ? plano : 'anual'],
+    checkouts: PLANOS.checkout, planos: infoPlanos(),
     contador: o[0]?.origem === 'contador' || rows.some(r => r.papel === 'contador'),
     contas: [{ id: u.id, empresa: u.empresa || u.nome, papel: 'dono' }, ...rows] });
 }));
@@ -388,7 +426,7 @@ app.get('/api/cep/:cep', logado, limite(40), erro(async (req, res) => {
 }));
 
 // ---------- gestão: equipes, funcionários, escalas, ocorrências, acessos, relatórios ----------
-require('./gestao.js')({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, criaLink, fila, modelo, APP_URL, rodapeSuporte, VALOR_COMISSAO });
+require('./gestao.js')({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, CHECKOUTS: PLANOS.checkout, criaLink, fila, modelo, APP_URL, rodapeSuporte, VALOR_COMISSAO });
 
 // ---------- pagamento: webhook do checkout ----------
 // URL para colar na plataforma (Kiwify, Hotmart, Eduzz, Cakto, Ticto, Clickmax, n8n...):
@@ -419,16 +457,22 @@ app.post('/api/webhook/pagamento', express.urlencoded({ extended: true, limit: '
     await registra('liberar', { _extras: pedido.extras });
     return res.json({ ok: true, acao: 'liberar', extras: pedido.extras, extras_novos: novos });
   }
-  if (p.acao === 'ignorar') { await registra('ignorar'); return res.json({ ok: true, acao: 'ignorar', evento: p.evento }); }
+  if (p.acao === 'ignorar') {
+    // assinatura cancelada ou atrasada: o acesso segue até o vencimento já gravado (acesso_ate); só registramos a situação
+    const marcada = p.assinatura ? await marcaAssinatura(p.email, p.assinatura) : false;
+    await registra('ignorar', p.assinatura ? { _assinatura: p.assinatura } : undefined);
+    if (marcada && p.assinatura === 'cancelada') enviar(N8N_WEBHOOK_URL, { evento: 'assinatura_cancelada', email: p.email });
+    return res.json({ ok: true, acao: 'ignorar', evento: p.evento, ...(p.assinatura && { assinatura: p.assinatura, atualizada: marcada }) });
+  }
   if (p.acao === 'bloquear') {
-    const { rows } = await q('select transacao from compras where email=$1', [p.email]);
-    // só tira o acesso se o reembolso for da mesma compra (quando as duas têm código)
-    if (rows[0]?.transacao && p.transacao && rows[0].transacao !== p.transacao) {
+    const { rows } = await q('select transacao, pedidos from compras where email=$1', [p.email]);
+    // só tira o acesso se o reembolso for da mesma compra (quando as duas têm código). Em assinatura vale qualquer cobrança já registrada.
+    if (rows[0]?.transacao && p.transacao && rows[0].transacao !== p.transacao && !(rows[0].pedidos || []).includes(p.transacao)) {
       await registra('ignorar', { _motivo: 'reembolso de outra transação' });
       return res.json({ ok: true, acao: 'ignorar', motivo: 'outra transação' });
     }
-    await q("update compras set status='reembolsada', atualizado_em=now() where email=$1", [p.email]);
-    const { rowCount } = await q('update usuarios set acesso_liberado=false, liberado_em=null where email=$1', [p.email]);
+    await q("update compras set status='reembolsada', plano_status='reembolsada', acesso_ate=null, atualizado_em=now() where email=$1", [p.email]);
+    const { rowCount } = await q("update usuarios set acesso_liberado=false, liberado_em=null, acesso_ate=null, plano_status='reembolsada' where email=$1", [p.email]);
     await q("update comissoes set status='cancelada' where comprador_email=$1 and status='devida'", [p.email]);
     // bumps que vieram no mesmo pedido saem junto
     if (pedido.extras.length) await extrasMod.revogar(p.email, pedido.extras, p.transacao);
@@ -437,7 +481,8 @@ app.post('/api/webhook/pagamento', express.urlencoded({ extended: true, limit: '
     enviar(N8N_WEBHOOK_URL, { evento: 'compra_reembolsada', email: p.email });
     return res.json({ ok: true, acao: 'bloquear', conta_bloqueada: rowCount > 0 });
   }
-  const r = await liberarCompra({ email: p.email, nome: p.nome, whatsapp: p.whatsapp, transacao: p.transacao, origem: p.plataforma, ref: refDoPayload(req.body) || codigoInd(req.query.ref) });
+  const r = await liberarCompra({ email: p.email, nome: p.nome, whatsapp: p.whatsapp, transacao: p.transacao, origem: p.plataforma, plano: p.plano, assinatura_id: p.assinatura_id,
+    valor: p.plano === 'mensal' ? PLANOS.mensal : p.plano === 'anual' ? PLANOS.anual : undefined, ref: refDoPayload(req.body) || codigoInd(req.query.ref) });
   const extrasNovos = pedido.extras.length ? await extrasMod.liberar(p.email, pedido.extras, { transacao: p.transacao, origem: p.plataforma }) : [];
   await registra('liberar', pedido.extras.length ? { _extras: pedido.extras } : undefined);
   const { link, ...resto } = r;
@@ -524,7 +569,8 @@ app.put('/api/admin/meta', admin, erro(async (req, res) => {
 app.post('/api/admin/meta/teste', admin, erro(async (req, res) => res.json(await site.testeMeta(String(req.body?.codigo || '').replace(/[^\w]/g, '').slice(0, 40)))));
 app.get('/admin', admin, (_req, res) => res.sendFile(path.join(__dirname, 'views', 'admin.html')));
 app.get('/api/admin/clientes', admin, erro(async (_req, res) => {
-  const { rows } = await q(`select u.id, u.criado_em, u.nome, u.empresa, u.email, u.whatsapp, u.acesso_liberado, u.liberado_em,
+  const { rows } = await q(`select u.id, u.criado_em, u.nome, u.empresa, u.email, u.whatsapp, u.acesso_liberado, u.liberado_em, u.plano, u.acesso_ate, u.plano_status,
+    (u.acesso_liberado and u.acesso_ate is not null and u.acesso_ate <= now()) vencido,
     u.origem, u.ultimo_acesso, u.senha_hash is not null tem_senha,
     c.razao_social, c.cnpj, c.porte, c.segmento, c.cidade, c.uf, c.telefone, c.responsavel, c.responsavel_cargo,
     c.funcionarios_qtd, c.unidades_qtd, c.como_conheceu, c.como_conheceu_outro, c.cadastro_em,
@@ -536,19 +582,32 @@ app.get('/api/admin/clientes', admin, erro(async (_req, res) => {
   res.json(rows);
 }));
 app.patch('/api/admin/clientes/:id', admin, erro(async (req, res) => {
-  const liberar = !!req.body?.acesso_liberado;
+  const b = req.body || {};
   const { rows } = await q('select * from usuarios where id=$1', [+req.params.id || 0]);
   if (!rows[0]) return res.status(404).json({ erro: 'Cliente não encontrado.' });
-  if (liberar) await liberarCompra({ email: rows[0].email, nome: rows[0].nome, origem: 'manual' });
-  else await q('update usuarios set acesso_liberado=false, liberado_em=null where id=$1', [rows[0].id]);
+  const u = rows[0];
+  // estender: { estender: 'mensal' | 'anual' | 'vitalicio' | dias } soma o período a partir do maior entre hoje e o vencimento
+  if (b.estender !== undefined) {
+    const e = b.estender, dias = +e;
+    const agora = new Date(), base = u.acesso_liberado && u.acesso_ate && new Date(u.acesso_ate) > agora ? new Date(u.acesso_ate) : agora;
+    let plano = u.plano && u.plano !== 'vitalicio' ? u.plano : 'mensal', ate;
+    if (e === 'vitalicio') { plano = 'vitalicio'; ate = null; }
+    else if (e === 'mensal' || e === 'anual') { plano = e; ate = Planos.novoVencimento(e, base, agora); }
+    else if (dias > 0 && dias <= 3650) ate = Planos.somaDias(base, dias);
+    else return res.status(400).json({ erro: 'Informe mensal, anual, vitalicio ou um número de dias.' });
+    const r = await liberarCompra({ email: u.email, nome: u.nome, origem: 'manual', plano, acesso_ate: ate });
+    return res.json({ ok: true, plano: r.plano, acesso_ate: r.acesso_ate });
+  }
+  if (b.acesso_liberado) await liberarCompra({ email: u.email, nome: u.nome, origem: 'manual' }); // liberar à mão = sem vencimento
+  else await q("update usuarios set acesso_liberado=false, liberado_em=null where id=$1", [u.id]);
   res.json({ ok: true });
 }));
-// indicações: quanto cada afiliado tem a receber (só conta como liberado para pagar depois dos 7 dias de garantia)
+// indicações: quanto cada afiliado tem a receber (só conta como liberado para pagar depois de 7 dias em espera)
 app.get('/api/admin/indicacoes', admin, erro(async (_req, res) => {
   const { rows } = await q(`select u.id, u.nome, u.email, u.whatsapp, u.pix, u.ref_codigo,
       count(*) filter (where c.status<>'cancelada')::int vendas,
       coalesce(sum(c.valor) filter (where c.status='devida' and c.criado_em < now() - interval '7 days'), 0) liberado,
-      coalesce(sum(c.valor) filter (where c.status='devida' and c.criado_em >= now() - interval '7 days'), 0) na_garantia,
+      coalesce(sum(c.valor) filter (where c.status='devida' and c.criado_em >= now() - interval '7 days'), 0) em_espera,
       coalesce(sum(c.valor) filter (where c.status='paga'), 0) pago
     from comissoes c join usuarios u on u.id=c.afiliado_id group by u.id order by liberado desc, vendas desc`);
   res.json({ valor_por_venda: VALOR_COMISSAO, afiliados: rows });

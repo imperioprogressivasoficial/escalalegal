@@ -63,7 +63,7 @@
         <span class="mat-baixar">Baixar</span></a></li>`).join('');
       return `<article class="mat-card">${cab}<ul class="mat-lista">${itens}</ul></article>`;
     }
-    return `<article class="mat-card">${cab}<div class="mat-oferta"><div class="mat-preco">${reais(x.preco)}<small>pagamento único, acesso na hora</small></div>
+    return `<article class="mat-card">${cab}<div class="mat-oferta"><div class="mat-preco">${reais(x.preco)}<small>acesso na hora</small></div>
       <a class="mat-comprar" href="${esc(x.checkout)}" target="_blank" rel="noopener">${esc(QUERO[x.extra] || 'Quero este material')}</a></div></article>`;
   }
 

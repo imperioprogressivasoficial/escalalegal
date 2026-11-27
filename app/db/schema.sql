@@ -308,3 +308,15 @@ alter table equipes add column if not exists feriados_config jsonb not null defa
 alter table escalas add column if not exists feriados jsonb;
 -- escolha do aviso de cookies guardada na conta: quem já respondeu não vê o aviso de novo (outro aparelho, app na tela inicial)
 alter table usuarios add column if not exists cookies text;
+
+-- planos: mensal, anual ou vitalicio (compra antiga única, sem vencimento). acesso_ate nulo = sem vencimento
+alter table usuarios add column if not exists plano text;
+alter table usuarios add column if not exists acesso_ate timestamptz;
+alter table usuarios add column if not exists assinatura_id text;
+alter table usuarios add column if not exists plano_status text;
+alter table compras add column if not exists plano text;
+alter table compras add column if not exists acesso_ate timestamptz;
+alter table compras add column if not exists assinatura_id text;
+alter table compras add column if not exists plano_status text;
+alter table compras add column if not exists pedido_em timestamptz;
+alter table compras add column if not exists pedidos text[] not null default '{}';

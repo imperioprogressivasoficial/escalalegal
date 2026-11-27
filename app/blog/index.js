@@ -6,6 +6,8 @@ const path = require('path');
 const express = require('express');
 const Escala = require('../public/scheduler.js');
 const ARTIGOS = require('./artigos.js');
+const Planos = require('../planos.js');
+const PLANOS = Planos.config(process.env);
 
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
@@ -13,7 +15,7 @@ const slugDe = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const dataBr = d => `${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]} de ${d.slice(0, 4)}`;
 // atendimento (widget "Fale com a gente"): carrega depois da página, para não pesar no carregamento
-const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=4';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
+const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=5';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
 const palavras = h => String(h).replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 
 // Títulos do gerador que acompanham a palavra-chave do anúncio (?utm_term= ou ?kw=). Só textos fixos: nada do endereço vai para a página.
@@ -111,7 +113,7 @@ ${ATENDIMENTO}
   <div class="pago-txt"><p class="etq etq-claro">Sua Escala 5x2 completa</p>
     <h2 id="tPago-${meio}">Quer o mês inteiro, com os nomes, faltas, férias, envio pelo WhatsApp e acesso do contador?</h2>
     <ul><li>4 semanas prontas, refeitas sozinhas quando a equipe muda</li><li>Nome de cada pessoa, folga fixa e férias</li><li>Link para a equipe ver a folga no celular</li><li>PDF, Excel, Google Planilhas e imagem para o WhatsApp</li><li>Espaço do contador com o mês fechado</li></ul>
-    <a class="btn btn-amarelo" href="${pago(meio, campanha)}" data-pago>Conhecer por R$ 97</a></div>
+    <a class="btn btn-amarelo" href="${pago(meio, campanha)}" data-pago>Ver os planos</a></div>
   <img src="/img/iphone-escala.webp" width="675" height="1380" alt="Tela do app Sua Escala 5x2 com a escala da semana" loading="lazy" decoding="async">
 </aside>`;
   const blocoGerador = `<aside class="cta-g"><img src="/img/mascote.svg" width="64" height="76" alt="" loading="lazy"><div><h2>Monte a semana da sua equipe agora</h2><p>Grátis, sem cadastro, até 10 pessoas. 2 folgas para cada um e domingo em rodízio.</p><a class="btn" href="/gerador">Gerar escala 5x2 grátis</a></div></aside>`;
@@ -120,7 +122,7 @@ ${ATENDIMENTO}
   // ---------- gerador (início e /gerador) ----------
   const SET = Object.entries(Escala.SETORES);
   const FAQ_G = [
-    ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, por R$ 97.'],
+    ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, a partir de R$ ' + Planos.reais(PLANOS.mensal) + ' por mês.'],
     ['A escala sai dentro da nova lei?', 'Sai com 2 folgas por semana para cada pessoa, no máximo 8 horas por dia e as horas da semana dentro do limite da data (42h a partir de 15/12/2026 e 40h a partir de 15/12/2027). No comércio, o domingo de folga entra em rodízio para cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).'],
     ['Por que aparece "Caixa 1", "Caixa 2" e não o nome das pessoas?', 'A versão grátis não guarda nomes. Você imprime ou baixa a imagem e escreve os nomes à mão, ou usa a versão completa, onde cada pessoa tem o próprio nome e vê a folga pelo link.'],
     ['Posso usar para mais de uma semana?', 'A versão grátis gera uma semana por vez. Na semana seguinte o rodízio de domingo muda de pessoa, e quem controla isso é você. A versão completa monta as 4 semanas e segura o rodízio sozinha.'],

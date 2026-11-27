@@ -44,10 +44,10 @@ test('indicação vira comissão, reembolso cancela; empresa extra usa o acesso 
   r = (await chama('/api/indicacao', { cookie: a })).json;
   assert.equal(r.vendas, 1); assert.equal(+r.a_receber, ind.valor_por_venda);
 
-  // admin vê o afiliado (a comissão fica na garantia por 7 dias antes de liberar para pagar)
+  // admin vê o afiliado (a comissão fica em espera por 7 dias antes de liberar para pagar)
   const lista = (await chama('/api/admin/indicacoes', { h: adm })).json;
   const ana = lista.afiliados.find(x => x.email === `ana${id}@t.com`);
-  assert.equal(ana.vendas, 1); assert.equal(+ana.na_garantia, ind.valor_por_venda); assert.equal(+ana.liberado, 0);
+  assert.equal(ana.vendas, 1); assert.equal(+ana.em_espera, ind.valor_por_venda); assert.equal(+ana.liberado, 0);
   await pool.query("update comissoes set criado_em=now() - interval '8 days' where afiliado_id=$1", [ana.id]);
   const pg = (await chama(`/api/admin/indicacoes/${ana.id}/pagar`, { method: 'POST', h: adm })).json;
   assert.equal(pg.pagas, 1);

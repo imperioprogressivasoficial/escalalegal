@@ -15,27 +15,41 @@ const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10
 const PAPEL_NOME = { dono: 'Dono', gestor: 'Gestor', contador: 'Contador' };
 
 const { jornada } = require('./jornada.js');
-module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, criaLink, fila, modelo, APP_URL, rodapeSuporte, VALOR_COMISSAO = 0 }) {
+module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, CHECKOUTS = {}, criaLink, fila, modelo, APP_URL, rodapeSuporte, VALOR_COMISSAO = 0 }) {
   // ---------- conta e permissões ----------
   const naConta = erro(async (req, res, next) => {
     const cid = +req.get('x-conta') || req.u.id;
     if (cid === req.u.id) {
-      req.conta = { id: req.u.id, papel: 'dono', liberado: req.u.acesso_liberado || LIBERAR_TUDO === '1', empresa: req.u.empresa };
+      req.conta = { id: req.u.id, papel: 'dono', liberado: req.u.acesso_liberado || LIBERAR_TUDO === '1', empresa: req.u.empresa,
+        vencido: !!req.u.vencido, acesso_ate: req.u.acesso_ate, plano: req.u.plano };
       return next();
     }
-    const { rows } = await q(`select m.papel, u.acesso_liberado, u.empresa from membros m join usuarios u on u.id=m.conta_id
+    // acesso_liberado "efetivo": plano vencido (acesso_ate passou) conta como não liberado
+    const { rows } = await q(`select m.papel, (u.acesso_liberado and (u.acesso_ate is null or u.acesso_ate > now())) acesso_liberado,
+      (u.acesso_liberado and u.acesso_ate is not null and u.acesso_ate <= now()) vencido, u.acesso_ate, u.plano, u.empresa from membros m join usuarios u on u.id=m.conta_id
       where m.conta_id=$1 and m.usuario_id=$2`, [cid, req.u.id]);
     if (!rows[0]) return res.status(403).json({ erro: 'Você não tem acesso a esta empresa.', trocar_conta: true });
     const liberado = rows[0].papel === 'dono' ? req.u.acesso_liberado : rows[0].acesso_liberado; // empresa extra: vale o acesso de quem criou
-    req.conta = { id: cid, papel: rows[0].papel, liberado: liberado || LIBERAR_TUDO === '1', empresa: rows[0].empresa };
+    // empresa extra: o dono é membro da conta e vale o acesso (e o vencimento) de quem criou, que é o próprio req.u
+    const donoDaExtra = rows[0].papel === 'dono';
+    req.conta = { id: cid, papel: rows[0].papel, liberado: liberado || LIBERAR_TUDO === '1', empresa: rows[0].empresa,
+      vencido: donoDaExtra ? !!req.u.vencido : rows[0].vencido, acesso_ate: donoDaExtra ? req.u.acesso_ate : rows[0].acesso_ate, plano: donoDaExtra ? req.u.plano : rows[0].plano };
     next();
   });
   const edita = (req, res, next) => req.conta.papel === 'contador'
     ? res.status(403).json({ erro: 'Seu acesso é de consulta. Peça ao dono da empresa para fazer essa alteração.' }) : next();
   const soDono = (req, res, next) => req.conta.papel === 'dono'
     ? next() : res.status(403).json({ erro: 'Só o dono da empresa pode gerenciar os acessos.' });
+  // resposta quando o plano não está ativo: o app mostra a tela calma de renovação (vencido) ou de liberar o acesso
+  const avisoPlano = req => ({
+    vencido: !!req.conta.vencido, acesso_ate: req.conta.acesso_ate || null, plano: req.conta.plano || null,
+    checkout: CHECKOUTS[req.conta.plano === 'mensal' ? 'mensal' : 'anual'] || CHECKOUT_URL, checkouts: CHECKOUTS });
+  const semAcesso = req => ({
+    erro: req.conta.vencido ? 'O plano desta empresa venceu. Renove para voltar a gerar e ajustar escalas. Tudo o que você já fez continua salvo.'
+      : 'O acesso desta empresa ainda não foi liberado. Conclua o pagamento para gerar escalas.',
+    ...avisoPlano(req) });
   const pago = (req, res, next) => req.conta.liberado
-    ? next() : res.status(402).json({ erro: 'O acesso desta empresa ainda não foi liberado. Conclua o pagamento para gerar escalas.', checkout: CHECKOUT_URL });
+    ? next() : res.status(402).json(semAcesso(req));
   const L = [logado, naConta], LE = [logado, naConta, edita];
   const { notificar } = require('./notificacoes.js')({ app, q, erro, L });
   const foto = require('./foto.js')({ app, q, erro, logado });
@@ -302,7 +316,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (escala && !montada) escala = (await escalasComOcorrencias([escala]))[0];
     const semana = escala ? diasEntre(escala.inicio, seg) / 7 : null;
     const motivo = escala ? null : !fs.length ? 'sem_pessoas' : !req.conta.liberado ? 'nao_pago' : seg < segundaDe(hoje) ? 'passado' : 'sem_escala';
-    res.json({ inicio: seg, escala, semana, montada, motivo, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, checkout: CHECKOUT_URL });
+    res.json({ inicio: seg, escala, semana, montada, motivo, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, ...avisoPlano(req) });
   }));
   // refaz as semanas a partir de uma data (depois de lançar férias ou afastamento). Nunca mexe na semana em curso.
   app.post('/api/equipes/:id/refazer', LE, pago, minhaEquipe, limite(30), erro(async (req, res) => {
@@ -324,6 +338,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const { rows } = await client.query(`select s.*, e.nome equipe from escalas s join equipes e on e.id=s.equipe_id
         where s.id=$1 and e.usuario_id=$2 for update`, [+req.params.eid || 0, req.conta.id]);
       if (!rows[0]) { await client.query('rollback'); return res.status(404).json({ erro: 'Escala não encontrada.' }); }
+      if (!req.conta.liberado) { await client.query('rollback'); return res.status(402).json(semAcesso(req)); } // plano vencido: o ajuste espera a renovação
       const esc = rows[0], d = esc.dados;
       if (!Array.isArray(d[semana]?.[funcionario])) { await client.query('rollback'); return res.status(400).json({ erro: 'Célula inválida.' }); }
       const fid = esc.funcionarios[funcionario]?.id, data = somaDias(esc.inicio, semana * 7 + dia);
@@ -705,7 +720,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const inicio = dataValida(b.inicio) || proximaSegunda();
       escala = await gerarParaEquipe(req, eq, inicio, Math.max(1, Math.min(8, +b.semanas || 4)));
     }
-    res.json({ ok: true, equipe: eq, escala, liberado: req.conta.liberado, checkout: CHECKOUT_URL });
+    res.json({ ok: true, equipe: eq, escala, liberado: req.conta.liberado, ...avisoPlano(req) });
   }));
 
   // ---------- várias empresas na mesma conta ----------

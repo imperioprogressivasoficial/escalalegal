@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const Planos = require('./planos.js');
 
 module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, limite }) {
   const E = process.env;
@@ -30,7 +31,8 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   }
   const limpaCacheMeta = () => { capiCache = { t: '', em: 0 }; };
   const CAPI = PIXEL; // o navegador sempre manda o evento também para o servidor; o servidor só repassa se houver token
-  const PRECO = +String(E.PRECO || '97').replace(',', '.') || 97;
+  const PLANOS = Planos.config(E);
+  const PRECO = PLANOS.anual; // valor padrão dos eventos de conversão quando o plano não vem no corpo
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const zap = String(E.SUPORTE_WHATSAPP || '').replace(/\D/g, '');
 
@@ -45,7 +47,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   const linhaEmpresa = [esc(empresa.nome), empresa.cnpj && `CNPJ ${esc(empresa.cnpj)}`, empresa.cidade && esc(empresa.cidade)].filter(Boolean).join(' · ');
 
   // ---------- páginas com o cabeçalho completo ----------
-  const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=4';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
+  const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=5';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
   const PUB = path.join(__dirname, 'public');
   const PAGINAS = { '/': 'index.html', '/ajuda': 'ajuda.html', '/privacidade': 'privacidade.html', '/termos': 'termos.html', '/obrigado': 'obrigado.html' };
   const cache = new Map();
@@ -73,7 +75,11 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       .replace(/<html(\s|>)/, `<html data-se="${seg ? seg.MARCA : ''}"$1`)
       .replaceAll('{{EMPRESA_LINHA}}', linhaEmpresa).replaceAll('{{EMPRESA_NOME}}', esc(empresa.nome))
       .replaceAll('{{EMPRESA_CNPJ}}', empresa.cnpj ? `, CNPJ ${esc(empresa.cnpj)}` : '').replaceAll('{{CONTATO}}', contato)
-      .replaceAll('{{PRECO}}', PRECO.toFixed(2).replace('.', ',')).replaceAll('{{ANO}}', String(new Date().getFullYear())).replaceAll('{{SITE}}', APP_URL);
+      .replaceAll('{{PRECO_MENSAL}}', Planos.reais(PLANOS.mensal)).replaceAll('{{PRECO_ANUAL}}', Planos.reais(PLANOS.anual).replace(',00', ''))
+      .replaceAll('{{NUM_MENSAL}}', String(PLANOS.mensal)).replaceAll('{{NUM_ANUAL}}', String(PLANOS.anual))
+      .replaceAll('{{POR_MES}}', Planos.reais(PLANOS.por_mes_anual)).replaceAll('{{ECONOMIA}}', Planos.reais(PLANOS.economia)).replaceAll('{{ECONOMIA_PCT}}', String(PLANOS.economia_pct))
+      .replaceAll('{{CHECKOUT_MENSAL}}', esc(PLANOS.checkout.mensal)).replaceAll('{{CHECKOUT_ANUAL}}', esc(PLANOS.checkout.anual))
+      .replaceAll('{{ANO}}', String(new Date().getFullYear())).replaceAll('{{SITE}}', APP_URL);
     // atendimento (widget "Fale com a gente") na página de vendas, ajuda e obrigado: carrega depois da página
     if (['/', '/ajuda', '/obrigado'].includes(rota)) h = h.replace('</body>', `${ATENDIMENTO}\n</body>`);
     cache.set(arq, h);
@@ -87,7 +93,13 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Sua Escala 5x2', url: APP_URL + '/',
         applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, iOS', inLanguage: 'pt-BR',
         description: 'Responda umas perguntas e receba a escala 5x2 da sua empresa dentro da nova lei (EC 141/2026), em PDF, Excel, CSV, Google Planilhas ou no WhatsApp.',
-        image: APP_URL + '/img/og.png', offers: { '@type': 'Offer', price: PRECO.toFixed(2), priceCurrency: 'BRL', availability: 'https://schema.org/InStock' } },
+        image: APP_URL + '/img/og.png',
+        offers: [
+          { '@type': 'Offer', name: 'Plano mensal', price: PLANOS.mensal.toFixed(2), priceCurrency: 'BRL', url: APP_URL + '/#preco', availability: 'https://schema.org/InStock',
+            priceSpecification: { '@type': 'UnitPriceSpecification', price: PLANOS.mensal.toFixed(2), priceCurrency: 'BRL', billingDuration: 'P1M', billingIncrement: 1, unitCode: 'MON' } },
+          { '@type': 'Offer', name: 'Plano anual', price: PLANOS.anual.toFixed(2), priceCurrency: 'BRL', url: APP_URL + '/#preco', availability: 'https://schema.org/InStock',
+            priceSpecification: { '@type': 'UnitPriceSpecification', price: PLANOS.anual.toFixed(2), priceCurrency: 'BRL', billingDuration: 'P1Y', billingIncrement: 1, unitCode: 'ANN' } },
+        ] },
       { '@context': 'https://schema.org', '@type': 'Organization', name: empresa.nome, url: APP_URL + '/', logo: APP_URL + '/img/icone-512.png',
         ...(empresa.email && { email: empresa.email }) },
       ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq }] : []),
@@ -114,7 +126,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   });
   app.get('/llms.txt', (_req, res) => res.type('text/plain; charset=utf-8').send(`# Sua Escala 5x2
 
-> Sistema brasileiro que monta a escala de trabalho 5x2 das empresas dentro da nova lei (Emenda Constitucional 141/2026, que acabou com a escala 6x1). A pessoa responde umas perguntas (tipo de negócio, dias que abre, quantas pessoas precisa e quem trabalha) e a escala sai pronta. Preço: R$ ${PRECO.toFixed(2).replace('.', ',')}.
+> Sistema brasileiro que monta a escala de trabalho 5x2 das empresas dentro da nova lei (Emenda Constitucional 141/2026, que acabou com a escala 6x1). A pessoa responde umas perguntas (tipo de negócio, dias que abre, quantas pessoas precisa e quem trabalha) e a escala sai pronta. Planos: mensal R$ ${Planos.reais(PLANOS.mensal)} por mês, ou anual R$ ${Planos.reais(PLANOS.anual).replace(',00', '')} por ano (R$ ${Planos.reais(PLANOS.por_mes_anual)} por mês, economia de ${PLANOS.economia_pct}%).
 
 ## O que faz
 - Monta a escala 5x2: 2 folgas por semana para cada pessoa, nenhum dia abaixo do mínimo de pessoas, rodízio de domingo (no comércio, 1 domingo de folga a cada 3 semanas, Lei 10.101) e aviso de feriado trabalhado (pago em dobro ou com outra folga, Lei 605/49).
@@ -125,14 +137,14 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
 - Funciona no navegador e pode ser colocado na tela inicial do celular.
 
 ## Páginas
-- [Página de vendas](${APP_URL}/): o que é, preço e perguntas frequentes.
+- [Página de vendas](${APP_URL}/): o que é, planos e perguntas frequentes.
 - [Ajuda e a nova lei](${APP_URL}/ajuda): o que mudou, domingos, feriados, MEI e como funciona.
 - [Política de privacidade](${APP_URL}/privacidade)
-- [Termos de uso e reembolso](${APP_URL}/termos)
+- [Termos de uso](${APP_URL}/termos)
 
 ## Importante
 - É uma ferramenta de organização de escalas, sem vínculo com o governo. Não substitui o contador ou o advogado.
-- Garantia de 7 dias: reembolso integral se pedido dentro do prazo.
+- Os dois planos têm o mesmo acesso: escalas, unidades e empresas sem limite, contador e gerentes grátis e atualizações quando a lei mudar. Cancele quando quiser.
 `));
 
   // ---------- rastreio com aviso de cookies ----------
@@ -185,14 +197,14 @@ try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.
 
   // ---------- compra direto do servidor para a Meta (não perde venda por bloqueador de anúncio) ----------
   const h256 = v => crypto.createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex');
-  async function compraMeta({ email, nome, whatsapp, transacao }) {
+  async function compraMeta({ email, nome, whatsapp, transacao, valor }) {
     if (E.META_COMPRA_SERVIDOR !== '1') return;
     const CAPI = await tokenMeta(); if (!CAPI) return;
     const fone = String(whatsapp || '').replace(/\D/g, '');
     const corpo = { data: [{ event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), action_source: 'website',
       event_id: 'compra_' + (transacao || h256(email)).toString().slice(0, 60), event_source_url: APP_URL + '/obrigado',
       user_data: { em: [h256(email)], ...(fone && { ph: [h256(fone.length <= 11 ? '55' + fone : fone)] }), ...(nome && { fn: [h256(String(nome).split(' ')[0])] }) },
-      custom_data: { value: PRECO, currency: 'BRL', content_name: 'Sua Escala 5x2' } }],
+      custom_data: { value: valor || PRECO, currency: 'BRL', content_name: 'Sua Escala 5x2' } }],
       ...(E.META_TEST_EVENT_CODE && { test_event_code: E.META_TEST_EVENT_CODE }) };
     const r = await fetch(`https://graph.facebook.com/v21.0/${PIXEL}/events?access_token=${encodeURIComponent(CAPI)}`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(8000) });

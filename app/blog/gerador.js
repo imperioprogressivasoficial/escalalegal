@@ -233,7 +233,7 @@
       + '<p class="gratis-nota nao-imprime">Versão grátis: 1 semana, até 10 pessoas, sem nomes e nada fica salvo. A imagem sai com a marca "feito em ' + esc(form.dataset.site) + '".</p>'
       + '<aside class="pago nao-imprime" aria-labelledby="tPagoG"><div class="pago-txt"><p class="etq etq-claro">Sua Escala 5x2 completa</p><h2 id="tPagoG">Quer o mês inteiro, com os nomes, faltas, férias, envio pelo WhatsApp e acesso do contador?</h2>'
       + '<ul><li>4 semanas prontas, com o rodízio de domingo seguro</li><li>Nome de cada pessoa, folga fixa e férias</li><li>Link para a equipe ver a folga no celular</li><li>PDF, Excel, Google Planilhas e imagem para o WhatsApp</li><li>Espaço do contador com o mês fechado</li></ul>'
-      + '<a class="btn btn-amarelo" data-pago href="' + esc(window.linkPago ? linkPago(form.dataset.pago) : form.dataset.pago) + '">Conhecer por R$ 97</a></div>'
+      + '<a class="btn btn-amarelo" data-pago href="' + esc(window.linkPago ? linkPago(form.dataset.pago) : form.dataset.pago) + '">Ver os planos</a></div>'
       + '<img src="/img/iphone-escala.webp" width="675" height="1380" alt="Tela do app Sua Escala 5x2 com a escala da semana" loading="lazy" decoding="async"></aside>'
       + '<form class="g-email nao-imprime" id="gEmail" novalidate><h3>Quer receber esta escala por e-mail?</h3><p>Opcional: você não precisa disso para usar o gerador.</p>'
       + '<label for="gMail">Seu e-mail</label><input id="gMail" type="email" autocomplete="email" inputmode="email" required>'

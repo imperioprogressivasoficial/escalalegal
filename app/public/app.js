@@ -323,6 +323,7 @@ async function rota() {
   $('#principal').classList.toggle('larga', ['fechamento', 'contador', 'inicio'].includes(v) || (v === 'escala' && ['mes', 'semana', 'agenda'].includes(extra)));
   $('#principal').classList.toggle('quiz-pg', foco);
   document.body.classList.toggle('modo-foco', foco);
+  pintaAvisoPlano();
   document.body.classList.toggle('ini-escuro', v === 'inicio');
   window.scrollTo(0, 0);
   if (['inicio', 'escala', 'colaboradores', 'fechamento'].includes(v)) { await carregaJornada(); pintaAbas(v, extra); }
@@ -727,17 +728,63 @@ async function wizGerar() {
     const [r] = await Promise.all([api('/api/onboarding', {method: 'POST', body: {unidade, pessoas, setores, inicio: semanaInicial(), semanas: 4}}), espera]);
     conta = await api('/api/conta');
     gravar('unidade', r.equipe.id); await carregaEquipes();
-    if (!r.escala) return telaPagar(r.checkout);
+    if (!r.escala) return telaPagar();
     semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; ir('escala');
   } catch (err) {
     wz.i = perguntas().length - 1; wizDesenha(); $('#wzErro').textContent = err.message;
   }
 }
-function telaPagar(checkout) {
+function telaPagar() {
   $('#v-comecar').innerHTML = `<div class="vazio quiz-oi"><img src="/img/mascote.svg" alt=""><h1>Tudo pronto!</h1>
     <p>Sua equipe está salva. Falta só liberar o acesso para a escala aparecer.</p>
-    ${checkout ? `<a class="btn cheio" href="${esc(checkout)}" target="_blank" rel="noopener">Liberar por R$ 97</a>` : '<p class="dica">Fale com o suporte para liberar.</p>'}
+    ${botoesPlano() || '<p class="dica">Fale com o suporte para liberar.</p>'}
     <p class="dica">Depois de pagar, volte aqui.</p></div>`;
+}
+
+// ================= plano: mensal, anual ou acesso sem vencimento =================
+const reaisPlano = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(',00', '');
+// links de compra dos dois planos (o anual em destaque). Só o dono compra.
+function botoesPlano(comPlanoAtual) {
+  const c = eu?.checkouts, p = eu?.planos;
+  if (!c || !p || conta?.papel !== 'dono') return '';
+  const atualMensal = comPlanoAtual && conta?.plano === 'mensal';
+  return `<div class="planos-bt"><a class="btn cheio" href="${esc(c.anual)}" target="_blank" rel="noopener">Plano anual: ${reaisPlano(p.anual)} por ano</a>
+    <small>${reaisPlano(p.por_mes_anual)} por mês. Você economiza ${reaisPlano(p.economia)}.</small>
+    <a class="btn sec cheio" href="${esc(c.mensal)}" target="_blank" rel="noopener">Plano mensal: ${reaisPlano(p.mensal)} por mês${atualMensal ? ' (o seu atual)' : ''}</a></div>`;
+}
+// aviso calmo no topo quando o plano venceu: o que já foi feito continua salvo e pode ser baixado
+function pintaAvisoPlano() {
+  let el = $('#avisoPlano');
+  const mostrar = conta?.vencido && !document.body.classList.contains('modo-foco');
+  if (!mostrar) { el?.remove(); return; }
+  if (!el) { el = document.createElement('aside'); el.id = 'avisoPlano'; el.className = 'aviso amarelo aviso-plano'; el.setAttribute('role', 'status'); $('#principal').prepend(el); }
+  const dono = conta.papel === 'dono';
+  el.innerHTML = `<b>Seu plano venceu em ${br(conta.acesso_ate)}.</b> <span>${dono
+    ? 'Renove para voltar a gerar e ajustar escalas. Tudo o que você já montou continua salvo e pode ser baixado.'
+    : 'Peça ao dono da empresa para renovar. Tudo o que já foi montado continua salvo e pode ser baixado.'}</span>${dono ? botoesPlano(true) : ''}`;
+}
+// Minha conta: plano, vencimento e como trocar ou cancelar
+function pintaPlano() {
+  const el = $('#mcPlano'); if (!el) return;
+  const pl = eu.plano, p = eu.planos || {};
+  if (!pl) { el.classList.add('hide'); return; }
+  el.classList.remove('hide');
+  const nome = pl === 'anual' ? `Anual, ${reaisPlano(p.anual)} por ano` : pl === 'mensal' ? `Mensal, ${reaisPlano(p.mensal)} por mês` : 'Acesso sem vencimento';
+  const ate = eu.acesso_ate ? br(eu.acesso_ate) : '';
+  let sit = '';
+  if (pl !== 'vitalicio') {
+    if (eu.vencido) sit = `<p class="plano-sit aviso-fraco">Seu plano venceu em ${ate}. Renove para voltar a gerar e ajustar escalas.</p>`;
+    else if (eu.plano_status === 'cancelada') sit = `<p class="plano-sit">Assinatura cancelada. Você continua com acesso até ${ate}.</p>`;
+    else if (eu.plano_status === 'atrasada') sit = `<p class="plano-sit aviso-fraco">Pagamento em atraso. Regularize para não perder o acesso em ${ate}.</p>`;
+    else sit = `<p class="plano-sit">Acesso até ${ate}. A renovação é automática, pelo mesmo preço.</p>`;
+  } else sit = '<p class="plano-sit">Seu acesso não tem data para acabar e inclui as atualizações da lei.</p>';
+  const renovar = pl !== 'vitalicio' && (eu.vencido || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada')
+    ? `<a class="btn cheio" style="margin-top:10px" href="${esc(eu.checkouts[pl])}" target="_blank" rel="noopener">${eu.plano_status === 'atrasada' ? 'Regularizar pagamento' : 'Renovar meu plano'}</a>` : '';
+  const trocar = pl === 'mensal' && eu.checkouts
+    ? `<p style="margin-top:10px"><a href="${esc(eu.checkouts.anual)}" target="_blank" rel="noopener">Trocar para o anual e economizar ${reaisPlano(p.economia)}</a></p>` : '';
+  const cancelar = pl !== 'vitalicio' && eu.plano_status !== 'cancelada'
+    ? '<p class="dica">Para cancelar, responda o e-mail da compra ou fale com o suporte. Você usa até o fim do período pago.</p>' : '';
+  el.innerHTML = `<h3>Seu plano</h3><p class="plano-nome"><b>${nome}</b></p>${sit}${renovar}${trocar}${cancelar}`;
 }
 
 // ================= escala (tela principal) =================
@@ -789,7 +836,9 @@ async function telaEscala() {
   if (!r.escala) {
     const m = {
       sem_pessoas: `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Cadastre os colaboradores</h2><p>Com os colaboradores cadastrados, a escala é gerada na hora.</p>${podeEditar() ? '<button class="btn" data-ir="colaboradores">Cadastrar colaboradores</button>' : ''}</div>`,
-      nao_pago: `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Falta liberar o acesso</h2><p>Sua equipe está salva. Libere e a escala aparece na hora.</p>${r.checkout && conta.papel === 'dono' ? `<a class="btn cheio" href="${esc(r.checkout)}" target="_blank" rel="noopener">Liberar por R$ 97</a>` : '<p class="dica">O dono da empresa precisa liberar o acesso.</p>'}</div>`,
+      nao_pago: conta.vencido
+        ? `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Seu plano venceu em ${br(conta.acesso_ate)}</h2><p>Renove e a escala volta na hora. Sua equipe e o que você já montou continuam salvos.</p>${botoesPlano(true) || '<p class="dica">O dono da empresa precisa renovar o plano.</p>'}</div>`
+        : `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Falta liberar o acesso</h2><p>Sua equipe está salva. Libere e a escala aparece na hora.</p>${botoesPlano() || '<p class="dica">O dono da empresa precisa liberar o acesso.</p>'}</div>`,
       passado: '<div class="vazio"><h2>Sem escala nesta semana</h2><p>Essa semana já passou e não tinha escala no sistema.</p></div>',
       sem_escala: `<div class="vazio"><h2>Sem escala nesta semana</h2><p>${podeEditar() ? 'Não foi possível gerar esta semana. Se a competência já foi fechada, reabra em Fechamento.' : 'A empresa ainda não montou a escala desta semana.'}</p></div>`,
     };
@@ -1343,7 +1392,7 @@ $('#formEmpresa').onsubmit = async e => {
 };
 
 // ================= minha conta =================
-function telaConta() { pintaAvatares(); $('#contaEmail').textContent = eu.email; $('#mcNome').value = eu.nome || ''; $('#mcZap').value = eu.whatsapp || ''; }
+function telaConta() { pintaAvatares(); pintaPlano(); $('#contaEmail').textContent = eu.email; $('#mcNome').value = eu.nome || ''; $('#mcZap').value = eu.whatsapp || ''; }
 $('#formConta').onsubmit = async e => {
   e.preventDefault();
   try { await api('/api/eu', {method: 'PUT', body: {nome: $('#mcNome').value, whatsapp: $('#mcZap').value}}); eu = await api('/api/eu'); toast('Salvo.'); } catch (err) { toast(err.message); }

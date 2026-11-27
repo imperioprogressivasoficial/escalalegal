@@ -39,7 +39,7 @@ module.exports = function suporte({ app, q, erro, limpa, logado, limite, admin, 
     const cid = +req.get('x-conta') || req.u.id;
     let papel = 'dono', empresa = req.u.empresa, liberado = req.u.acesso_liberado;
     if (cid !== req.u.id) {
-      const { rows } = await q(`select m.papel, u.empresa, u.acesso_liberado from membros m join usuarios u on u.id=m.conta_id
+      const { rows } = await q(`select m.papel, u.empresa, (u.acesso_liberado and (u.acesso_ate is null or u.acesso_ate > now())) acesso_liberado from membros m join usuarios u on u.id=m.conta_id
         where m.conta_id=$1 and m.usuario_id=$2`, [cid, req.u.id]);
       if (!rows[0]) return res.status(403).json({ erro: 'Você não tem acesso a esta empresa.' });
       papel = rows[0].papel; empresa = rows[0].empresa;
@@ -113,7 +113,7 @@ module.exports = function suporte({ app, q, erro, limpa, logado, limite, admin, 
     const jor = await jornada(q, req.sup.conta_id, req.sup.papel).catch(() => null);
     let r = await perguntaN8n({
       modo: 'suporte', conversa_id: `u${req.u.id}-${conversa_id}`, mensagem,
-      contexto: { nome: req.u.nome || '', empresa: req.sup.empresa, papel: req.sup.papel, tela: TELA(b.tela) || 'inicio', acesso: req.sup.liberado ? 'pago e liberado' : 'pagamento pendente',
+      contexto: { nome: req.u.nome || '', empresa: req.sup.empresa, papel: req.sup.papel, tela: TELA(b.tela) || 'inicio', acesso: req.sup.liberado ? 'pago e liberado' : req.u.vencido ? 'plano vencido, precisa renovar' : 'pagamento pendente', plano: !req.u.plano || req.u.plano === 'vitalicio' ? (req.u.acesso_liberado ? 'sem vencimento' : '') : req.u.plano, plano_vence_em: req.u.acesso_ate ? new Date(req.u.acesso_ate).toISOString().slice(0, 10) : '',
         ...(jor && { etapa: jor.etapa, proximo_passo: jor.proximo ? { titulo: jor.proximo.tit, botao: jor.proximo.btn, tela: jor.proximo.ir } : null, jornada: resumoJornada(jor) }) },
     });
     if (!r) r = { resposta: 'O assistente não está disponível agora. Fale com o suporte no WhatsApp: uma pessoa responde por lá.', resolvido: false, escalar: true, resumo: '', indisponivel: true };

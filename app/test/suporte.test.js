@@ -46,7 +46,7 @@ test('assistente, limite, chamados e /admin', { skip: pular }, async t => {
       if (/quebrado/.test(b.mensagem)) { res.writeHead(500); return res.end('erro'); }
       const escalar = /sumiu|ajuda humana/.test(b.mensagem);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      if (b.modo === 'vendas') return res.end(JSON.stringify({ resposta: 'Custa R$ 97, com 7 dias de garantia.', resolvido: !escalar, escalar, resumo: escalar ? 'Visitante quer condição especial' : '' }));
+      if (b.modo === 'vendas') return res.end(JSON.stringify({ resposta: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97.', resolvido: !escalar, escalar, resumo: escalar ? 'Visitante quer condição especial' : '' }));
       res.end(JSON.stringify(/lista/.test(b.mensagem)
         ? [{ output: { resposta: 'Formato em lista.', resolvido: true, escalar: false, resumo: '' } }]
         : { resposta: escalar ? 'Vou chamar o suporte.' : 'Na Escala, toque no nome da pessoa.', resolvido: !escalar, escalar, resumo: escalar ? 'Escala sumiu da tela' : '' }));
@@ -104,7 +104,7 @@ test('assistente, limite, chamados e /admin', { skip: pular }, async t => {
   assert.equal(ultimo.headers['x-suporte-token'], 'token-do-n8n');
   assert.equal(ultimo.body.conversa_id, `u${eu.id}-conversa-um-123`);
   const { etapa, proximo_passo, jornada, ...ctx } = ultimo.body.contexto;
-  assert.deepEqual(ctx, { nome: 'Maria Suporte', empresa: 'Mercado da Maria', papel: 'dono', tela: 'escala/semana', acesso: 'pago e liberado' });
+  assert.deepEqual(ctx, { nome: 'Maria Suporte', empresa: 'Mercado da Maria', papel: 'dono', tela: 'escala/semana', acesso: 'pago e liberado', plano: 'sem vencimento', plano_vence_em: '' });
   // a IA recebe onde a empresa está na jornada (lido do banco): conta nova, sem unidade, começa pelo cadastro
   assert.equal(etapa, 'cadastro'); assert.equal(proximo_passo.tela, 'cadastro');
   assert.match(jornada, /unidades: 0; colaboradores: 0; escala gerada: não/);
@@ -183,7 +183,7 @@ test('assistente, limite, chamados e /admin', { skip: pular }, async t => {
   let n = recebidos.length;
   r = await chama('/api/atendimento/mensagem', { method: 'POST', headers: site, body: { conversa_id: 'visita-um-123', mensagem: 'Quanto custa?', pagina: '/blog/escala-5x2', website: '' } });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { resposta: 'Custa R$ 97, com 7 dias de garantia.', resolvido: true, escalar: false, resumo: '' });
+  assert.deepEqual(r.json, { resposta: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97.', resolvido: true, escalar: false, resumo: '' });
   assert.equal(recebidos.length, n + 1);
   assert.deepEqual(recebidos.at(-1).body, { modo: 'vendas', conversa_id: 'site-visita-um-123', mensagem: 'Quanto custa?', contexto: { pagina: '/blog/escala-5x2' } });
   assert.equal(recebidos.at(-1).headers['x-suporte-token'], 'token-do-n8n');

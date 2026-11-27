@@ -45,7 +45,7 @@ fi
 # lê do .env sem executar nada (valores podem ter espaço, como o SMTP_FROM)
 le() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^["'"'"']//' -e 's/["'"'"']$//' || true; }
 DOMAIN=$(le DOMAIN); APP_PORT=$(le APP_PORT); ADMIN_USER=$(le ADMIN_USER); ADMIN_PASS=$(le ADMIN_PASS)
-WEBHOOK_TOKEN=$(le WEBHOOK_TOKEN); SMTP_HOST=$(le SMTP_HOST); CHECKOUT_URL=$(le CHECKOUT_URL)
+WEBHOOK_TOKEN=$(le WEBHOOK_TOKEN); SMTP_HOST=$(le SMTP_HOST); CHECKOUT_URL=$(le CHECKOUT_URL); CHECKOUT_URL_ANUAL=$(le CHECKOUT_URL_ANUAL)
 [ -n "$DOMAIN" ] || { vermelho "DOMAIN vazio no .env"; exit 1; }
 mkdir -p backups
 
@@ -119,5 +119,5 @@ else # rodando pelo GitHub Actions: o log é público, não mostra segredos
   echo "Webhook compra:  https://$DOMAIN/api/webhook/pagamento?token=(WEBHOOK_TOKEN do .env)"
 fi
 [ -n "${SMTP_HOST:-}" ] || amarelo "Falta configurar o e-mail (SMTP_* no .env) para o acesso chegar sozinho ao comprador."
-[ -n "${CHECKOUT_URL:-}" ] || amarelo "Falta o CHECKOUT_URL no .env (link de pagamento)."
+[ -n "${CHECKOUT_URL:-}${CHECKOUT_URL_ANUAL:-}" ] || amarelo "Sem CHECKOUT_URL_MENSAL e CHECKOUT_URL_ANUAL no .env: valem os links padrão dos dois planos."
 echo "Depois de editar o .env, rode de novo: bash deploy/instalar.sh"

@@ -5,9 +5,15 @@
 //   liberar  -> compra aprovada: cria/libera a conta e envia o acesso
 //   bloquear -> reembolso ou chargeback: tira o acesso
 //   ignorar  -> boleto gerado, Pix pendente, carrinho abandonado, recusado etc.
+// Assinatura (Kiwify: subscription_canceled, subscription_late, subscription_renewed...):
+//   assinatura -> 'cancelada' | 'atrasada' | null (esses eventos viram 'ignorar' para o acesso: o vencimento manda)
+//   plano      -> 'mensal' | 'anual' | 'vitalicio' (compra antiga de R$ 97 única ou corpo sem dados de assinatura)
+const { ID_PRODUTO_ANTIGO, ID_PRODUTO_ASSINATURA } = require('./planos.js');
 
 const PALAVRAS_BLOQUEIO = /refund|reembols|charge_?d?_?back|estorn|disput/i;
-const PALAVRAS_APROVADO = /approv|aprovad|(?<![a-z])paid|(?<![a-z])pag[oa](?![a-z])|(?<![a-z])complete|conclu[ií]d|succeed|authoriz|autoriz|venda_realizada/i;
+const PALAVRAS_CANCELADA = /cancel/i;
+const PALAVRAS_ATRASADA = /(?<![a-z])(late|overdue|past_?due|unpaid_?sub)(?![a-z])|atrasad|inadimpl/i;
+const PALAVRAS_APROVADO = /renew|renov|approv|aprovad|(?<![a-z])paid|(?<![a-z])pag[oa](?![a-z])|(?<![a-z])complete|conclu[ií]d|succeed|authoriz|autoriz|venda_realizada/i;
 
 function pega(obj, caminho) {
   return caminho.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -43,6 +49,52 @@ function detectaPlataforma(b, headers = {}) {
   return b.plataforma || b.origem || 'checkout';
 }
 
+// ---------- plano (mensal, anual ou o antigo de R$ 97 único) ----------
+const texto = v => (v != null && typeof v !== 'object') ? String(v).toLowerCase() : '';
+function periodoDe(v) {
+  const t = texto(v).trim();
+  if (!t) return null;
+  if (/anu(?!l[a-z])|annual|anual|year|(?<![a-z])ano(?![a-z])|12|365|360/.test(t)) return 'anual';
+  if (/mensal|month|mes(?![a-z])|mês|(?<![0-9])(1|30|31)(?![0-9])/.test(t)) return 'mensal';
+  return null;
+}
+function valorDe(b) {
+  for (const c of ['Commissions.product_base_price', 'product_base_price', 'Commissions.charge_amount', 'charge_amount', 'data.purchase.price.value',
+    'data.purchase.full_price.value', 'valor', 'amount', 'price', 'data.amount']) {
+    let n = +String(pega(b, c) ?? '').replace(',', '.');
+    if (!Number.isFinite(n) || n <= 0) continue;
+    if (n >= 1000 || (Number.isInteger(n) && n >= 1990 && /charge|base/.test(c))) n /= 100; // Kiwify manda em centavos
+    return n;
+  }
+  return null;
+}
+function dataDe(v) {
+  if (!v) return null;
+  const d = new Date(String(v).replace(' ', 'T'));
+  return Number.isNaN(+d) ? null : d;
+}
+function classificaPlano(b) {
+  const sub = [b.Subscription, b.subscription, b.data?.subscription, b.assinatura].find(x => x && typeof x === 'object') || {};
+  const plan = [sub.plan, sub.plano, b.plan, b.data?.plan].find(x => x && typeof x === 'object') || {};
+  const produto = texto(primeiro(b, ['Product.product_id', 'product_id', 'data.product.id', 'produto_id', 'data.purchase.product.id'])).trim();
+  const assinatura_id = (primeiro(b, ['Subscription.id', 'subscription_id', 'subscription.id', 'data.subscription.id', 'assinatura.id', 'assinatura_id']) || '').slice(0, 120);
+  const proximo = dataDe(sub.next_payment || sub.nextPayment || sub.proximo_pagamento || b.next_payment);
+  const valor = valorDe(b);
+  const temAssinatura = !!(assinatura_id || Object.keys(sub).length || Object.keys(plan).length || produto === ID_PRODUTO_ASSINATURA
+    || texto(b.product_type) === 'subscription' || typeof b.plano === 'string' || typeof b.plan === 'string');
+  if (produto === ID_PRODUTO_ANTIGO) return { plano: 'vitalicio', assinatura_id: '', proximo: null, valor };
+  if (!temAssinatura) return { plano: valor && valor < 30 ? 'mensal' : 'vitalicio', assinatura_id: '', proximo: null, valor };
+  let periodo = periodoDe(plan.frequency) || periodoDe(plan.name) || periodoDe(plan.nome) || periodoDe(plan.interval) || periodoDe(sub.frequency)
+    || periodoDe(typeof b.plano === 'string' ? b.plano : '') || periodoDe(typeof b.plan === 'string' ? b.plan : '');
+  if (!periodo && valor) periodo = valor >= 50 && valor <= 150 ? 'anual' : valor < 30 ? 'mensal' : null;
+  if (!periodo && proximo) {
+    const ini = dataDe(sub.start_date || sub.created_at || b.approved_date || b.created_at) || new Date();
+    const dias = (proximo - ini) / 864e5;
+    if (dias > 200) periodo = 'anual'; else if (dias > 0) periodo = 'mensal';
+  }
+  return { plano: periodo || 'mensal', assinatura_id, proximo, valor, incerto: !periodo };
+}
+
 function interpretaPagamento(body, headers = {}) {
   const b = body && typeof body === 'object' ? body : {};
 
@@ -74,13 +126,16 @@ function interpretaPagamento(body, headers = {}) {
   const evento = sinais.join(' ').slice(0, 200);
   const plataforma = String(detectaPlataforma(b, headers)).slice(0, 40);
 
-  let acao;
+  let acao, assinatura = null;
   if (PALAVRAS_BLOQUEIO.test(evento)) acao = 'bloquear';
+  else if (PALAVRAS_CANCELADA.test(evento)) { acao = 'ignorar'; assinatura = 'cancelada'; }
+  else if (PALAVRAS_ATRASADA.test(evento)) { acao = 'ignorar'; assinatura = 'atrasada'; }
   else if (PALAVRAS_APROVADO.test(evento)) acao = 'liberar';
   else if (!sinais.length) acao = 'liberar'; // JSON simples { "email": "..." } (n8n, painel, testes)
   else acao = 'ignorar';
 
-  return { acao, email, nome, whatsapp, transacao, evento, plataforma };
+  const pl = classificaPlano(b);
+  return { acao, email, nome, whatsapp, transacao, evento, plataforma, assinatura, ...pl };
 }
 
-module.exports = { interpretaPagamento };
+module.exports = { interpretaPagamento, classificaPlano };
