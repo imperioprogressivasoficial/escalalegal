@@ -1080,6 +1080,16 @@ body:not(.modo-foco) .btn-menu{height:46px}.btn-sino{width:46px;height:46px}
 .ag-legenda button{color:color-mix(in srgb,var(--forte) 72%,#000)}
 :root[data-tema="escuro"] .ag-cab em{color:var(--amarelo-tx)}
 @media(prefers-color-scheme:dark){:root[data-tema="auto"] .ag-cab em{color:var(--amarelo-tx)}}
+/* padronização do celular: uma escala só de títulos, botões e campos (tudo um pouco menor, igual em todas as telas) */
+@media(max-width:700px){
+ h1,.quiz-q h1,.nf-oi h1,.prox-txt h1{font-size:1.5rem!important;line-height:1.15}
+ h2,.prox-txt h2{font-size:1.2rem!important;line-height:1.2}
+ .btn:not(.pq),.q-continuar{min-height:50px!important;padding-top:12px;padding-bottom:12px;font-size:1rem!important;border-radius:12px}
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select{min-height:48px;padding-top:11px;padding-bottom:11px}
+ .quiz-card{padding-left:18px;padding-right:18px}
+ h3{font-size:1.05rem}
+ body{padding-bottom:92px}
+}
 </style>
 </head>
 <body>
@@ -1380,7 +1390,7 @@ body:not(.modo-foco) .btn-menu{height:46px}.btn-sino{width:46px;height:46px}
 <script src="/extras.js?v=36"></script>
 <script src="/inicio.js?v=38"></script>
 <script src="/extras-materiais.js?v=37"></script>
-<script src="/app.js?v=43"></script>
+<script src="/app.js?v=44"></script>
 <script src="/suporte.js?v=5" defer></script>
 </body>
 </html>

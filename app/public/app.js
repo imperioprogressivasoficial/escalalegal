@@ -252,7 +252,7 @@ async function trocaUnidade(id) {
 $('#selUnidade').onchange = () => trocaUnidade(+$('#selUnidade').value);
 
 // rotas: #inicio #escala[/semana|pessoa|mes|publicar] #colaboradores[/ausencias] #fechamento[/contabilidade] #mais #funcionamento #unidades #empresa #conta #aula #materiais #comecar #contador
-window.onhashchange = () => rota();
+window.onhashchange = () => { const d = $('#folha'); if (d && d.open && !/^#?escala\/publicar/.test(location.hash)) d.close(); rota(); };
 const ir = h => { if (location.hash === '#' + h) rota(); else location.hash = h; };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); if ($('#folha').open) fechaFolha(); ir(b.dataset.ir); if (b.dataset.foco) setTimeout(() => { const x = document.getElementById(b.dataset.foco); if (x) { x.scrollIntoView({block: 'center'}); x.focus({preventScroll: true}); } }, 300); }
