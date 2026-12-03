@@ -1192,6 +1192,13 @@ table.tabela-escala{border-spacing:3px}
   p.leg-sem{display:flex;margin:0 2px 12px;font-size:.75rem;gap:4px 12px}
   .tab-sem{padding:8px 6px}
 }
+/* computador: a célula também mostra só a sigla (T, F, AT...), com a legenda embaixo */
+@media(min-width:701px){
+  .tabela-escala tr:not(.tot) td .cel-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .tabela-escala tr:not(.tot) td .cel-c{display:inline;font-weight:700}
+  .tabela-escala tr:not(.tot) td:not(:first-child){text-align:center}
+  p.leg-sem{display:flex;flex-wrap:wrap;margin:0 2px 12px;font-size:.8125rem;gap:4px 16px}
+}
 .tab th{font-size:.75rem;padding:10px 8px}
 .tab td{padding:10px 8px}
 .tab tbody tr:last-child td{border-bottom:0}
@@ -1631,7 +1638,7 @@ dialog .fechar{top:8px;right:8px;width:44px;height:44px;background:none;font-siz
 <script src="/extras.js?v=36"></script>
 <script src="/inicio.js?v=99"></script>
 <script src="/extras-materiais.js?v=37"></script>
-<script src="/app.js?v=46"></script>
+<script src="/app.js?v=47"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>

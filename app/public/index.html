@@ -336,6 +336,16 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 .vsl-sec{padding-top:clamp(56px,7vw,90px)}
 .vsl{max-width:980px;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px -40px rgba(6,21,51,.55);background:#061533}
 .vsl video{width:100%;height:100%;display:block}
+.vsl{position:relative}
+.vsl-capa{position:absolute;inset:0;display:grid;place-items:center;border:0;padding:0;cursor:pointer;background:rgba(6,21,51,.35);color:#fff;font:inherit}
+.vsl-capa[hidden],.vsl-pausa[hidden]{display:none}
+.vsl-aviso{display:grid;justify-items:center;gap:8px;background:#168821;border-radius:16px;padding:18px 28px;box-shadow:0 18px 40px -16px rgba(0,0,0,.7);animation:vslPulsa 1.6s ease-in-out infinite}
+.vsl-aviso b{font:800 clamp(1.05rem,3.6vw,1.5rem)/1.1 var(--display)}
+.vsl-aviso span{font-weight:700;font-size:clamp(.9rem,3vw,1.1rem)}
+.vsl-som{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.18)}
+@keyframes vslPulsa{50%{transform:scale(1.04)}}
+@media(max-width:700px){.vsl-aviso{padding:10px 16px;gap:4px;border-radius:12px}.vsl-som{width:38px;height:38px}.vsl-som svg{width:22px;height:22px}}
+.vsl-pausa{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;border:0;background:rgba(6,21,51,.72);color:#fff;display:grid;place-items:center;cursor:pointer}
 .centro-cta{display:flex;justify-content:center;margin-top:26px}
 @media(max-width:980px){.indique-grid{grid-template-columns:1fr;gap:28px}}
 @media(max-width:980px){.formatos{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -415,10 +425,19 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 <section class="sec vsl-sec" id="video">
   <div class="wrap">
     <div class="cab-sec centro" style="text-align:center"><span class="etq">Em 3 minutos</span><h2>Veja a notícia e o app por dentro</h2></div>
-    <div class="vsl" data-r><video id="vslVideo" controls playsinline preload="metadata" poster="/video/vsl.jpg?v=3" width="1280" height="720" style="aspect-ratio:16/9;height:auto"><source src="/video/vsl.mp4?v=3" type="video/mp4">Seu navegador não toca vídeo. <a href="/video/vsl.mp4?v=3">Baixe o vídeo</a>.</video></div>
-    <script>(function(){var v=document.getElementById('vslVideo'),m={};if(!v)return;
-v.addEventListener('play',function(){if(!m.p&&window.rastrear){m.p=1;rastrear('ViewContent',{content_name:'VSL'})}});
-v.addEventListener('timeupdate',function(){if(!v.duration)return;var q=v.currentTime/v.duration;[[.5,'VSL50'],[.9,'VSL90']].forEach(function(x){if(q>=x[0]&&!m[x[1]]&&window.rastrear){m[x[1]]=1;rastrear('ViewContent',{content_name:x[1]})}})});})()</script>
+    <div class="vsl" data-r id="vslCaixa"><video id="vslVideo" muted autoplay loop playsinline preload="auto" poster="/video/vsl.jpg?v=3" width="1280" height="720" style="aspect-ratio:16/9;height:auto"><source src="/video/vsl.mp4?v=3" type="video/mp4">Seu navegador não toca vídeo. <a href="/video/vsl.mp4?v=3">Baixe o vídeo</a>.</video>
+      <button type="button" class="vsl-capa" id="vslCapa" aria-label="Ouvir o vídeo desde o começo"><span class="vsl-aviso"><b>Seu vídeo já começou</b><i class="vsl-som" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg></i><span>Clique para ouvir</span></span></button>
+      <button type="button" class="vsl-pausa" id="vslPausa" hidden aria-label="Continuar o vídeo"><svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+    <script>(function(){var v=document.getElementById('vslVideo'),capa=document.getElementById('vslCapa'),pausa=document.getElementById('vslPausa'),m={},ligado=false;if(!v)return;
+function ev(n){if(!m[n]&&window.rastrear){m[n]=1;rastrear('ViewContent',{content_name:n})}}
+// começa mudo, em repetição, com o aviso por cima: no clique volta ao começo com som
+var p=v.play();if(p&&p.catch)p.catch(function(){});
+capa.addEventListener('click',function(){ligado=true;v.loop=false;v.muted=false;v.currentTime=0;v.controls=true;capa.hidden=true;var q=v.play();if(q&&q.catch)q.catch(function(){});ev('VSL')});
+// depois de ligado: toque no vídeo pausa e continua (os controles do navegador também valem)
+v.addEventListener('pause',function(){if(ligado&&!v.ended)pausa.hidden=false});
+v.addEventListener('play',function(){pausa.hidden=true});
+pausa.addEventListener('click',function(){v.play()});
+v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=v.currentTime/v.duration;if(q>=.5)ev('VSL50');if(q>=.9)ev('VSL90')});})()</script>
     <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a></div>
   </div>
 </section>
