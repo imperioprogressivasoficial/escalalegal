@@ -414,7 +414,10 @@
     return out.slice(0, 4);
   }
 
-  const api = { DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  // planilhas (CSV): texto que começa com = + - @ (ou tab/enter) viraria fórmula no Excel/Google Planilhas.
+  // Um apóstrofo na frente faz a planilha tratar como texto. Número puro (ex.: -2,5 do banco de horas) fica como está.
+  const textoPlanilha = v => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+([.,]\d+)?$/.test(s) ? "'" + s : s; };
+  const api = { textoPlanilha, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

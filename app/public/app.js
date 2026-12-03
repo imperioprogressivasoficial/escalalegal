@@ -508,7 +508,7 @@ function wizDesenha() {
     wz.setores ||= {sim: false, fora: []};
     corpo = `<h1>Sua unidade tem <mark>setores</mark>?</h1>
       <p class="sub">Com setores, cada um tem o próprio mínimo por dia e você vê a escala de cada setor separada.</p>
-      <div class="q-ops">${opcao('data-temset', 'nao', 'Não, uma escala só', 'A equipe toda junta', !wz.setores.sim)}${opcao('data-temset', 'sim', 'Sim, um setor por função', fs2.map(x => rotuloFuncao(x.nome)).join(', '), wz.setores.sim)}</div>
+      <div class="q-ops">${opcao('data-temset', 'nao', 'Não, uma escala só', 'A equipe toda junta', !wz.setores.sim)}${opcao('data-temset', 'sim', 'Sim, um setor por função', esc(fs2.map(x => rotuloFuncao(x.nome)).join(', ')), wz.setores.sim)}</div>
       <div id="qSetBox" class="${wz.setores.sim ? '' : 'hide'}"><p class="jn-tit">Setores (toque para tirar)</p>
         <div class="fg-dias q-setores">${fs2.map(x => `<button type="button" data-qset="${esc(x.nome)}" class="${wz.setores.fora.includes(x.nome) ? '' : 'on'}" aria-pressed="${!wz.setores.fora.includes(x.nome)}">${esc(x.nome)}<small>mín. ${x.minimo}/dia</small></button>`).join('')}</div>
         <p class="dica">Dá para mudar nomes, mínimos e quem está em cada setor depois, em Configurações.</p></div>`;

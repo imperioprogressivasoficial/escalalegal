@@ -4,7 +4,7 @@
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados } = require('./public/scheduler.js');
+const { gerarEscala, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha } = require('./public/scheduler.js');
 
 const Cadastro = require('./public/cadastro.js');
 const TIPOS = Object.keys(OCORRENCIAS);
@@ -535,7 +535,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const erroFechado = mes => `O mês ${mesBR(mes)} já foi fechado e entregue ao contador. Peça ao dono para reabrir antes de alterar.`;
 
   const numBR = v => String(Math.round(v * 100) / 100).replace('.', ',');
-  const celCsv = v => { const s = String(v ?? ''); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  // textoPlanilha: nome, cargo ou unidade começando com = + - @ não vira fórmula na planilha do contador
+  const celCsv = v => { const s = textoPlanilha(v); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
   function csvCompleto(f) {
     const leg = { T: 'T', F: 'F', X: 'FALTA', M: 'ATEST', V: 'FÉRIAS', L: 'AFAST', E: 'F.EXTRA', '': '' };
@@ -813,7 +814,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const r = await escalaPublica(String(req.params.token || '').replace(/\.csv$/, ''));
     res.set('Content-Type', 'text/csv; charset=utf-8').set('Cache-Control', 'no-store');
     if (!r) return res.status(404).send('"Link desligado. Gere um novo na Sua Escala 5x2."\n');
-    const c = v => `"${String(v ?? '').replace(/"/g, '""')}"`, dm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+    const c = v => `"${textoPlanilha(v).replace(/"/g, '""')}"`, dm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
     const L = [[`${r.equipe} — escala (atualiza sozinha)`], []];
     for (let s = 0; s < 4; s++) {
       const ds = r.dias.slice(s * 7, s * 7 + 7);
@@ -847,6 +848,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (email === req.u.email) return res.status(400).json({ erro: 'Esse é o seu próprio e-mail.' });
     const { rows: n } = await q('select count(*)::int c from membros where conta_id=$1', [req.conta.id]);
     if (n[0].c >= 20) return res.status(400).json({ erro: 'Limite de 20 acessos por empresa.' });
+    // cada convite manda um e-mail: no máximo 30 por dia por empresa (tirar e pôr de novo não pode virar disparo de e-mail)
+    const { rows: [dia] } = await q("select count(*)::int c from auditoria where conta_id=$1 and acao like 'Deu acesso de %' and criado_em > now() - interval '24 hours'", [req.conta.id]);
+    if (dia.c >= 30) return res.status(429).json({ erro: 'Muitos convites hoje. Tente de novo amanhã.' });
     let { rows: [u] } = await q('select * from usuarios where email=$1', [email]);
     // o link de criar senha só volta para quem convidou se a conta acabou de nascer neste convite.
     // Conta que já existia sem senha (comprou e não criou a senha, ou foi convidada por outra empresa) recebe só por e-mail:
@@ -875,14 +879,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   app.patch('/api/membros/:mid', L, soDono, erro(async (req, res) => {
     const papel = ['gestor', 'contador'].includes(req.body?.papel) ? req.body.papel : null;
     if (!papel) return res.status(400).json({ erro: 'Papel inválido.' });
-    const { rows } = await q(`update membros m set papel=$1 from usuarios u where m.id=$2 and m.conta_id=$3 and u.id=m.usuario_id returning u.email`,
+    // o acesso de dono (quem criou a empresa extra) não muda de papel nem é removido por aqui
+    const { rows } = await q(`update membros m set papel=$1 from usuarios u where m.id=$2 and m.conta_id=$3 and m.papel<>'dono' and u.id=m.usuario_id returning u.email`,
       [papel, +req.params.mid || 0, req.conta.id]);
     if (!rows[0]) return res.status(404).json({ erro: 'Acesso não encontrado.' });
     auditar(req, `Mudou ${rows[0].email} para ${PAPEL_NOME[papel].toLowerCase()}`);
     res.json({ ok: true });
   }));
   app.delete('/api/membros/:mid', L, soDono, erro(async (req, res) => {
-    const { rows } = await q(`delete from membros m using usuarios u where m.id=$1 and m.conta_id=$2 and u.id=m.usuario_id returning u.email`,
+    const { rows } = await q(`delete from membros m using usuarios u where m.id=$1 and m.conta_id=$2 and m.papel<>'dono' and u.id=m.usuario_id returning u.email`,
       [+req.params.mid || 0, req.conta.id]);
     if (rows[0]) auditar(req, `Removeu o acesso de ${rows[0].email}`);
     res.json({ ok: true });

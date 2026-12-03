@@ -378,7 +378,7 @@ function zipar(arquivos, tipo) {
 
 // ---------- CSV: separado por ponto e vírgula, com BOM, para o Excel brasileiro abrir certo ----------
 function csvDaEscala(sems) {
-  const c = v => `"${String(v ?? '').replace(/"/g, '""')}"`, L = [];
+  const c = v => `"${Escala.textoPlanilha(v).replace(/"/g, '""')}"`, L = []; // sem fórmula vinda de nome
   for (const w of sems) {
     L.push(['Semana', 'Pessoa', ...DIAS.map((d, i) => `${d} ${dm(soma(w.inicio, i))}${Escala.feriado(soma(w.inicio, i), ctxU()) ? ' (feriado)' : ''}`)]);
     w.linhas.forEach((l, f) => L.push([`${dm(w.inicio)} a ${dm(fimSemana(w))}`, w.funcionarios[f].nome, ...l.map((x, d) => rotuloCel(x, w.abertos[d]))]));

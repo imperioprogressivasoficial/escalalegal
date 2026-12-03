@@ -106,7 +106,9 @@ module.exports = function seguranca({ DOMAIN, APP_URL, PRODUCAO, BLOG_HOST = '',
     const h = hostDe(o);
     if (!h) return false;
     const proprio = [String(req.get('host') || '').toLowerCase().replace(/:\d+$/, ''), String(req.hostname || '').toLowerCase()];
-    return hostPermitido(h) || proprio.includes(h);
+    // em produção, "localhost" não vale como origem (só serve para desenvolver): uma página aberta no computador de alguém não fala com a API
+    const local = PRODUCAO && ['localhost', '127.0.0.1'].includes(h) && h !== principal;
+    return (hostPermitido(h) && !local) || proprio.includes(h);
   }
   function confereOrigem(req, res, next) {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !req.path.startsWith('/api/') || req.path.startsWith('/api/webhook/')) return next();

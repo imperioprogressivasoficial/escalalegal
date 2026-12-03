@@ -28,6 +28,10 @@ const BLOG_URL = BLOG_HOST ? (process.env.BLOG_URL || (DOMAIN ? `https://${BLOG_
 const SEGREDO = SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!SESSION_SECRET) console.warn('AVISO: SESSION_SECRET vazio. Todo reinício vai deslogar os clientes.');
 if (PRODUCAO && LIBERAR_TUDO === '1') console.warn('AVISO: LIBERAR_TUDO=1 em produção. Qualquer pessoa gera escala sem pagar.');
+// segredos fracos em produção: só avisa (nunca mostra o valor)
+if (PRODUCAO && (!ADMIN_PASS || ADMIN_PASS.length < 12)) console.warn('AVISO: ADMIN_PASS curta ou vazia. Use uma senha longa e aleatória (16 caracteres ou mais) para o /admin.');
+if (PRODUCAO && (!WEBHOOK_TOKEN || WEBHOOK_TOKEN.length < 16)) console.warn('AVISO: WEBHOOK_TOKEN curto ou vazio. Use um token longo e aleatório (32 caracteres ou mais).');
+if (PRODUCAO && SESSION_SECRET && SESSION_SECRET.length < 32) console.warn('AVISO: SESSION_SECRET curto. Use 32 caracteres aleatórios ou mais.');
 
 require('pg').types.setTypeParser(1082, v => v); // datas como texto AAAA-MM-DD
 const pool = new Pool({
@@ -174,9 +178,15 @@ async function enviaLiberado(u) {
   }));
 }
 // no login e no cadastro: no máximo um link a cada 2 minutos por conta (evita encher a caixa de alguém)
+// e no máximo MAX_LINKS_DIA por dia: sem isso, um robô pedindo "esqueci a senha" manda 700 e-mails por dia para um cliente
+const MAX_LINKS_DIA = 8;
+async function podePedirLink(usuarioId) {
+  const { rows } = await q(`select count(*) filter (where criado_em > now() - interval '2 minutes')::int agora,
+    count(*) filter (where criado_em > now() - interval '24 hours')::int dia from acesso_tokens where usuario_id=$1`, [usuarioId]);
+  return !rows[0].agora && rows[0].dia < MAX_LINKS_DIA;
+}
 async function enviaRedefinirSemRepetir(u) {
-  const { rows } = await q("select 1 from acesso_tokens where usuario_id=$1 and criado_em > now() - interval '2 minutes' limit 1", [u.id]);
-  if (!rows[0]) await enviaRedefinir(u);
+  if (await podePedirLink(u.id)) await enviaRedefinir(u);
 }
 async function enviaRedefinir(u) {
   const link = await criaLink(u.id, 24);
@@ -370,6 +380,8 @@ app.post('/api/eu/senha', logado, limite(10), erro(async (req, res) => {
   if (nova.length < 6 || nova.length > 200) return res.status(400).json({ erro: 'A senha nova precisa ter pelo menos 6 caracteres.' });
   // troca a senha e derruba as outras sessões (outros celulares/computadores)
   const { rows: u } = await q('update usuarios set senha_hash=$1, sessao_v=sessao_v+1 where id=$2 returning id, sessao_v', [await hashSenha(nova), req.u.id]);
+  // links de criar/redefinir senha que ainda estavam valendo deixam de valer
+  await q('update acesso_tokens set usado_em=now() where usuario_id=$1 and usado_em is null', [req.u.id]);
   criaSessao(res, u[0]);
   res.json({ ok: true });
 }));
@@ -378,9 +390,8 @@ app.post('/api/eu/senha', logado, limite(10), erro(async (req, res) => {
 app.post('/api/senha/esqueci', limite(5), erro(async (req, res) => {
   const email = limpa(req.body?.email, 160).toLowerCase();
   if (!emailValido(email)) return res.status(400).json({ erro: 'Informe um e-mail válido.' });
-  const { rows } = await q(`select u.id, u.nome, u.email, u.senha_hash from usuarios u where u.email=$1
-    and not exists (select 1 from acesso_tokens t where t.usuario_id=u.id and t.criado_em > now() - interval '2 minutes')`, [email]);
-  if (rows[0]) await enviaRedefinir(rows[0]);
+  const { rows } = await q('select u.id, u.nome, u.email, u.senha_hash from usuarios u where u.email=$1', [email]);
+  if (rows[0]) await enviaRedefinirSemRepetir(rows[0]);
   res.json({ ok: true });
 }));
 app.get('/api/senha/token', limite(20), erro(async (req, res) => {
@@ -513,13 +524,16 @@ async function leadDoGerador(req, res, b) {
   const e = b.escala && typeof b.escala === 'object' ? b.escala : {};
   const inicio = /^\d{4}-\d{2}-\d{2}$/.test(e.inicio || '') ? e.inicio : null;
   const linhas = (Array.isArray(e.linhas) ? e.linhas : []).slice(0, 10)
-    .map(l => ({ nome: limpa(l?.nome, 40), dias: limpa(l?.dias, 7).toUpperCase().replace(/[^TF-]/g, '') }))
+    // o nome da linha é só o rótulo da função ("Caixa 1"): sem ponto, dois-pontos ou @, para o e-mail não levar link nem recado de terceiros
+    .map(l => ({ nome: limpa(l?.nome, 40).replace(/[^\p{L}\p{N} ()\/-]/gu, '').trim(), dias: limpa(l?.dias, 7).toUpperCase().replace(/[^TF-]/g, '') }))
     .filter(l => l.nome && l.dias.length === 7);
   const novidades = b.novidades === true;
   await q(`insert into leads (nome, empresa, whatsapp, email, setor, funcionarios, utm, ip, ref, origem, consentimento_em, novidades, escala)
     values ($1,'','',$2,$3,$4,$5,$6,$7,'blog-gerador',now(),$8,$9)`,
     ['Gerador grátis', email, limpa(b.setor, 40), linhas.length, utm, req.ip, codigoInd('ind_' + limpa(b.ref, 20)), novidades, { inicio, linhas }]);
-  if (linhas.length && inicio) {
+  // no máximo 3 escalas por dia para o mesmo e-mail (o formulário é aberto: não pode virar jeito de encher a caixa de alguém)
+  const { rows: [ja] } = await q("select count(*)::int n from emails where para=$1 and criado_em > now() - interval '24 hours'", [email]);
+  if (linhas.length && inicio && ja.n < 3) {
     const D = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], br = d => d.slice(8) + '/' + d.slice(5, 7);
     const fim = new Date(inicio + 'T12:00:00Z'); fim.setUTCDate(fim.getUTCDate() + 6);
     const site = `${APP_URL}/?utm_source=blog&utm_medium=email&utm_campaign=gerador#preco`;

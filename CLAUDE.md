@@ -50,6 +50,7 @@ SaaS que gera a escala 5x2 (EC 141/2026, fim da 6x1) para empresas. Vendido em d
 - Convite de acesso só devolve o link de criar senha quando a conta nasceu naquele convite; conta que já existia recebe só por e-mail.
 - Login: 8 senhas erradas por e-mail (ou 30 por IP) em 15 min travam por 15 min; /admin trava o IP depois de 10 erros.
 - Cada empresa só vê as próprias equipes (checar `req.conta.id` em toda rota de gestão; nunca `req.u.id`).
+- Segurança (teste `app/test/seguranca.test.js`): toda célula de CSV passa por `Escala.textoPlanilha` (texto começando com = + - @ ganha apóstrofo, para não virar fórmula no Excel/Planilhas); links de criar/redefinir senha: 1 a cada 2 minutos e no máximo 8 por dia por conta, e trocar a senha derruba os links pendentes; convites de acesso: 30 por dia por empresa; o acesso `dono` de empresa extra não muda nem sai por `/api/membros`; gerador grátis: 3 e-mails por dia por endereço e rótulo da linha sem ponto/dois-pontos/@; em produção `localhost` não vale como Origin.
 - Ocorrências (férias, atestado, falta, afastamento, folga extra, banco de horas) entram na geração e aparecem por cima da escala salva na leitura.
 - Mês fechado (`fechamentos`) congela os números (snapshot) e bloqueia gerar/ajustar escala e lançar/apagar ocorrência no mês. Só o dono reabre. Fechar avisa os contadores por e-mail.
 - Na interface é sempre "unidade" (loja, filial, setor); no banco continua `equipes`.
