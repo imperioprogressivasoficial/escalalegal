@@ -367,13 +367,6 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 <script>!function(i,n){i._plt=i._plt||(n&&n.timeOrigin?n.timeOrigin+n.now():Date.now())}(window,performance);</script>
-<link rel="preload" href="https://scripts.converteai.net/a9e81394-1e92-49e8-b5fe-c0cb8eac672b/players/6af91efaa49ed5c866e2aa65/v4/player.js" as="script">
-<link rel="preload" href="https://scripts.converteai.net/lib/js/smartplayer-wc/v4/smartplayer.js" as="script">
-<link rel="preload" href="https://cdn.converteai.net/a9e81394-1e92-49e8-b5fe-c0cb8eac672b/6af91ef12b748eff0650764c/main.m3u8" as="fetch">
-<link rel="dns-prefetch" href="https://cdn.converteai.net">
-<link rel="dns-prefetch" href="https://scripts.converteai.net">
-<link rel="dns-prefetch" href="https://images.converteai.net">
-<link rel="dns-prefetch" href="https://license.vturb.com">
 </head>
 <body class="carrega">
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -422,8 +415,10 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 <section class="sec vsl-sec" id="video">
   <div class="wrap">
     <div class="cab-sec centro" style="text-align:center"><span class="etq">Em 3 minutos</span><h2>Veja a notícia e o app por dentro</h2></div>
-    <div class="vsl vsl-vturb" data-r><vturb-smartplayer id="vid-6af91efaa49ed5c866e2aa65" style="display: block; margin: 0 auto; width: 100%; "><div class="vturb-player-placeholder" style="position: relative; width: 100%; padding: 56.25% 0 0; z-index: 0; background-color: black;"></div></vturb-smartplayer></div>
-    <script type="text/javascript"> var s=document.createElement("script"); s.src="https://scripts.converteai.net/a9e81394-1e92-49e8-b5fe-c0cb8eac672b/players/6af91efaa49ed5c866e2aa65/v4/player.js", s.async=!0,document.head.appendChild(s); </script>
+    <div class="vsl" data-r><video id="vslVideo" controls playsinline preload="metadata" poster="/video/vsl.jpg?v=3" width="1280" height="720" style="aspect-ratio:16/9;height:auto"><source src="/video/vsl.mp4?v=3" type="video/mp4">Seu navegador não toca vídeo. <a href="/video/vsl.mp4?v=3">Baixe o vídeo</a>.</video></div>
+    <script>(function(){var v=document.getElementById('vslVideo'),m={};if(!v)return;
+v.addEventListener('play',function(){if(!m.p&&window.rastrear){m.p=1;rastrear('ViewContent',{content_name:'VSL'})}});
+v.addEventListener('timeupdate',function(){if(!v.duration)return;var q=v.currentTime/v.duration;[[.5,'VSL50'],[.9,'VSL90']].forEach(function(x){if(q>=x[0]&&!m[x[1]]&&window.rastrear){m[x[1]]=1;rastrear('ViewContent',{content_name:x[1]})}})});})()</script>
     <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a></div>
   </div>
 </section>
