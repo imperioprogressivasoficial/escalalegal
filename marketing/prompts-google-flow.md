@@ -106,3 +106,26 @@ Vídeo vertical 9:16, 8 segundos, mesmo homem, levantando da mesa e apontando pa
 - Se a fala passar de 8 segundos, corte uma frase: o Veo acelera ou corta a boca quando o texto é longo.
 - Gere 2 versões de cada clipe e escolha a que tiver a boca mais natural.
 - Texto do anúncio no Meta: use o mesmo nível. N1 e N2 falam da lei e da dor; N4 e N5 podem citar o preço.
+
+---
+
+## Personagem fixo dos criativos: Seu Jorge, dono de mercadinho
+
+Use este personagem em todos os anúncios para o público reconhecer o rosto. Primeiro gere a imagem de referência (no Flow: "Criar imagem", ou no Whisk/Imagen), salve como ingrediente e anexe em todo clipe.
+
+Imagem de referência (retrato)
+```
+Fotografia realista, retrato vertical 9:16, de um homem brasileiro de 46 anos, dono de um mercadinho de bairro. Pele morena clara, rosto redondo e simpático, barba curta grisalha bem aparada, cabelo preto curto com fios brancos nas têmporas, olhos castanhos, rugas leves de expressão ao sorrir. Corpo médio, um pouco acima do peso. Veste camisa polo azul-marinho lisa, sem logotipo, e um avental verde-escuro simples amarrado na cintura, caneta no bolso do avental. Em pé atrás do balcão do mercadinho, prateleiras de produtos desfocadas ao fundo, luz natural suave vindo da porta, fim de tarde. Olha direto para a câmera com um meio sorriso confiante, jeito de quem conversa com cliente antigo. Foto de celular de boa qualidade, cores naturais, pele com textura real, sem filtro, sem retoque de estúdio. Sem texto, sem logotipo, sem marca d'água.
+```
+
+Folha do personagem (para manter o rosto em outros ângulos)
+```
+Folha de personagem realista do mesmo homem da imagem de referência: quatro fotos lado a lado em fundo neutro claro, mesma roupa (polo azul-marinho e avental verde-escuro): rosto de frente, rosto em três quartos, perfil, e corpo inteiro em pé. Mesma idade, mesma barba grisalha curta, mesmo cabelo, mesma luz suave. Fotografia realista, sem texto, sem logotipo.
+```
+
+Descrição curta para colar no começo de cada prompt de vídeo
+```
+Personagem (igual à imagem de referência): Seu Jorge, homem brasileiro de 46 anos, dono de mercadinho, pele morena clara, barba curta grisalha, cabelo preto curto com fios brancos, polo azul-marinho e avental verde-escuro. Fala em português do Brasil, voz grave e calma, sotaque neutro, tom de conversa de balcão.
+```
+
+Jeito de falar: frases curtas, direto, sem gíria forçada. Ele conta o que aconteceu com ele ("eu fazia no caderno", "eu descobri", "eu resolvi assim"), nunca fala como vendedor. Nos prompts N1 a N5 acima, troque a descrição da pessoa e do cenário por esta e mantenha a fala.
