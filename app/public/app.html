@@ -1338,6 +1338,27 @@ dialog .fechar{top:8px;right:8px;width:44px;height:44px;background:none;font-siz
  body{padding-bottom:92px}
 }
 @media print{.guia,.abas,.mes-nav .seta,#v-fechamento .acoes,.fech-filtros select{display:none!important}}
+/* menu lateral azul-marinho (computador e gaveta do celular): mesma cor do topo, item atual em amarelo */
+body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
+#telaApp .lateral .lat-emp{border-bottom:1px solid rgba(255,255,255,.12)}
+#telaApp .lateral .lat-emp small{color:#8fa6cc}
+#telaApp .lateral .lat-emp b{color:#fff}
+#telaApp .lateral .lat-item,#telaApp .lateral .lat-g{color:#d5e0f2}
+#telaApp .lateral .lat-item:hover,#telaApp .lateral .lat-g:hover{background:rgba(255,255,255,.08);color:#fff}
+#telaApp .lateral .lat-item.on{background:#ffcd07;color:#071d41;font-weight:800}
+#telaApp .lateral .lat-item.on::before{display:none}
+#telaApp .lateral .lat-g.dentro:not(.on){color:#fff}
+#telaApp .lateral .lat-sec{color:#7f95bd}
+#telaApp .lateral .lat-chevb{color:#8fa6cc}
+#telaApp .lateral .lat-chevb:hover{background:rgba(255,255,255,.08)}
+#telaApp .lateral .lat-grupo.aberto .lat-sub-in{background:rgba(255,255,255,.06)}
+#telaApp .lateral .lat-item.sub.atual::after{background:#ffcd07}
+#telaApp .lateral .lat-item.sub.on.atual::after{display:none}
+#telaApp .lateral .lat-pe{border-top:1px solid rgba(255,255,255,.12)}
+#telaApp .lateral .lat-pe span{color:#7f95bd}
+#telaApp .lateral .lat-sair-btn{border:0;background:none;color:#ffb4b4;text-align:left;padding:8px 12px}
+#telaApp .lateral .lat-sair-btn:hover{background:rgba(255,255,255,.08)}
+#telaApp .lateral :focus-visible{outline-color:#ffcd07}
 </style>
 </head>
 <body>
@@ -1638,7 +1659,7 @@ dialog .fechar{top:8px;right:8px;width:44px;height:44px;background:none;font-siz
 <script src="/extras.js?v=36"></script>
 <script src="/inicio.js?v=99"></script>
 <script src="/extras-materiais.js?v=37"></script>
-<script src="/app.js?v=47"></script>
+<script src="/app.js?v=48"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>
