@@ -363,8 +363,8 @@ async function telaInicio() {
   let faixaFechada = false; try { faixaFechada = sessionStorage.getItem('faixaFechada') === '1'; } catch {}
   const carrosselImg = faixaFechada ? '' : `<section class="bn-car" aria-roledescription="carrossel" aria-label="Destaques">
       <div class="bn-trilho" id="bnTrilho">${bannersImg.map((b, i) => `<a class="bn-item" href="#${b.ir}" data-ir="${b.ir}" aria-roledescription="slide" aria-label="${i + 1} de ${bannersImg.length}">
-        <picture><source media="(max-width:760px)" srcset="/img/banners/${b.k}-cel.webp?v=3" width="1200" height="400">
-        <img src="/img/banners/${b.k}-pc.webp?v=3" alt="${esc(b.alt)}" width="2400" height="300" ${i ? 'loading="lazy"' : 'loading="eager" fetchpriority="high"'} decoding="async"></picture></a>`).join('')}</div>
+        <picture><source media="(max-width:760px)" srcset="/img/banners/${b.k}-cel.webp?v=4" width="1200" height="400">
+        <img src="/img/banners/${b.k}-pc.webp?v=4" alt="${esc(b.alt)}" width="2400" height="300" ${i ? 'loading="lazy"' : 'loading="eager" fetchpriority="high"'} decoding="async"></picture></a>`).join('')}</div>
       <div class="bn-ctl"><span id="bnN" aria-live="polite">1/${bannersImg.length}</span><button type="button" id="bnAnt" aria-label="Destaque anterior">‹</button><button type="button" id="bnProx" aria-label="Próximo destaque">›</button><button type="button" class="bn-x" id="bnX" aria-label="Esconder os destaques">×</button></div>
     </section>`;
   // um cartão de próximo passo, com a capa do passo
