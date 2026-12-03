@@ -177,14 +177,21 @@
   //   Mulheres (sexo 'F'): a cada 2 semanas, qualquer que seja a atividade (CLT, art. 386).
   // feriadosFechados (opcional): dias (0 = segunda da 1ª semana) em que a unidade fecha por feriado. Todos folgam,
   //   e o feriado não conta como uma das 2 folgas da semana.
-  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [] }) {
+  // anteriores (opcional): [{ domingos, seguidos }] por funcionário, vindos da escala de antes: domingos seguidos trabalhados e
+  //   dias seguidos de trabalho até o domingo anterior. Sem isso, cada bloco de semanas recomeça o rodízio do zero.
+  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores }) {
     const n = funcionarios.length;
     const alertas = [], ajustes = [];
     const escala = [];
     const fechadoFer = new Set(feriadosFechados);
     const folgasDe = f => Math.max(2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
     const dsDe = f => domingoSemanasPessoa(funcionarios[f], domingoSemanas);
-    const domingosTrabalhados = funcionarios.map((_, i) => i % dsDe(i)); // escalona o rodízio
+    // rodízio do domingo: continua de onde a escala anterior parou; sem histórico (ou com todos iguais), escalona
+    const hist = funcionarios.map((_, i) => Number.isInteger(anteriores?.[i]?.domingos) ? Math.max(0, anteriores[i].domingos) : null);
+    const comHist = hist.filter(x => x !== null), usaHist = comHist.length > 0 && (n === 1 || new Set(comHist).size > 1);
+    const domingosTrabalhados = funcionarios.map((_, i) => usaHist && hist[i] !== null ? hist[i] : i % dsDe(i));
+    // dias seguidos de trabalho no fim da semana anterior: ninguém passa de 6 dias sem descanso (Portaria MTE 2.041/2026; TST, OJ 410 da SDI-1)
+    const seguidos = funcionarios.map((_, i) => Math.max(0, Math.min(6, Math.round(+anteriores?.[i]?.seguidos) || 0)));
     const gruposDe = funcionarios.map((_, f) => grupos.map((g, gi) => g.membros.includes(f) ? gi : -1).filter(gi => gi >= 0));
 
     for (let s = 0; s < semanas; s++) {
@@ -248,6 +255,14 @@
           + (c.folga >= 0 ? c.dias.filter(d => pref.includes(d)).length * 5 : 0) - (pref.length && c.dias.some(d => d !== 6 && !pref.includes(d)) ? 1 : 0);
         const antes = semana[f].slice();
         candidatos.sort((a, b) => pontua(b) - pontua(a));
+        // vem de vários dias seguidos: a primeira folga cai cedo o bastante para a sequência não passar de 6 dias
+        const ate = 6 - seguidos[f];
+        if (seguidos[f] > 0 && ate < 6 && !semana[f].slice(0, ate + 1).some(c => c !== 'T')) {
+          const guardaDomingo = precisaDomingo && semana[f][6] === 'T';
+          const cedo = candidatos.find(c => c.dias.some(d => d <= ate) && c.dias.length <= falta && c.folga >= 0
+            && !(guardaDomingo && !c.dias.includes(6) && falta - c.dias.length < 1));
+          if (cedo) cedo.dias.forEach(d => { folgaEm(f, d); falta--; });
+        }
         for (const c of candidatos) {
           if (falta <= 0) break;
           if (c.dias.length > falta) continue;
@@ -262,6 +277,10 @@
       }
 
       for (let f = 0; f < n; f++) {
+        let c = seguidos[f], pior = c;
+        for (let d = 0; d < 7; d++) { if (semana[f][d] === 'T') { c++; pior = Math.max(pior, c); } else c = 0; }
+        seguidos[f] = c;
+        if (pior > 6) alertas.push(`Semana ${s + 1}: ${funcionarios[f].nome} trabalha ${pior} dias seguidos sem folga.`);
         if (abertos[6] && semana[f][6] === 'T') domingosTrabalhados[f]++; else domingosTrabalhados[f] = 0;
         if (domingosTrabalhados[f] >= dsDe(f)) alertas.push(`Semana ${s + 1}: ${funcionarios[f].nome} chega a ${dsDe(f)} domingos seguidos sem folga.`);
       }
@@ -416,7 +435,20 @@
     return out.slice(0, 4);
   }
 
-  const api = { DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  // o que a escala anterior deixou para cada pessoa (por id): domingos seguidos trabalhados e dias seguidos de trabalho
+  // até o domingo da semana `ate` (índice). ant: { funcionarios:[{id}], abertos, dados }
+  function estadoAnterior(ant, ate, ids) {
+    return ids.map(id => {
+      const i = (ant?.funcionarios || []).findIndex(f => f.id === id);
+      if (i < 0 || ate < 0) return null;
+      let domingos = 0, seguidos = 0;
+      for (let k = ate; k >= 0 && ant.abertos?.[6] && ant.dados[k]?.[i]?.[6] === 'T'; k--) domingos++;
+      fora: for (let k = ate; k >= 0; k--) for (let d = 6; d >= 0; d--) { if (ant.dados[k]?.[i]?.[d] === 'T') seguidos++; else break fora; }
+      return { domingos, seguidos };
+    });
+  }
+
+  const api = { estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

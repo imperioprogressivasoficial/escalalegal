@@ -4,7 +4,7 @@
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados } = require('./public/scheduler.js');
+const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados } = require('./public/scheduler.js');
 
 const Cadastro = require('./public/cadastro.js');
 const TIPOS = Object.keys(OCORRENCIAS);
@@ -261,8 +261,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       mapa.get(f.id + '|' + somaDias(inicio, s * 7 + d)) || null)));
     const grupos = [...gruposDaUnidade(fs, equipe.criticas || []), ...Setores.gruposDosSetores(fs, sets)];
     const fechadosFer = await feriadosFechadosDe(req.conta.id, equipe, inicio, semanas);
+    // continua o rodízio da escala que cobre a semana anterior (domingos e dias seguidos de cada pessoa)
+    const { rows: antes } = await q(`select inicio, funcionarios, abertos, dados from escalas where equipe_id=$1 and inicio < $2::date and inicio + semanas * 7 >= $2::date
+      order by criado_em desc limit 10`, [equipe.id, inicio]);
+    const ant = antes.find(e => diasEntre(e.inicio, inicio) % 7 === 0);
+    const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
     const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
-      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer });
+      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores });
     const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
     [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, ...(f.sexo && { sexo: f.sexo }) }))),
