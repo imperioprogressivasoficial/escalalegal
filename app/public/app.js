@@ -413,7 +413,7 @@ function linhaFuncao(f, i) {
 const minDe = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 const horaDe = m => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`;
 const fmtMin = m => m < 60 ? `${m} minutos` : Escala.hm(m / 60);
-// limite que vale para a escala que está sendo montada (olha 60 dias à frente: a lei muda em 15/12/2026 e 15/12/2027)
+// limite que vale para a escala que está sendo montada (olha 60 dias à frente: a lei muda em 16/12/2026 e 16/12/2027)
 const limiteWz = () => Escala.limiteSemanal(soma(hojeIso(), 60));
 function jornadaDe(f) {
   let bruto = minDe(f.saida) - minDe(f.entrada); if (bruto <= 0) bruto += 1440;
@@ -426,7 +426,7 @@ function jornadaDe(f) {
   if (!bloqueia.length && dia > 480) avisa.push('Mais de 8h por dia só com acordo de compensação de horas. O simples é 8h por dia.');
   if (f.intervalo > 120) avisa.push('Intervalo acima de 2h só com acordo escrito.');
   const hoje = Escala.limiteSemanal(hojeIso());
-  if (!bloqueia.length && lim < hoje && semana > lim - 0.01 && semana <= lim) avisa.push(`No limite: a partir de ${lim === 42 ? '15/12/2026' : '15/12/2027'} são ${lim}h por semana.`);
+  if (!bloqueia.length && lim < hoje && semana > lim - 0.01 && semana <= lim) avisa.push(`No limite: a partir de ${lim === 42 ? '16/12/2026' : '16/12/2027'} são ${lim}h por semana.`);
   return {dia, semana, lim, bloqueia, avisa};
 }
 // sugestão dentro da lei: 5 dias, 8h por dia (40h, já no limite final), 1h de almoço, começando quando abre
@@ -699,7 +699,7 @@ function wizDesenha() {
 function contaJornada(j) {
   const ok = !j.bloqueia.length;
   return `<div class="jn-total ${ok ? (j.avisa.length ? 'atencao' : 'ok') : 'ruim'}"><b>${Escala.hm(j.dia / 60)} por dia · ${Escala.hm(j.semana)} por semana</b>
-    <span>${ok ? `Dentro do limite de ${j.lim}h por semana${j.lim < Escala.limiteSemanal(hojeIso()) ? ' que vale a partir de 15/12/2026' : ''}.` : esc(j.bloqueia[0])}</span></div>
+    <span>${ok ? `Dentro do limite de ${j.lim}h por semana${j.lim < Escala.limiteSemanal(hojeIso()) ? ' que vale a partir de 16/12/2026' : ''}.` : esc(j.bloqueia[0])}</span></div>
     ${j.bloqueia.slice(1).concat(j.avisa).map(t => `<div class="nota">${esc(t)}</div>`).join('')}`;
 }
 // monta o que vai para o servidor: unidade (com o mínimo por função) e as pessoas "Caixa 1", "Caixa 2"...

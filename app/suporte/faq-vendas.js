@@ -76,7 +76,7 @@
       id: 'lei', nome: 'A nova lei', resumo: 'O que muda e quando',
       perguntas: [
         { id: 'quando', p: 'Quando a 5x2 começa a valer?', ir: '/#lei', botao: 'Ver as datas',
-          r: 'Duas folgas por semana e limite de 42 horas a partir de 15/12/2026. O limite cai para 40 horas em 15/12/2027. A Emenda Constitucional 141/2026 foi promulgada em 16/10/2026.',
+          r: 'Duas folgas por semana e limite de 42 horas a partir de 16/12/2026. O limite cai para 40 horas em 16/12/2027. A Emenda Constitucional 141/2026 foi promulgada em 16/10/2026.',
           palavras: 'quando comeca vale data 15 dezembro 42 horas 40 horas prazo' },
         { id: 'o-que-muda', p: 'O que muda na prática?', ir: '/ajuda#lei', botao: 'Ler a ajuda da lei',
           r: 'Cada pessoa passa a ter 2 folgas por semana, uma delas de preferência no domingo, até 8 horas por dia e sem redução de salário. A loja pode continuar abrindo todos os dias: muda o rodízio das folgas.',
