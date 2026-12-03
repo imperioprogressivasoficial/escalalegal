@@ -1,6 +1,6 @@
 # Sua Escala 5x2 — gerador de escala 5x2
 
-- `/`: página de vendas (planos mensal R$ 19,90 e anual R$ 97).
+- `/`: página de vendas (planos mensal R$ 19,90 e anual R$ 97,90).
 - `/app`: o app. A empresa monta equipes e funcionários, gera a escala 5x2, ajusta com um clique, imprime e copia para o WhatsApp.
 - `/obrigado`: página pós-compra (configure no checkout como "página de obrigado").
 - `/admin`: painel com clientes, liberação manual, link de acesso para mandar no WhatsApp e histórico de pagamentos.
@@ -52,7 +52,7 @@ O webhook entende **Kiwify, Hotmart, Eduzz, Cakto, Ticto, Clickmax** e qualquer 
 
    No final, ele mostra a senha do `/admin` e a URL do webhook.
 3. **Complete o `.env`** (`nano /opt/escalalegal/.env`):
-   - `CHECKOUT_URL_MENSAL` e `CHECKOUT_URL_ANUAL`: links de pagamento dos dois planos (`PRECO_MENSAL=19.90` e `PRECO_ANUAL=97` são os preços mostrados no site).
+   - `CHECKOUT_URL_MENSAL` e `CHECKOUT_URL_ANUAL`: links de pagamento dos dois planos (`PRECO_MENSAL=19.90` e `PRECO_ANUAL=97.90` são os preços mostrados no site).
    - `SMTP_*`: e-mail que entrega o acesso. Na Hostinger: `smtp.hostinger.com`, porta `465`, com o e-mail e a senha da caixa.
    - `SUPORTE_WHATSAPP`: ex.: `5571999999999`.
 

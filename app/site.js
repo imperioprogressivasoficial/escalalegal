@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Planos = require('./planos.js');
+// preço do cartão de plano: inteiro grande e centavos pequenos (97<sup>,90</sup>)
+const valorHtml = n => { const [i, c] = Planos.reais(n).split(','); return c === '00' ? i : `${i}<sup>,${c}</sup>`; };
 
 module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, limite }) {
   const E = process.env;
@@ -76,6 +78,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       .replaceAll('{{EMPRESA_LINHA}}', linhaEmpresa).replaceAll('{{EMPRESA_NOME}}', esc(empresa.nome))
       .replaceAll('{{EMPRESA_CNPJ}}', empresa.cnpj ? `, CNPJ ${esc(empresa.cnpj)}` : '').replaceAll('{{CONTATO}}', contato)
       .replaceAll('{{PRECO_MENSAL}}', Planos.reais(PLANOS.mensal)).replaceAll('{{PRECO_ANUAL}}', Planos.reais(PLANOS.anual).replace(',00', ''))
+      .replaceAll('{{VALOR_MENSAL}}', valorHtml(PLANOS.mensal)).replaceAll('{{VALOR_ANUAL}}', valorHtml(PLANOS.anual))
       .replaceAll('{{NUM_MENSAL}}', String(PLANOS.mensal)).replaceAll('{{NUM_ANUAL}}', String(PLANOS.anual))
       .replaceAll('{{POR_MES}}', Planos.reais(PLANOS.por_mes_anual)).replaceAll('{{ECONOMIA}}', Planos.reais(PLANOS.economia)).replaceAll('{{ECONOMIA_PCT}}', String(PLANOS.economia_pct))
       .replaceAll('{{CHECKOUT_MENSAL}}', esc(PLANOS.checkout.mensal)).replaceAll('{{CHECKOUT_ANUAL}}', esc(PLANOS.checkout.anual))

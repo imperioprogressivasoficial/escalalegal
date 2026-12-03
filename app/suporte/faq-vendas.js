@@ -1,5 +1,5 @@
 // Dúvidas de quem ainda não comprou (site, ajuda, obrigado e blog): a mesma estrutura de faq.js.
-// Tudo tirado da página de vendas (public/index.html), dos termos e da ajuda. Preço: dois planos, mensal R$ 19,90 e anual R$ 97 (R$ 8,08 por mês).
+// Tudo tirado da página de vendas (public/index.html), dos termos e da ajuda. Preço: dois planos, mensal R$ 19,90 e anual R$ 97,90 (R$ 8,16 por mês).
 // "ir" é um endereço do site (o widget mantém utm e ind ao abrir). O texto vai também para o prompt de vendas no n8n.
 (function (raiz) {
   const CATEGORIAS = [
@@ -30,10 +30,10 @@
       id: 'preco', nome: 'Preço e pagamento', resumo: 'Planos mensal e anual, formas de pagamento e cancelamento',
       perguntas: [
         { id: 'quanto-custa', p: 'Quanto custa?', ir: '/#preco', botao: 'Ver os planos',
-          r: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97 (equivale a R$ 8,08 por mês, economia de 59%). Nos dois você monta a escala de quantas equipes precisar, em quantas lojas e empresas tiver, com acesso grátis para o contador e os gerentes e atualizações quando a lei mudar.',
-          palavras: 'quanto custa preco valor mensalidade plano planos mensal anual 19,90 97 assinatura' },
+          r: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97,90 (equivale a R$ 8,16 por mês, economia de 59%). Nos dois você monta a escala de quantas equipes precisar, em quantas lojas e empresas tiver, com acesso grátis para o contador e os gerentes e atualizações quando a lei mudar.',
+          palavras: 'quanto custa preco valor mensalidade plano planos mensal anual 19,90 97,90 assinatura' },
         { id: 'diferenca-planos', p: 'Qual a diferença entre o mensal e o anual?', ir: '/#preco', botao: 'Ver os planos',
-          r: 'Nenhuma no que o app faz: os dois têm tudo liberado. O anual sai mais barato (R$ 97 por ano, R$ 8,08 por mês, economia de R$ 141,80). O mensal você paga mês a mês e cancela quando quiser.',
+          r: 'Nenhuma no que o app faz: os dois têm tudo liberado. O anual sai mais barato (R$ 97,90 por ano, R$ 8,16 por mês, economia de R$ 140,90). O mensal você paga mês a mês e cancela quando quiser.',
           palavras: 'diferenca mensal anual qual plano escolher melhor economia desconto' },
         { id: 'pagamento', p: 'Quais as formas de pagamento?', ir: '/#preco', botao: 'Ver os planos',
           r: 'Pix e cartão de crédito. O cartão pode ser parcelado, com os juros do parcelamento por conta de quem compra. A compra é feita no checkout seguro da plataforma de pagamento.',

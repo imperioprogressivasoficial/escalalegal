@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<link rel="preconnect" href="https://pay.kiwify.com.br">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sua Escala 5x2 — gerador de escala 5x2</title>
@@ -237,8 +238,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .por-mes{text-align:center;font:800 1.25rem/1.2 var(--display);color:var(--tinta);margin-top:6px}
 .economia{text-align:center;font-weight:800;color:#0f6a1a;background:#e8f6ea;border-radius:99px;padding:6px 12px;margin:12px auto 18px;width:fit-content;font-size:.95rem}
 .plano-simples{background:#fff;border:2px solid rgba(255,255,255,.2);border-radius:26px;padding:clamp(26px,3.5vw,38px);color:var(--texto);box-shadow:0 30px 70px -40px rgba(0,0,0,.7)}
-.plano-simples .valor{font-size:clamp(4rem,8vw,5.4rem)}
-.valor small{font:800 .26em/1 var(--display);align-self:flex-end;margin:0 0 .5em .15em;color:var(--mut)}
+.valor small{font:800 .24em/1 var(--display);align-self:flex-end;margin:0 0 .45em .1em;color:var(--mut)}
 .plano .oferta-pe{margin-top:12px}
 .btn-sec-escuro{background:transparent;color:var(--azul);border:2px solid var(--azul)}
 @property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
@@ -246,8 +246,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 @keyframes gira{to{--ang:360deg}}
 .oferta .tag{position:absolute;top:-15px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#ffe46b,#ffcd07);color:#3b2f00;font-weight:800;font-size:.84rem;border-radius:99px;padding:6px 16px;white-space:nowrap;box-shadow:0 10px 20px -10px rgba(255,205,7,.9)}
 .oferta-nome{font-weight:800;color:var(--azul);text-align:center}
-.valor{display:flex;justify-content:center;align-items:flex-start;gap:6px;font:900 clamp(5rem,10vw,6.8rem)/.9 var(--display);font-stretch:78%;color:var(--tinta);margin-top:10px}
-.valor span{font-size:.3em;margin-top:.4em}
+.valor{display:flex;justify-content:center;align-items:flex-start;gap:4px;font:900 clamp(4.4rem,7.4vw,5.6rem)/.9 var(--display);font-stretch:78%;color:var(--tinta);margin-top:10px;white-space:nowrap}
+.valor span{font-size:.3em;margin-top:.3em}
+.valor sup{font-size:.42em;line-height:1;margin-top:.22em;vertical-align:baseline}
 .itens{list-style:none;padding:0;display:grid;gap:10px;margin:24px 0}
 .itens li{display:flex;gap:10px;line-height:1.4}
 .itens li::before{content:"";flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.4l2.6 2.6L11 4.6' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/11px no-repeat,var(--grad-verde)}
@@ -586,7 +587,7 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
       <div class="oferta plano plano-anual" data-r>
         <span class="tag">Mais escolhido</span>
         <p class="oferta-nome">Plano anual</p>
-        <p class="valor"><span>R$</span>{{PRECO_ANUAL}}<small>/ano</small></p>
+        <p class="valor"><span>R$</span>{{VALOR_ANUAL}}<small>/ano</small></p>
         <p class="por-mes">R$&nbsp;{{POR_MES}} por mês</p>
         <p class="economia">Economize R$&nbsp;{{ECONOMIA}} ({{ECONOMIA_PCT}}%)</p>
         <a class="btn" href="{{CHECKOUT_ANUAL}}" id="btnCheckout" data-checkout="anual" data-valor="{{NUM_ANUAL}}">Quero o plano anual</a>
@@ -594,7 +595,7 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
       </div>
       <div class="plano plano-simples" data-r style="--d:1">
         <p class="oferta-nome">Plano mensal</p>
-        <p class="valor"><span>R$</span>{{PRECO_MENSAL}}<small>/mês</small></p>
+        <p class="valor"><span>R$</span>{{VALOR_MENSAL}}<small>/mês</small></p>
         <p class="por-mes">Cancele quando quiser</p>
         <p class="economia" style="background:transparent;color:var(--mut);font-weight:600">Mês a mês, sem fidelidade</p>
         <a class="btn btn-sec-escuro" href="{{CHECKOUT_MENSAL}}" id="btnCheckoutMensal" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero o plano mensal</a>

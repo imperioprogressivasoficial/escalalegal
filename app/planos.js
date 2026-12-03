@@ -1,20 +1,20 @@
 // Planos e prazo de acesso. Tudo aqui é função pura (sem banco), para o servidor, o site e os testes usarem igual.
 //   mensal   R$ 19,90 por mês     -> acesso_ate = base + 1 mês + 3 dias de tolerância
-//   anual    R$ 97 por ano        -> acesso_ate = base + 1 ano + 3 dias de tolerância
+//   anual    R$ 97,90 por ano        -> acesso_ate = base + 1 ano + 3 dias de tolerância
 //   vitalicio (só interno)        -> compra antiga de R$ 97 única: acesso_ate nulo = sem vencimento
 // Renovar antes do fim soma o período ao vencimento atual (não perde dias); vencido conta a partir de agora.
 
 const TOLERANCIA_DIAS = 3;
 const ID_PRODUTO_ANTIGO = '6f254d50-e0a4-11f1-9205-439bc5ce1992';
 const ID_PRODUTO_ASSINATURA = '33361fc0-ea7e-11f1-898a-c9e7fb7febf5';
-const CHECKOUT_PADRAO = { mensal: 'https://pay.kiwify.com.br/XyVrSJY', anual: 'https://pay.kiwify.com.br/jc81sn1' };
+const CHECKOUT_PADRAO = { mensal: 'https://pay.kiwify.com.br/XyVrSJY', anual: 'https://pay.kiwify.com.br/C54NLcg' };
 
 const numero = (v, padrao) => { const n = +String(v ?? '').replace(',', '.'); return Number.isFinite(n) && n > 0 ? n : padrao; };
 const reais = n => Number(n).toFixed(2).replace('.', ',');
 
 // preços e links de pagamento (variáveis de ambiente; CHECKOUT_URL antigo vale para o anual)
 function config(E = process.env) {
-  const mensal = numero(E.PRECO_MENSAL, 19.9), anual = numero(E.PRECO_ANUAL, 97);
+  const mensal = numero(E.PRECO_MENSAL, 19.9), anual = numero(E.PRECO_ANUAL, 97.9);
   const porMes = Math.round(anual / 12 * 100) / 100;
   const economia = Math.round((mensal * 12 - anual) * 100) / 100;
   return {

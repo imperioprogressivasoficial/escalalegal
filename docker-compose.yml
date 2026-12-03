@@ -19,7 +19,7 @@ services:
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN}
       CHECKOUT_URL: ${CHECKOUT_URL:-}
       CHECKOUT_URL_MENSAL: ${CHECKOUT_URL_MENSAL:-https://pay.kiwify.com.br/XyVrSJY}
-      CHECKOUT_URL_ANUAL: ${CHECKOUT_URL_ANUAL:-https://pay.kiwify.com.br/jc81sn1}
+      CHECKOUT_URL_ANUAL: ${CHECKOUT_URL_ANUAL:-https://pay.kiwify.com.br/C54NLcg}
       SUPORTE_WHATSAPP: ${SUPORTE_WHATSAPP:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
@@ -30,7 +30,7 @@ services:
       META_PIXEL_ID: ${META_PIXEL_ID:-}
       LIBERAR_TUDO: ${LIBERAR_TUDO:-0}
       PRECO_MENSAL: ${PRECO_MENSAL:-19.90}
-      PRECO_ANUAL: ${PRECO_ANUAL:-97}
+      PRECO_ANUAL: ${PRECO_ANUAL:-97.90}
       COMISSAO_PERCENT: ${COMISSAO_PERCENT:-30}
       GA_ID: ${GA_ID:-}
       GTM_ID: ${GTM_ID:-}

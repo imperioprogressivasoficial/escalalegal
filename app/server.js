@@ -15,7 +15,7 @@ const {
   LIBERAR_TUDO, PORT = 3000, DOMAIN, SUPORTE_WHATSAPP = '', TRUST_PROXY = '1', NODE_ENV,
   COMISSAO_PERCENT = '0',
 } = process.env;
-// planos: PRECO_MENSAL (19,90) e PRECO_ANUAL (97); links CHECKOUT_URL_MENSAL e CHECKOUT_URL_ANUAL (CHECKOUT_URL antigo = anual)
+// planos: PRECO_MENSAL (19,90) e PRECO_ANUAL (97,90); links CHECKOUT_URL_MENSAL e CHECKOUT_URL_ANUAL (CHECKOUT_URL antigo = anual)
 const PLANOS = Planos.config(process.env);
 const CHECKOUT_URL = PLANOS.checkout.anual;
 // indicação: o link de indicação só registra quem indicou. Comissão desligada (COMISSAO_PERCENT=0); se um dia ligar, paga COMISSAO_PERCENT % do PRECO_ANUAL por compra aprovada

@@ -46,7 +46,7 @@ test('assistente, limite, chamados e /admin', { skip: pular }, async t => {
       if (/quebrado/.test(b.mensagem)) { res.writeHead(500); return res.end('erro'); }
       const escalar = /sumiu|ajuda humana/.test(b.mensagem);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      if (b.modo === 'vendas') return res.end(JSON.stringify({ resposta: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97.', resolvido: !escalar, escalar, resumo: escalar ? 'Visitante quer condição especial' : '' }));
+      if (b.modo === 'vendas') return res.end(JSON.stringify({ resposta: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97,90.', resolvido: !escalar, escalar, resumo: escalar ? 'Visitante quer condição especial' : '' }));
       res.end(JSON.stringify(/lista/.test(b.mensagem)
         ? [{ output: { resposta: 'Formato em lista.', resolvido: true, escalar: false, resumo: '' } }]
         : { resposta: escalar ? 'Vou chamar o suporte.' : 'Na Escala, toque no nome da pessoa.', resolvido: !escalar, escalar, resumo: escalar ? 'Escala sumiu da tela' : '' }));
@@ -183,7 +183,7 @@ test('assistente, limite, chamados e /admin', { skip: pular }, async t => {
   let n = recebidos.length;
   r = await chama('/api/atendimento/mensagem', { method: 'POST', headers: site, body: { conversa_id: 'visita-um-123', mensagem: 'Quanto custa?', pagina: '/blog/escala-5x2', website: '' } });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { resposta: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97.', resolvido: true, escalar: false, resumo: '' });
+  assert.deepEqual(r.json, { resposta: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97,90.', resolvido: true, escalar: false, resumo: '' });
   assert.equal(recebidos.length, n + 1);
   assert.deepEqual(recebidos.at(-1).body, { modo: 'vendas', conversa_id: 'site-visita-um-123', mensagem: 'Quanto custa?', contexto: { pagina: '/blog/escala-5x2' } });
   assert.equal(recebidos.at(-1).headers['x-suporte-token'], 'token-do-n8n');
