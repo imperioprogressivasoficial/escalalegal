@@ -78,8 +78,10 @@ async function telaCadastro() {
   $('#v-cadastro').innerHTML = '<p class="dica" style="text-align:center;padding:40px">Carregando…</p>';
   const c = await api('/api/empresa');
   let rascunho = {}; try { rascunho = JSON.parse(ler(cdChave()) || '{}'); } catch {}
+  // rascunho com campo em branco não apaga o que a conta já tem (ex.: o nome da empresa informado na compra)
+  rascunho = Object.fromEntries(Object.entries(rascunho || {}).filter(([, v]) => v !== '' && v != null));
   cd = {
-    nome: c.nome || '', razao_social: c.razao_social || '', porte: c.porte || '', cnpj: c.cnpj ? Cadastro.mascaraCnpj(c.cnpj) : '', sem_cnpj: !!c.sem_cnpj,
+    nome: c.nome || conta.empresa || '', razao_social: c.razao_social || '', porte: c.porte || '', cnpj: c.cnpj ? Cadastro.mascaraCnpj(c.cnpj) : '', sem_cnpj: !!c.sem_cnpj,
     responsavel: c.responsavel || eu.nome || '', responsavel_cargo: c.responsavel_cargo || '', telefone: Cadastro.mascaraTel(c.telefone || eu.whatsapp || ''),
     cep: c.cep ? Cadastro.mascaraCep(c.cep) : '', endereco: c.endereco || '', uf: c.uf || '', cidade: c.cidade || '',
     segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || '', unidades_qtd: c.unidades_qtd || 1,

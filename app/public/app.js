@@ -460,7 +460,8 @@ function wizDesenha() {
   const lista = perguntas(), cheio = lista[wz.i] || '', [id, fiStr] = cheio.split(':');
   // contagem fixa: os passos de ajuste (jornada e folgas) não entram no total
   const base = lista.filter(x => !x.includes(':')), ajuste = lista.filter(x => x.includes(':'));
-  const total = base.length, num = cheio.includes(':') ? total : base.indexOf(cheio) + 1;
+  // "Setores" só entra na lista depois que a equipe tem 2 funções: conta desde o início para o total não mudar no meio (2 de 2 -> 3 de 3)
+  const total = base.length + (base.includes('setores') ? 0 : 1), num = cheio.includes(':') ? total : base.indexOf(cheio) + 1;
   const s = seg(wz.setor || 'outro'), u = wz.un, fi = +fiStr, f = wz.funcoes[fi];
   const local = `${artigo(s)} ${esc(s.local)}`;
   let corpo = '', botao = 'Continuar', etapa = '', desl = false;
@@ -594,7 +595,8 @@ function wizDesenha() {
     const r = $('.quiz-resumo'); if (r) r.innerHTML = wizResumo();
   };
   if (id === 'funcoes') {
-    const tot = () => { const t = totalWz(); $('#fnTotal').textContent = t; $('#fnTotal').nextSibling.textContent = t === 1 ? ' pessoa' : ' pessoas'; contagem(); };
+    const tot = () => { const t = totalWz(); $('#fnTotal').textContent = t; $('#fnTotal').nextSibling.textContent = t === 1 ? ' pessoa' : ' pessoas'; contagem();
+      const bt = $('#qOk'); if (bt?.firstChild) bt.firstChild.textContent = comPessoas().length >= 2 ? 'Continuar' : 'Gerar escala'; };
     const poe = (i, v) => {
       const x = wz.funcoes[i], antes = x.n; x.n = Math.max(0, Math.min(200, Math.round(+v) || 0));
       if (x.n !== antes && x.dias && !x.minMudou) x.minimo = minimoSugerido(x);
@@ -711,13 +713,16 @@ function dadosDoQuiz() {
   });
   const semanaMax = Math.max(...fs.map(f => jornadaDe(f).semana));
   const entradas = fs.map(f => minDe(f.entrada)), saidas = fs.map(f => { const e = minDe(f.entrada); let x = minDe(f.saida); if (x <= e) x += 1440; return x; });
+  // Funcionamento: o horário do segmento (o quiz não pergunta), alargado se alguma jornada começa antes ou termina depois.
+  // Só com a entrada e a saída da equipe, um mercado 7h–21h ficava "7h às 16h" e a análise perdia o aviso dos turnos.
+  const abreSeg = minDe(u.abre || s.abre), fechaSeg = Math.max(minDe(u.fecha || s.fecha), abreSeg);
   const funcoes = fs.map(f => ({nome: f.nome, n: f.n, dias: f.dias, entrada: f.entrada, saida: f.saida, intervalo: f.intervalo, folga: {modo: f.folga.modo, dias: f.folga.dias}, minimo: f.minimo, critica: !!f.critica}));
   const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({nome: `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
     entrada: f.entrada, saida: f.saida, intervalo_min: f.intervalo,
     folga_fixa: f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : []}))).slice(0, 200);
   const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? f.minimo : 0)})) : [];
   return {setores, unidade: {...u, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
-    abre: horaDe(Math.min(...entradas)), fecha: horaDe(Math.min(Math.max(...saidas), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
+    abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
 }
 async function wizGerar() {
   const {unidade, pessoas, setores} = dadosDoQuiz();
