@@ -7,7 +7,7 @@
 
   // Segmentos: cada um já vem com dias, horário, mínimo por dia, funções, a função que não pode faltar
   // e a regra de domingo. comercio=true -> folga no domingo a cada 3 semanas (Lei 10.101/2000, art. 6º);
-  // demais atividades -> a cada 7 semanas (Portaria MTP 671/2021, art. 58).
+  // demais atividades -> a cada 4 semanas (Portaria MTE 2.041/2026).
   const SETORES = {
     mercado: { nome: 'Mercado / supermercado', local: 'mercado', comercio: true, abertos: [1,1,1,1,1,1,1], minimo: [4,4,4,4,5,6,4], abre: '07:00', fecha: '21:00',
       funcoes: ['Caixa', 'Repositor(a)', 'Açougue', 'Hortifrúti', 'Fiscal de caixa', 'Gerente'],
@@ -59,7 +59,7 @@
   const daFuncao = (f, c) => c.cargo ? semAcento(f.cargo).trim() === semAcento(c.cargo).trim() : casaFuncao(f.cargo, c.chave);
   // 8.4 -> "8h24", 42 -> "42h"
   const hm = h => { const m = Math.round((+h || 0) * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
-  const domingoSemanasDe = setor => (SETORES[setor] || SETORES.outro).comercio ? 3 : 7;
+  const domingoSemanasDe = setor => (SETORES[setor] || SETORES.outro).comercio ? 3 : 4;
   // mulher: folga no domingo pelo menos a cada 2 semanas, em qualquer atividade (CLT, art. 386)
   const domingoSemanasPessoa = (f, ds) => f?.sexo === 'F' ? Math.min(2, ds || 3) : (ds || 3);
   // horas que o local fica aberto por dia (ex.: '07:00' a '22:00' -> 15)
@@ -161,8 +161,8 @@
     for (let i = 0; i < semanas * 7; i++) if ((!abertos || abertos[i % 7]) && feriadoFechado(somaDias(inicio, i), ctx)) out.push(i);
     return out;
   }
-  // Limite de horas por semana (EC 141/2026): 44h até 14/12/2026, 42h de 15/12/2026 a 14/12/2027, 40h a partir de 15/12/2027.
-  function limiteSemanal(dataIso) { return dataIso < '2026-12-15' ? 44 : dataIso < '2027-12-15' ? 42 : 40; }
+  // Limite de horas por semana (EC 141/2026): 44h até 15/12/2026, 42h de 16/12/2026 a 15/12/2027, 40h a partir de 16/12/2027.
+  function limiteSemanal(dataIso) { return dataIso < '2026-12-16' ? 44 : dataIso < '2027-12-16' ? 42 : 40; }
   // data (AAAA-MM-DD) + n dias
   function somaDias(dataIso, n) { const d = new Date(dataIso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
 
@@ -173,18 +173,25 @@
   // abertos: [7] 1/0 ; minimo: [7] pessoas por dia ; semanas: n
   // ausencias (opcional): ausencias[s][f][d] = código da ocorrência (férias, atestado...) ou null
   // grupos (opcional): [{ nome, membros: [índices], minimo: [7] }] -> função que não pode faltar no dia
-  // domingoSemanas: folga no domingo pelo menos 1 vez a cada N semanas (3 comércio, 7 demais).
+  // domingoSemanas: folga no domingo pelo menos 1 vez a cada N semanas (3 comércio, 4 demais).
   //   Mulheres (sexo 'F'): a cada 2 semanas, qualquer que seja a atividade (CLT, art. 386).
   // feriadosFechados (opcional): dias (0 = segunda da 1ª semana) em que a unidade fecha por feriado. Todos folgam,
   //   e o feriado não conta como uma das 2 folgas da semana.
-  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [] }) {
+  // anteriores (opcional): [{ domingos, seguidos }] por funcionário, vindos da escala de antes: domingos seguidos trabalhados e
+  //   dias seguidos de trabalho até o domingo anterior. Sem isso, cada bloco de semanas recomeça o rodízio do zero.
+  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores }) {
     const n = funcionarios.length;
     const alertas = [], ajustes = [];
     const escala = [];
     const fechadoFer = new Set(feriadosFechados);
     const folgasDe = f => Math.max(2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
     const dsDe = f => domingoSemanasPessoa(funcionarios[f], domingoSemanas);
-    const domingosTrabalhados = funcionarios.map((_, i) => i % dsDe(i)); // escalona o rodízio
+    // rodízio do domingo: continua de onde a escala anterior parou; sem histórico (ou com todos iguais), escalona
+    const hist = funcionarios.map((_, i) => Number.isInteger(anteriores?.[i]?.domingos) ? Math.max(0, anteriores[i].domingos) : null);
+    const comHist = hist.filter(x => x !== null), usaHist = comHist.length > 0 && (n === 1 || new Set(comHist).size > 1);
+    const domingosTrabalhados = funcionarios.map((_, i) => usaHist && hist[i] !== null ? hist[i] : i % dsDe(i));
+    // dias seguidos de trabalho no fim da semana anterior: ninguém passa de 6 dias sem descanso (Portaria MTE 2.041/2026; TST, OJ 410 da SDI-1)
+    const seguidos = funcionarios.map((_, i) => Math.max(0, Math.min(6, Math.round(+anteriores?.[i]?.seguidos) || 0)));
     const gruposDe = funcionarios.map((_, f) => grupos.map((g, gi) => g.membros.includes(f) ? gi : -1).filter(gi => gi >= 0));
 
     for (let s = 0; s < semanas; s++) {
@@ -248,6 +255,14 @@
           + (c.folga >= 0 ? c.dias.filter(d => pref.includes(d)).length * 5 : 0) - (pref.length && c.dias.some(d => d !== 6 && !pref.includes(d)) ? 1 : 0);
         const antes = semana[f].slice();
         candidatos.sort((a, b) => pontua(b) - pontua(a));
+        // vem de vários dias seguidos: a primeira folga cai cedo o bastante para a sequência não passar de 6 dias
+        const ate = 6 - seguidos[f];
+        if (seguidos[f] > 0 && ate < 6 && !semana[f].slice(0, ate + 1).some(c => c !== 'T')) {
+          const guardaDomingo = precisaDomingo && semana[f][6] === 'T';
+          const cedo = candidatos.find(c => c.dias.some(d => d <= ate) && c.dias.length <= falta && c.folga >= 0
+            && !(guardaDomingo && !c.dias.includes(6) && falta - c.dias.length < 1));
+          if (cedo) cedo.dias.forEach(d => { folgaEm(f, d); falta--; });
+        }
         for (const c of candidatos) {
           if (falta <= 0) break;
           if (c.dias.length > falta) continue;
@@ -262,6 +277,10 @@
       }
 
       for (let f = 0; f < n; f++) {
+        let c = seguidos[f], pior = c;
+        for (let d = 0; d < 7; d++) { if (semana[f][d] === 'T') { c++; pior = Math.max(pior, c); } else c = 0; }
+        seguidos[f] = c;
+        if (pior > 6) alertas.push(`Semana ${s + 1}: ${funcionarios[f].nome} trabalha ${pior} dias seguidos sem folga.`);
         if (abertos[6] && semana[f][6] === 'T') domingosTrabalhados[f]++; else domingosTrabalhados[f] = 0;
         if (domingosTrabalhados[f] >= dsDe(f)) alertas.push(`Semana ${s + 1}: ${funcionarios[f].nome} chega a ${dsDe(f)} domingos seguidos sem folga.`);
       }
@@ -309,14 +328,14 @@
     e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length; if (livres < 2 && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
     itens.push(semDuas.length ? { ok: false, titulo: 'Folga faltando', texto: `Sem as 2 folgas da semana: ${semDuas.slice(0, 3).join(', ')}${semDuas.length > 3 ? '…' : ''}. Ajuste clicando no dia.` }
       : { ok: true, titulo: '2 folgas por semana para todos', texto: 'Ninguém trabalha mais de 5 dias na semana.' });
-    // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 7; mulheres: 1 a cada 2, CLT art. 386)
+    // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 4; mulheres: 1 a cada 2, CLT art. 386)
     // opts.domingosAntes[i]: domingos seguidos que a pessoa já trabalhou antes do período analisado
     const ds = +opts.domingoSemanas || 3;
     if (e.abertos[6]) {
       const seguidos = e.funcionarios.map((f, i) => { let c = +opts.domingosAntes?.[i] || 0, max = c; e.dados.forEach(sem => { if (sem[i]?.[6] === 'T') { c++; max = Math.max(max, c); } else c = 0; });
         return { nome: f.nome, max, ds: domingoSemanasPessoa(f, ds), mulher: f.sexo === 'F' }; });
       const ruimM = seguidos.filter(x => x.mulher && x.ds < ds && x.max >= x.ds), ruim = seguidos.filter(x => !ruimM.includes(x) && x.max >= x.ds);
-      const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTP 671/2021).`;
+      const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTE 2.041/2026).`;
       const regraM = seguidos.some(x => x.mulher && x.ds < ds) ? ' Mulheres: folga no domingo a cada 15 dias (CLT, art. 386).' : '';
       if (ruimM.length) itens.push({ ok: false, titulo: 'Domingo de folga das mulheres', texto: ruimM.map(x => `${x.nome}: domingo de folga a cada 15 dias (CLT, art. 386)`).join('. ') + '.' });
       if (ruim.length) itens.push({ ok: false, titulo: 'Domingo seguido demais', texto: `${ruim.map(x => x.nome).join(', ')} ${ruim.length === 1 ? 'trabalha' : 'trabalham'} ${ds} domingos seguidos. ${regra}` });
@@ -336,11 +355,13 @@
     const lim = limiteSemanal(e.inicio), semanais = Math.round(horasDia * 5 * 10) / 10;
     const limFim = limiteSemanal(somaDias(e.inicio, e.semanas * 7 - 1));
     const limMin = Math.min(lim, limFim);
-    if (horasDia > 8) itens.push({ ok: false, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
+    // transição (42h): até 8h24 por dia em 5 dias, sem hora extra (liminar do STF de 12/11/2026, ADIs 8.041 e 8.042)
+    if (horasDia > 8 && limMin === 42 && horasDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(horasDia)} por dia: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
+    else if (horasDia > 8) itens.push({ ok: false, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
     else if (semanais > limMin) itens.push({ ok: false, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
     else itens.push({ ok: true, titulo: `${hm(semanais)} por semana`, texto: semanais <= 40
       ? 'Já dentro do limite final de 40h da nova lei. Não vai precisar mudar em 2027.'
-      : `Dentro do limite de ${limMin}h deste período. A partir de 15/12/2027 o limite cai para 40h.` });
+      : `Dentro do limite de ${limMin}h deste período. A partir de 16/12/2027 o limite cai para 40h.` });
     // 5b. horário de funcionamento x jornada
     const ha = horasAberto(opts.abre, opts.fecha);
     if (ha && ha > horasDia + 1) {
@@ -417,7 +438,20 @@
   // planilhas (CSV): texto que começa com = + - @ (ou tab/enter) viraria fórmula no Excel/Google Planilhas.
   // Um apóstrofo na frente faz a planilha tratar como texto. Número puro (ex.: -2,5 do banco de horas) fica como está.
   const textoPlanilha = v => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+([.,]\d+)?$/.test(s) ? "'" + s : s; };
-  const api = { textoPlanilha, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  // o que a escala anterior deixou para cada pessoa (por id): domingos seguidos trabalhados e dias seguidos de trabalho
+  // até o domingo da semana `ate` (índice). ant: { funcionarios:[{id}], abertos, dados }
+  function estadoAnterior(ant, ate, ids) {
+    return ids.map(id => {
+      const i = (ant?.funcionarios || []).findIndex(f => f.id === id);
+      if (i < 0 || ate < 0) return null;
+      let domingos = 0, seguidos = 0;
+      for (let k = ate; k >= 0 && ant.abertos?.[6] && ant.dados[k]?.[i]?.[6] === 'T'; k--) domingos++;
+      fora: for (let k = ate; k >= 0; k--) for (let d = 6; d >= 0; d--) { if (ant.dados[k]?.[i]?.[d] === 'T') seguidos++; else break fora; }
+      return { domingos, seguidos };
+    });
+  }
+
+  const api = { textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

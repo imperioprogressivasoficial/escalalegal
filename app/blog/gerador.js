@@ -112,7 +112,7 @@
     var s = Escala.SETORES[st.setor] || Escala.SETORES.outro;
     $('#gDomingo').textContent = st.abertos[6]
       ? (s.comercio ? 'Abre no domingo: no comércio, cada pessoa folga pelo menos 1 domingo a cada 3 semanas (Lei 10.101). A escala já faz o rodízio.'
-        : 'Abre no domingo: nesta atividade, a folga cai no domingo pelo menos 1 vez a cada 7 semanas (Portaria MTP 671/2021).')
+        : 'Abre no domingo: nesta atividade, a folga cai no domingo pelo menos 1 vez a cada 4 semanas (Portaria MTE 2.041/2026).')
       : 'Fechado no domingo: todo mundo folga no domingo e mais 1 dia na semana.';
   }
   function desenhaFuncoes() {
@@ -219,7 +219,7 @@
     if (r.dias[6].aberto) checks.splice(1, 0, '<li class="info"><b>Domingo desta semana</b>' + (r.domingoFolgam.length
       ? 'Folgam no domingo: ' + esc(r.domingoFolgam.join(', ')) + '. Na semana seguinte, o domingo de folga passa para outras pessoas: '
       : 'Ninguém folga neste domingo. Nas próximas semanas, o domingo de folga precisa entrar em rodízio: ')
-      + (r.comercio ? 'no comércio, cada pessoa folga pelo menos 1 domingo a cada 3 semanas (Lei 10.101).' : 'nesta atividade, pelo menos 1 domingo a cada 7 semanas.')
+      + (r.comercio ? 'no comércio, cada pessoa folga pelo menos 1 domingo a cada 3 semanas (Lei 10.101).' : 'nesta atividade, pelo menos 1 domingo a cada 4 semanas.')
       + ' Mulheres folgam no domingo pelo menos a cada 15 dias (CLT, art. 386): no app completo você marca quem é e a escala já faz isso.</li>');
     var aval = (r.avaliador || []).length ? '<div class="g-avaliador"><h3>Por que a escala não fecha</h3><ul>' + r.avaliador.map(function (i) { return '<li><b>' + esc(i.titulo) + '</b> ' + esc(i.texto) + '</li>'; }).join('')
       + '</ul><div class="acoes"><button type="button" class="btn" data-vai="2">Ajustar mínimo por dia</button><button type="button" class="btn btn-sec" data-vai="2">Adicionar colaborador</button><button type="button" class="btn btn-sec" data-vai="1">Ver funcionamento</button></div></div>' : '';

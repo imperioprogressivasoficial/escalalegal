@@ -11,10 +11,10 @@ process.env.ADMIN_PASS ||= 'adm-teste';
 process.env.SESSION_SECRET ||= 'segredo-teste';
 
 test('limite semanal acompanha a EC 141/2026', () => {
-  assert.equal(limiteSemanal('2026-12-14'), 44);
-  assert.equal(limiteSemanal('2026-12-15'), 42);
-  assert.equal(limiteSemanal('2027-12-14'), 42);
-  assert.equal(limiteSemanal('2027-12-15'), 40);
+  assert.equal(limiteSemanal('2026-12-15'), 44);
+  assert.equal(limiteSemanal('2026-12-16'), 42);
+  assert.equal(limiteSemanal('2027-12-15'), 42);
+  assert.equal(limiteSemanal('2027-12-16'), 40);
 });
 
 test('análise aponta o que está errado em linguagem simples', () => {
@@ -26,6 +26,12 @@ test('análise aponta o que está errado em linguagem simples', () => {
   assert.match(titulos, /\d+ dias? abaixo do mínimo/);
   assert.match(titulos, /9h por dia passa de 8h/);
   assert.ok(a.problemas >= 3);
+  // 8h24 em 5 dias: aviso (não erro) na transição de 42h; erro quando o período já entra nas 40h
+  const base = { semanas: 4, funcionarios: fs, abertos: s.abertos, minimo: s.minimo, dados: escala };
+  const t1 = analisar({ ...base, inicio: '2027-01-04' }, { horasDia: 8.4 }).itens.find(i => /8h24/.test(i.titulo));
+  assert.equal(t1.ok, null); assert.match(t1.titulo, /só na transição/);
+  const t2 = analisar({ ...base, inicio: '2027-12-20' }, { horasDia: 8.4 }).itens.find(i => /8h24/.test(i.titulo));
+  assert.equal(t2.ok, false);
   const ok = analisar({ inicio: '2027-01-04', semanas: 4, funcionarios: fs, abertos: [1, 1, 1, 1, 1, 0, 0], minimo: [1, 1, 1, 1, 1, 0, 0],
     dados: gerarEscala({ funcionarios: fs, abertos: [1, 1, 1, 1, 1, 0, 0], minimo: [1, 1, 1, 1, 1, 0, 0], semanas: 4 }).escala }, { horasDia: 8 });
   assert.equal(ok.problemas, 0); assert.match(ok.resumo, /pode publicar/);

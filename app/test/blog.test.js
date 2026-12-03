@@ -48,7 +48,7 @@ test('gerador grátis: limites claros e a lei respeitada', () => {
   const r = G.montar({ ...base, funcoes: [{ nome: 'Vendedor(a)', n: 4 }, { nome: 'Caixa', n: 2 }] });
   assert.equal(r.domingoSemanas, 3);
   assert.ok(r.domingoFolgam.length >= 1, 'alguém folga no domingo');
-  assert.equal(G.montar({ ...base, setor: 'salao', funcoes: [{ nome: 'Manicure', n: 3 }] }).domingoSemanas, 7);
+  assert.equal(G.montar({ ...base, setor: 'salao', funcoes: [{ nome: 'Manicure', n: 3 }] }).domingoSemanas, 4);
   // função que não pode faltar: 1 farmacêutico não cobre 7 dias e o gerador avisa
   const f = G.montar({ ...base, setor: 'farmacia', funcoes: [{ nome: 'Farmacêutico(a)', n: 1 }, { nome: 'Balconista', n: 3 }] });
   assert.ok(f.avisos.some(a => a.ok === false && /farmacêutico/i.test(a.titulo)));
@@ -72,7 +72,7 @@ test('artigos: SEO e conteúdo', () => {
     for (const m of a.corpo.matchAll(/href="\/blog\/([\w-]+)"/g)) assert.ok(slugs.has(m[1]), 'link interno quebrado: ' + m[1]);
     // nada de promessa proibida e datas certas
     assert.ok(!/vitalício|pagamento único/i.test(a.corpo + a.descricao));
-    assert.ok(!/40h? (por semana )?a partir de 15\/12\/2026|40 horas a partir de 15 de dezembro de 2026|42h? (por semana )?a partir de 15\/12\/2027/.test(a.corpo + a.descricao), 'datas da lei: ' + a.slug);
+    assert.ok(!/40h? (por semana )?a partir de 16\/12\/2026|40 horas a partir de 16 de dezembro de 2026|42h? (por semana )?a partir de 16\/12\/2027/.test(a.corpo + a.descricao), 'datas da lei: ' + a.slug);
   }
   assert.equal(h1Para({}), 'Gere sua escala 5x2 grátis');
   assert.match(h1Para({ utm_term: 'como fazer escala 5x2' }), /^Como fazer escala 5x2/);

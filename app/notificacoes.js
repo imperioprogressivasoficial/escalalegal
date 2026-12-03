@@ -6,7 +6,7 @@
 const { CATALOGO } = require('./extras.js');
 
 const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-const LEI = '2026-12-15';
+const LEI = '2026-12-16';
 const papelDe = req => (req.conta.papel === 'contador' ? 'contador' : 'dono');
 
 module.exports = function notificacoes({ app, q, erro, L }) {
@@ -24,7 +24,7 @@ module.exports = function notificacoes({ app, q, erro, L }) {
     const dias = Math.round((Date.parse(LEI) - Date.parse(hoje)) / 864e5);
     const marco = [30, 7, 1].find((m, i, a) => dias <= m && dias > (a[i + 1] ?? 0));
     if (marco) await notificar(c, { tipo: 'lei', titulo: dias === 1 ? 'Amanhã a escala 5x2 passa a valer' : `Faltam ${dias} dias para a escala 5x2 valer`,
-      texto: 'A partir de 15/12/2026: 2 folgas por semana e limite de 42 horas.', link: 'aula', chave: `lei:${marco}` });
+      texto: 'A partir de 16/12/2026: 2 folgas por semana e limite de 42 horas.', link: 'aula', chave: `lei:${marco}` });
     const { rows: conts } = await q(`select u.id, u.nome from membros m join usuarios u on u.id=m.usuario_id
       where m.conta_id=$1 and m.papel='contador' and u.senha_hash is not null`, [c]);
     for (const x of conts) await notificar(c, { tipo: 'contador', papel: 'dono', titulo: `${x.nome || 'A contabilidade'} acessou o app`,

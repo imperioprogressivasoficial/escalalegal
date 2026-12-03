@@ -123,7 +123,7 @@ ${ATENDIMENTO}
   const SET = Object.entries(Escala.SETORES);
   const FAQ_G = [
     ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, a partir de R$ ' + Planos.reais(PLANOS.mensal) + ' por mês.'],
-    ['A escala sai dentro da nova lei?', 'Sai com 2 folgas por semana para cada pessoa, no máximo 8 horas por dia e as horas da semana dentro do limite da data (42h a partir de 15/12/2026 e 40h a partir de 15/12/2027). No comércio, o domingo de folga entra em rodízio para cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).'],
+    ['A escala sai dentro da nova lei?', 'Sai com 2 folgas por semana para cada pessoa, no máximo 8 horas por dia e as horas da semana dentro do limite da data (42h a partir de 16/12/2026 e 40h a partir de 16/12/2027). No comércio, o domingo de folga entra em rodízio para cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).'],
     ['Por que aparece "Caixa 1", "Caixa 2" e não o nome das pessoas?', 'A versão grátis não guarda nomes. Você imprime ou baixa a imagem e escreve os nomes à mão, ou usa a versão completa, onde cada pessoa tem o próprio nome e vê a folga pelo link.'],
     ['Posso usar para mais de uma semana?', 'A versão grátis gera uma semana por vez. Na semana seguinte o rodízio de domingo muda de pessoa, e quem controla isso é você. A versão completa monta as 4 semanas e segura o rodízio sozinha.'],
   ];
