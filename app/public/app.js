@@ -69,7 +69,7 @@ function avisoArt468() {
   });
 }
 async function copiar(texto, msg) { try { await navigator.clipboard.writeText(texto); toast(msg); } catch { prompt('Copie:', texto); } }
-function folha(html) { $('#folhaCorpo').innerHTML = html; const d = $('#folha'); if (!d.open) d.showModal(); d.scrollTop = 0; return d; }
+function folha(html) { $('#folhaCorpo').innerHTML = html; const d = $('#folha'); if (!d.open) { d.showModal(); d.focus(); } d.scrollTop = 0; return d; }
 const fechaFolha = () => $('#folha').close();
 
 // ================= entrada =================
@@ -197,7 +197,7 @@ function telaSetores() {
     ${ed ? `<form class="add-pessoa" id="formSetor"><input id="setNome" placeholder="Nome do setor. Ex.: Açougue" maxlength="60" autocomplete="off"><button class="btn">Adicionar</button></form>
       ${sugest.length ? `<p class="setor-sug">Sugestões: ${sugest.map(n => `<button type="button" class="chip-sug" data-sug="${esc(n)}">+ ${esc(n)}</button>`).join('')}</p>` : ''}` : ''}
     <ul class="lista-p">${setoresU.length ? setoresU.map(s => `<li data-sid="${s.id}"><div><b>${esc(s.nome)}</b><small>${plural(s.pessoas || 0, 'colaborador', 'colaboradores')} · ${minSetor(s) ? `pelo menos ${minSetor(s)} por dia` : 'sem mínimo'}</small></div>${ed ? '<span class="seta">›</span>' : ''}</li>`).join('')
-      : '<li style="cursor:default"><span class="dica">Nenhum setor. Sem setor, a escala vale para a unidade toda, como já é hoje.</span></li>'}</ul>
+      : '<li class="lista-vazia"><b>Nenhum setor ainda</b><span class="dica">Sem setor, a escala vale para a unidade toda, como já é hoje.</span></li>'}</ul>
     ${setoresU.length ? '<p class="dica" style="margin-top:12px">Para colocar alguém em um setor, toque no colaborador em Colaboradores.</p><button class="btn sec cheio" data-ir="colaboradores" style="margin-top:8px">Ir para Colaboradores</button>' : ''}`;
   if (!ed) return;
   const cria = async nome => {
@@ -287,10 +287,6 @@ function pintaGuia(vista, v) {
   // um destaque por tela: com a faixa, os botões em destaque da própria tela viram secundários
   if (!aqui) $$(`#v-${vista} .btn:not(.sec)`).forEach(b => { if (!b.closest('.guia') && !b.closest('.vazio') && !b.closest('.avaliador')) { b.dataset.guiaSec = b.classList.contains('azul') ? 'azul' : '-'; b.classList.add('sec'); b.classList.remove('azul'); } });
 }
-(() => { const st = document.createElement('style'); st.textContent = `.guia{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap;border:1px solid var(--linha);border-left:4px solid #1351b4;background:var(--sup);border-radius:14px;padding:12px 14px;margin:0 0 14px}
-.guia>div{flex:1 1 220px;display:grid;gap:2px}.guia small{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1351b4}
-.guia b{color:var(--tinta)}.guia span{color:var(--texto);font-size:.92rem}.guia .btn{flex:0 0 auto}
-@media(max-width:520px){.guia .btn{width:100%}}`; document.head.append(st); })();
 // rota -> seção da página
 const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
 let rotaAtual = '';
@@ -813,8 +809,8 @@ function htmlAvaliador() {
 }
 $('#semAnt').onclick = () => { recem = false; semData = soma(semData, modoEsc === 'mes' ? -28 : -7); diaSel = null; telaEscala(); };
 $('#semProx').onclick = () => { recem = false; semData = soma(semData, modoEsc === 'mes' ? 28 : 7); diaSel = null; telaEscala(); };
-function tituloSemana(seg) {
-  const fim = soma(seg, 6), a = new Date(seg + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
+function tituloSemana(seg, dias = 6) {
+  const fim = soma(seg, dias), a = new Date(seg + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
   return a.getMonth() === b.getMonth() ? `${a.getDate()} a ${b.getDate()} de ${MES[b.getMonth()]}` : `${a.getDate()} de ${MES[a.getMonth()].slice(0, 3)} a ${b.getDate()} de ${MES[b.getMonth()].slice(0, 3)}`;
 }
 async function telaEscala() {
@@ -826,7 +822,7 @@ async function telaEscala() {
   $('.sem-nav').classList.remove('hide');
   const hoje = hojeIso(), segHoje = segundaDe(hoje);
   if (!semData) semData = semanaInicial();
-  $('#semTit').textContent = modoEsc === 'mes' ? `${br(semData)} a ${br(soma(semData, 27))}` : tituloSemana(semData);
+  $('#semTit').textContent = tituloSemana(semData, modoEsc === 'mes' ? 27 : 6);
   $('#escModos').innerHTML = [['dia', 'Dia'], ['semana', 'Semana'], ['agenda', 'Agenda'], ['pessoa', 'Colaborador'], ['mes', 'Mês']].map(([k, t]) => `<button type="button" data-ir="escala${k === 'dia' ? '' : '/' + k}" class="${modoEsc === k ? 'on' : ''}" ${modoEsc === k ? 'aria-current="page"' : ''}>${t}</button>`).join('');
   $('#semSub').textContent = modoEsc === 'mes' ? '4 semanas' : semData === segHoje ? 'Esta semana' : semData === soma(segHoje, 7) ? 'Semana que vem' : semData === soma(segHoje, -7) ? 'Semana passada' : '';
   $('#escCorpo').innerHTML = esqueletoSemana();
@@ -857,18 +853,20 @@ async function telaEscala() {
   desenhaSemana();
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
+// no celular a célula mostra o código curto (T, F, AT...) e a legenda aparece embaixo
+const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span></p>';
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : ''}</small></th>`; }).join('')}</tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}>${esc(rotuloCel(c, w.abertos[d]))}</td>`).join('')}</tr>`).join('')}
-    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}">${p} (mín. ${w.minimo[d]})</td>`; }).join('')}</tr>
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] ? CURTO[c] || '' : '–'}</span></td>`).join('')}</tr>`).join('')}
+    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
     </tbody></table></div></div>`;
 }
 async function desenhaMes() {
   $('#escCorpo').innerHTML = esqueletoSemana();
   const sems = await carregaPeriodo();
   if (!sems.length) { $('#escCorpo').innerHTML = '<div class="vazio"><h2>Ainda não há escala neste período</h2></div>'; return; }
-  $('#escCorpo').innerHTML = `${chipsSetor()}${sems.map(w => `<h3 class="mes-sem">Semana de ${dm(w.inicio)} a ${dm(fimSemana(w))}</h3>${gradeSemana(w, false)}`).join('')}
+  $('#escCorpo').innerHTML = `${chipsSetor()}${LEG_SEM}${sems.map(w => `<h3 class="mes-sem">Semana de ${dm(w.inicio)} a ${dm(fimSemana(w))}</h3>${gradeSemana(w, false)}`).join('')}
     <div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">Publicar escala</button></div>${htmlPrejuizo(resumoPeriodo(sems))}`;
   $('#btnExportar').onclick = () => folhaExportar();
   ligaChipsSetor(desenhaMes);
@@ -889,7 +887,7 @@ function desenhaSemana() {
   }).join('');
   let corpo;
   if (modoEsc === 'agenda') corpo = htmlAgenda(e, sem);
-  else if (modoEsc === 'semana') corpo = gradeSemana({inicio: semData, funcionarios: e.funcionarios, abertos: e.abertos, minimo: minV, linhas: sem});
+  else if (modoEsc === 'semana') corpo = gradeSemana({inicio: semData, funcionarios: e.funcionarios, abertos: e.abertos, minimo: minV, linhas: sem}) + LEG_SEM;
   else if (modoEsc === 'pessoa') {
     corpo = `<ul class="pp">${e.funcionarios.map((f, fi) => {
       if (!naVisao(f)) return '';
@@ -1042,7 +1040,7 @@ function telaPessoas() {
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
     + (setoresU.length || !podeEditar() ? '' : '<li class="lista-sec-link"><button type="button" class="link" data-ir="setores">Dividir em setores (opcional)</button></li>')
-    : '<li style="cursor:default"><span class="dica">Ninguém ainda. Escreva o primeiro nome acima.</span></li>';
+    : '<li class="lista-vazia"><b>Nenhum colaborador ainda</b><span class="dica">Escreva o primeiro nome no campo acima.</span></li>';
   $$('[data-fid]').forEach(li => li.onclick = () => folhaFunc(funcs.find(x => x.id === +li.dataset.fid)));
 }
 $('#formAdd').onsubmit = async e => {
@@ -1230,15 +1228,23 @@ $('#btnExcluir').onclick = async () => {
 // ================= férias e faltas =================
 const limitesMes = m => { const de = m + '-01'; return [de, soma(soma(soma(de, 32).slice(0, 7) + '-01', 0), -1)]; };
 $('#ocMes').onchange = () => telaOcorrencias();
+// navegação de mês (‹ dezembro de 2026 ›): o valor continua no campo escondido (AAAA-MM), como era no campo nativo
+function pintaMesNav(id, rotulo) {
+  const campo = $('#' + id), nav = $('#' + id + 'Nav'); if (!campo || !nav || !campo.value) return;
+  const [a, m] = campo.value.split('-').map(Number);
+  nav.innerHTML = `<button type="button" class="seta" data-passo-mes="-1" aria-label="Mês anterior">‹</button><div class="tit" aria-live="polite"><b>${MES[m - 1]} de ${a}</b><small>${rotulo}</small></div><button type="button" class="seta" data-passo-mes="1" aria-label="Próximo mês">›</button>`;
+  nav.querySelectorAll('[data-passo-mes]').forEach(b => b.onclick = () => { const d = new Date(a, m - 1 + +b.dataset.passoMes, 15); campo.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; campo.onchange(); });
+}
 async function telaOcorrencias() {
   if (!$('#ocMes').value) $('#ocMes').value = mesAtual();
+  pintaMesNav('ocMes', 'Ausências do mês');
   const [de, ate] = limitesMes($('#ocMes').value);
   const lista = await api(`/api/ocorrencias?de=${de}&ate=${ate}`);
   const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${String(+o.horas).replace('.', ',')}h` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
   $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li><div><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span><br>
       <span class="dica">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)} · ${dias(o)}${equipes.length > 1 ? ' · ' + esc(o.equipe) : ''}</span></div>
       ${podeEditar() ? `<button class="link perigo" data-del-oc="${o.id}">Apagar</button>` : ''}</li>`).join('')
-    : '<li><span class="dica">Nada lançado neste mês.</span></li>';
+    : `<li class="oc-vazio"><b>Nenhuma ausência em ${MES[+$('#ocMes').value.slice(5) - 1]}</b>${podeEditar() ? '<span class="dica">Falta, atestado ou férias: lance pelo botão acima.</span>' : ''}</li>`;
   $$('[data-del-oc]').forEach(b => b.onclick = async () => {
     const o = lista.find(x => String(x.id) === b.dataset.delOc);
     try {
@@ -1257,6 +1263,7 @@ async function telaFechamento() {
   $$('#v-fechamento > :not(.abas):not(h1):not(.guia)').forEach(el => el.classList.toggle('hide', semEscala));
   if (semEscala) return;
   if (!$('#fechMes').value) { const d = new Date(); $('#fechMes').value = d.getDate() <= 10 ? new Date(d.getFullYear(), d.getMonth() - 1, 15).toISOString().slice(0, 7) : mesAtual(); }
+  pintaMesNav('fechMes', 'Competência');
   const v = $('#fechEq').value;
   $('#fechEq').innerHTML = '<option value="">Todas as unidades</option>' + equipes.map(e => `<option value="${e.id}">${esc(e.nome)}</option>`).join('');
   $('#fechEq').value = v; $('#fechEq').closest('div').classList.toggle('hide', equipes.length < 2);
@@ -1476,3 +1483,17 @@ function ligaAgenda() {
   const g = $('#escCorpo .ag'), hoje = $('#escCorpo .ag-col.hoje');
   if (g && hoje && g.scrollWidth > g.clientWidth) g.scrollLeft = Math.max(0, hoje.offsetLeft - g.querySelector('.ag-eixo').offsetWidth);
 }
+
+// tabelas largas (.rolagem): marca quando há mais para o lado (a borda direita esmaece) e quando chegou ao fim
+function medeRolagens() {
+  $$('#principal .rolagem').forEach(el => {
+    const sobra = el.scrollWidth - el.clientWidth;
+    el.classList.toggle('rola', sobra > 4); el.classList.toggle('rola-fim', sobra > 4 && el.scrollLeft >= sobra - 4);
+  });
+}
+(() => {
+  let espera = 0; const agenda = () => { if (!espera) espera = requestAnimationFrame(() => { espera = 0; medeRolagens(); }); };
+  document.addEventListener('scroll', e => { if (e.target?.classList?.contains('rolagem')) agenda(); }, true);
+  window.addEventListener('resize', agenda);
+  new MutationObserver(agenda).observe($('#principal'), {childList: true, subtree: true});
+})();

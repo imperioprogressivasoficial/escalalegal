@@ -40,6 +40,7 @@
 .sp-fab:focus-visible,.sp-p button:focus-visible,.sp-p input:focus-visible,.sp-p textarea:focus-visible,.sp-p a:focus-visible{outline:3px solid #ffcd07;outline-offset:2px}
 .sp-fab img{display:block;width:30px;height:30px;border-radius:9px;flex:none}
 .sp-fab[hidden],.sp-aberto .sp-fab,body:has(dialog[open]) .sp-fab{display:none}
+.sp-fab.sp-recua{transform:translateY(calc(100% + 40px));pointer-events:none;transition-duration:.25s}
 .sp-fundo{position:fixed;inset:0;z-index:2147483100;background:rgba(7,29,65,.45);opacity:0;transition:opacity .2s ease}
 .sp-aberto .sp-fundo{opacity:1}
 .sp-p{position:fixed;z-index:2147483101;right:18px;bottom:18px;width:400px;max-width:calc(100vw - 32px);height:min(640px,calc(100vh - 36px));display:flex;flex-direction:column;background:#fff;color:#0c1b33;border-radius:18px;box-shadow:0 30px 70px -20px rgba(2,10,30,.55);font:15px/1.5 'Public Sans',system-ui,sans-serif;overflow:hidden;transform:translateY(12px);opacity:0;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .18s ease}
@@ -175,6 +176,15 @@
     fab.setAttribute('aria-label', M.fabAria);
     fab.onclick = () => abrir();
     d.body.appendChild(fab);
+    // no app, no celular: rolando para baixo o botão sai da frente do conteúdo; volta ao rolar para cima ou no fim da tela
+    if (!SITE) {
+      let y0 = window.scrollY;
+      window.addEventListener('scroll', () => {
+        const y = window.scrollY; if (Math.abs(y - y0) < 8) return;
+        const fim = window.innerHeight + y >= d.documentElement.scrollHeight - 100;
+        fab.classList.toggle('sp-recua', window.innerWidth <= 640 && y > y0 && y > 120 && !fim); y0 = y;
+      }, { passive: true });
+    }
     // o aviso de cookies e a barra fixa de compra (#fixo, página de vendas no celular) ficam embaixo: o botão sobe junto
     const vigiados = new Set();
     const ro = window.ResizeObserver ? new ResizeObserver(() => ajustaBaixo()) : null;
