@@ -575,6 +575,21 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
   </div>
 </section>
 
+<section class="sec" id="todo-mes">
+  <div class="wrap">
+    <div class="cab-sec"><span class="etq">Depois da primeira escala</span><h2>A escala muda toda semana. O sistema acompanha.</h2><p>Montar a primeira escala é o começo. Quem abre no domingo precisa organizar a escala de revezamento todo mês, e ela fica sujeita à fiscalização (portaria do Ministério do Trabalho, 23/11/2026).</p></div>
+    <div class="setores">
+      <div class="setor" data-r><h3>Alguém faltou ou trouxe atestado</h3><p>Você lança no dia, tocando no nome. A escala mostra quem cobre e o registro vai para o fechamento.</p><span class="tg">Toda semana</span></div>
+      <div class="setor" data-r style="--d:1"><h3>Férias e afastamento</h3><p>Lançou as férias, o sistema refaz as semanas para nenhum dia ficar abaixo do mínimo.</p><span class="tg">Todo mês</span></div>
+      <div class="setor" data-r style="--d:2"><h3>Entrou ou saiu alguém</h3><p>A equipe fica salva. As próximas semanas se ajustam sozinhas, sem começar do zero.</p><span class="tg">Quando a equipe muda</span></div>
+      <div class="setor" data-r><h3>Feriado</h3><p>Você marca se a loja abre ou fecha. Quem trabalha no feriado aparece na conta: dia em dobro ou outra folga.</p><span class="tg">Feriados até 2030</span></div>
+      <div class="setor" data-r style="--d:1"><h3>Fechamento para o contador</h3><p>No fim do mês, dias trabalhados, folgas, domingos, feriados e faltas de cada pessoa em uma planilha. O contador acessa de graça.</p><span class="tg">Todo mês</span></div>
+      <div class="setor" data-r style="--d:2"><h3>A lei continua mudando</h3><p>Depois da emenda já saíram decreto, portaria e decisão do STF. Em 16/12/2027 o limite cai para 40 horas. O sistema é atualizado a cada mudança.</p><span class="tg">Atualizado em dezembro de 2026</span></div>
+    </div>
+    <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a></div>
+  </div>
+</section>
+
 <section class="sec escuro" id="preco">
   <div class="brilho-h bh2" style="left:auto;right:-200px;bottom:-240px;opacity:.35"></div>
   <div class="wrap preco-grid">
@@ -631,6 +646,7 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
       <details data-r open><summary>“Eu já faço a escala na mão.”</summary><p>Na 5x2 cada pessoa trabalha um dia a menos e a loja continua abrindo os mesmos dias. É aí que a escala na mão quebra: domingo repetido, feriado sem folga, dia descoberto. Aqui você responde umas perguntas e ela sai pronta e conferida em uns 2 minutos.</p></details>
       <details data-r><summary>“Minha empresa é pequena, isso vale para mim?”</summary><p>Vale para toda empresa com funcionário CLT, do MEI à grande, a partir de 16/12/2026. A emenda prevê medidas de transição para MEI e pequenas empresas por uma lei que ainda não saiu, mas não tira a obrigação das duas folgas.</p></details>
       <details data-r><summary>“Quando começa a valer?”</summary><p>Duas folgas por semana e limite de 42 horas a partir de 16/12/2026. O limite cai para 40 horas em 16/12/2027. O STF manteve a data em 12/11/2026. Fonte: Decreto 13.173/2026, Agência Brasil e Agência Senado.</p></details>
+      <details data-r><summary>“Monto a escala uma vez e pronto. Por que assinar?”</summary><p>Porque a escala não fica parada. Toda semana alguém falta, tira férias, entra ou sai, e tem feriado no meio. O sistema refaz as próximas semanas sozinho, guarda as ausências e entrega o fechamento do mês para o seu contador. Quem abre no domingo ainda precisa da escala de revezamento todo mês. E você cancela quando quiser.</p></details>
       <details data-r><summary>“Quanto custa?”</summary><p>Tem dois planos: mensal por R$&nbsp;{{PRECO_MENSAL}} ou anual por R$&nbsp;{{PRECO_ANUAL}}, que equivale a R$&nbsp;{{POR_MES}} por mês (economia de {{ECONOMIA_PCT}}%). Nos dois você usa quantas vezes quiser, em quantas lojas e empresas tiver.</p></details>
       <details data-r><summary>“Posso cancelar?”</summary><p>Pode, quando quiser. A assinatura se cancela pelo e-mail da compra ou falando com o suporte, e o acesso continua até o fim do período já pago.</p></details>
       <details data-r><summary>“E se o plano vencer?”</summary><p>Você continua vendo e baixando tudo o que já montou. Para gerar e ajustar escalas de novo, é só renovar.</p></details>
