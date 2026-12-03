@@ -423,7 +423,8 @@ function jornadaDe(f) {
   if (dia > 600) bloqueia.push('Passa de 10h por dia, o máximo mesmo com hora extra (CLT, art. 59).');
   if (dia > 360 && f.intervalo < 60) bloqueia.push('Mais de 6h por dia precisa de pelo menos 1h de intervalo para almoço (CLT, art. 71).');
   else if (dia > 240 && dia <= 360 && f.intervalo < 15) bloqueia.push('De 4h a 6h por dia precisa de 15 minutos de intervalo (CLT, art. 71).');
-  if (!bloqueia.length && dia > 480) avisa.push('Mais de 8h por dia só com acordo de compensação de horas. O simples é 8h por dia.');
+  if (!bloqueia.length && dia > 480) avisa.push(lim === 42 && dia <= 504 ? 'Até 8h24 por dia vale só na transição, até 15/12/2027 (decisão provisória do STF). O simples é 8h por dia.'
+    : 'Mais de 8h por dia só com acordo de compensação de horas. O simples é 8h por dia.');
   if (f.intervalo > 120) avisa.push('Intervalo acima de 2h só com acordo escrito.');
   const hoje = Escala.limiteSemanal(hojeIso());
   if (!bloqueia.length && lim < hoje && semana > lim - 0.01 && semana <= lim) avisa.push(`No limite: a partir de ${lim === 42 ? '16/12/2026' : '16/12/2027'} são ${lim}h por semana.`);

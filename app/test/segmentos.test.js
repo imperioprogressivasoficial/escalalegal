@@ -16,7 +16,7 @@ test('todo segmento tem dados completos', () => {
     for (const c of s.criticas) { assert.equal(c.minimo.length, 7, k); assert.ok(s.funcoes.some(f => E.casaFuncao(f, c.chave)), `${k}: função ${c.nome} na lista`); }
   }
   assert.equal(E.domingoSemanasDe('farmacia'), 3); assert.equal(E.domingoSemanasDe('mercado'), 3);
-  assert.equal(E.domingoSemanasDe('clinica'), 7); assert.equal(E.domingoSemanasDe('seguranca'), 7);
+  assert.equal(E.domingoSemanasDe('clinica'), 4); assert.equal(E.domingoSemanasDe('seguranca'), 4);
   assert.ok(E.casaFuncao('Farmacêutica', 'farmac')); assert.ok(!E.casaFuncao('Balconista', 'farmac'));
 });
 

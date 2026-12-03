@@ -7,7 +7,7 @@
 
   // Segmentos: cada um já vem com dias, horário, mínimo por dia, funções, a função que não pode faltar
   // e a regra de domingo. comercio=true -> folga no domingo a cada 3 semanas (Lei 10.101/2000, art. 6º);
-  // demais atividades -> a cada 7 semanas (Portaria MTP 671/2021, art. 58).
+  // demais atividades -> a cada 4 semanas (Portaria MTE 2.041/2026).
   const SETORES = {
     mercado: { nome: 'Mercado / supermercado', local: 'mercado', comercio: true, abertos: [1,1,1,1,1,1,1], minimo: [4,4,4,4,5,6,4], abre: '07:00', fecha: '21:00',
       funcoes: ['Caixa', 'Repositor(a)', 'Açougue', 'Hortifrúti', 'Fiscal de caixa', 'Gerente'],
@@ -59,7 +59,7 @@
   const daFuncao = (f, c) => c.cargo ? semAcento(f.cargo).trim() === semAcento(c.cargo).trim() : casaFuncao(f.cargo, c.chave);
   // 8.4 -> "8h24", 42 -> "42h"
   const hm = h => { const m = Math.round((+h || 0) * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
-  const domingoSemanasDe = setor => (SETORES[setor] || SETORES.outro).comercio ? 3 : 7;
+  const domingoSemanasDe = setor => (SETORES[setor] || SETORES.outro).comercio ? 3 : 4;
   // mulher: folga no domingo pelo menos a cada 2 semanas, em qualquer atividade (CLT, art. 386)
   const domingoSemanasPessoa = (f, ds) => f?.sexo === 'F' ? Math.min(2, ds || 3) : (ds || 3);
   // horas que o local fica aberto por dia (ex.: '07:00' a '22:00' -> 15)
@@ -173,7 +173,7 @@
   // abertos: [7] 1/0 ; minimo: [7] pessoas por dia ; semanas: n
   // ausencias (opcional): ausencias[s][f][d] = código da ocorrência (férias, atestado...) ou null
   // grupos (opcional): [{ nome, membros: [índices], minimo: [7] }] -> função que não pode faltar no dia
-  // domingoSemanas: folga no domingo pelo menos 1 vez a cada N semanas (3 comércio, 7 demais).
+  // domingoSemanas: folga no domingo pelo menos 1 vez a cada N semanas (3 comércio, 4 demais).
   //   Mulheres (sexo 'F'): a cada 2 semanas, qualquer que seja a atividade (CLT, art. 386).
   // feriadosFechados (opcional): dias (0 = segunda da 1ª semana) em que a unidade fecha por feriado. Todos folgam,
   //   e o feriado não conta como uma das 2 folgas da semana.
@@ -309,14 +309,14 @@
     e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length; if (livres < 2 && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
     itens.push(semDuas.length ? { ok: false, titulo: 'Folga faltando', texto: `Sem as 2 folgas da semana: ${semDuas.slice(0, 3).join(', ')}${semDuas.length > 3 ? '…' : ''}. Ajuste clicando no dia.` }
       : { ok: true, titulo: '2 folgas por semana para todos', texto: 'Ninguém trabalha mais de 5 dias na semana.' });
-    // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 7; mulheres: 1 a cada 2, CLT art. 386)
+    // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 4; mulheres: 1 a cada 2, CLT art. 386)
     // opts.domingosAntes[i]: domingos seguidos que a pessoa já trabalhou antes do período analisado
     const ds = +opts.domingoSemanas || 3;
     if (e.abertos[6]) {
       const seguidos = e.funcionarios.map((f, i) => { let c = +opts.domingosAntes?.[i] || 0, max = c; e.dados.forEach(sem => { if (sem[i]?.[6] === 'T') { c++; max = Math.max(max, c); } else c = 0; });
         return { nome: f.nome, max, ds: domingoSemanasPessoa(f, ds), mulher: f.sexo === 'F' }; });
       const ruimM = seguidos.filter(x => x.mulher && x.ds < ds && x.max >= x.ds), ruim = seguidos.filter(x => !ruimM.includes(x) && x.max >= x.ds);
-      const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTP 671/2021).`;
+      const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTE 2.041/2026).`;
       const regraM = seguidos.some(x => x.mulher && x.ds < ds) ? ' Mulheres: folga no domingo a cada 15 dias (CLT, art. 386).' : '';
       if (ruimM.length) itens.push({ ok: false, titulo: 'Domingo de folga das mulheres', texto: ruimM.map(x => `${x.nome}: domingo de folga a cada 15 dias (CLT, art. 386)`).join('. ') + '.' });
       if (ruim.length) itens.push({ ok: false, titulo: 'Domingo seguido demais', texto: `${ruim.map(x => x.nome).join(', ')} ${ruim.length === 1 ? 'trabalha' : 'trabalham'} ${ds} domingos seguidos. ${regra}` });
@@ -336,7 +336,9 @@
     const lim = limiteSemanal(e.inicio), semanais = Math.round(horasDia * 5 * 10) / 10;
     const limFim = limiteSemanal(somaDias(e.inicio, e.semanas * 7 - 1));
     const limMin = Math.min(lim, limFim);
-    if (horasDia > 8) itens.push({ ok: false, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
+    // transição (42h): até 8h24 por dia em 5 dias, sem hora extra (liminar do STF de 12/11/2026, ADIs 8.041 e 8.042)
+    if (horasDia > 8 && limMin === 42 && horasDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(horasDia)} por dia: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
+    else if (horasDia > 8) itens.push({ ok: false, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
     else if (semanais > limMin) itens.push({ ok: false, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
     else itens.push({ ok: true, titulo: `${hm(semanais)} por semana`, texto: semanais <= 40
       ? 'Já dentro do limite final de 40h da nova lei. Não vai precisar mudar em 2027.'

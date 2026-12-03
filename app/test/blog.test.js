@@ -48,7 +48,7 @@ test('gerador grátis: limites claros e a lei respeitada', () => {
   const r = G.montar({ ...base, funcoes: [{ nome: 'Vendedor(a)', n: 4 }, { nome: 'Caixa', n: 2 }] });
   assert.equal(r.domingoSemanas, 3);
   assert.ok(r.domingoFolgam.length >= 1, 'alguém folga no domingo');
-  assert.equal(G.montar({ ...base, setor: 'salao', funcoes: [{ nome: 'Manicure', n: 3 }] }).domingoSemanas, 7);
+  assert.equal(G.montar({ ...base, setor: 'salao', funcoes: [{ nome: 'Manicure', n: 3 }] }).domingoSemanas, 4);
   // função que não pode faltar: 1 farmacêutico não cobre 7 dias e o gerador avisa
   const f = G.montar({ ...base, setor: 'farmacia', funcoes: [{ nome: 'Farmacêutico(a)', n: 1 }, { nome: 'Balconista', n: 3 }] });
   assert.ok(f.avisos.some(a => a.ok === false && /farmacêutico/i.test(a.titulo)));

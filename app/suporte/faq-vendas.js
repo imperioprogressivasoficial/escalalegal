@@ -82,7 +82,7 @@
           r: 'Cada pessoa passa a ter 2 folgas por semana, uma delas de preferência no domingo, até 8 horas por dia e sem redução de salário. A loja pode continuar abrindo todos os dias: muda o rodízio das folgas.',
           palavras: 'o que muda 6x1 fim duas folgas salario domingo' },
         { id: 'mei', p: 'Minha empresa é pequena. Vale para mim?', ir: '/ajuda#porte', botao: 'Ler sobre MEI e pequenas',
-          r: 'Vale para toda empresa com funcionário CLT, do MEI à grande. A emenda promete incentivos para MEI e pequenas empresas por uma lei futura, mas não tira a obrigação das duas folgas.',
+          r: 'Vale para toda empresa com funcionário CLT, do MEI à grande. A emenda prevê medidas de transição para MEI e pequenas empresas por uma lei que ainda não saiu, mas não tira a obrigação das duas folgas.',
           palavras: 'mei microempresa pequena empresa porte me epp vale para mim' },
         { id: 'domingo', p: 'Posso abrir no domingo?', ir: '/ajuda#domingo', botao: 'Ler sobre domingo',
           r: 'Pode. A lei limita a jornada de cada pessoa, não o horário da loja. No comércio, cada pessoa folga no domingo pelo menos 1 vez a cada 3 semanas, e o app faz esse rodízio sozinho.',

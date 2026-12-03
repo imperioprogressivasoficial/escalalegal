@@ -7,7 +7,7 @@ module.exports = [
     titulo: 'Escala 5x2: o que muda com o fim da 6x1 (EC 141/2026)',
     curto: 'O que muda com o fim da 6x1',
     etiqueta: 'A nova lei',
-    publicado: '2026-11-10', atualizado: '2026-11-15',
+    publicado: '2026-11-10', atualizado: '2026-12-03',
     descricao: 'A EC 141/2026 acabou com a escala 6x1. Veja o que muda: 2 folgas por semana, 8h por dia, 42h a partir de 16/12/2026 e 40h em 2027, sem reduzir salário.',
     resumo: 'Duas folgas por semana, no máximo 8 horas por dia e o limite semanal caindo de 44h para 42h e depois 40h. O que a emenda mudou e o que o dono do negócio precisa fazer agora.',
     base: 'EC 141/2026 (art. 7º da Constituição), Lei 10.101/2000, Lei 605/1949, CLT arts. 59-A, 66, 71 e 386, Lei Complementar 123/2006',
@@ -33,7 +33,7 @@ module.exports = [
 <tr><td>De 16/12/2026 a 15/12/2027</td><td>42h</td><td>2</td></tr>
 <tr><td>A partir de 16/12/2027</td><td>40h</td><td>2</td></tr>
 </tbody></table></div>
-<p>Algumas fontes citam 15 ou 17 de dezembro como data de início, porque a contagem depende da publicação oficial. Na dúvida, adiante-se: monte a escala nova antes do dia 15.</p>
+<p>As datas estão no Decreto 13.173/2026, e o STF negou o pedido de adiamento em 12/11/2026 (decisão provisória). Monte a escala nova antes do dia 16.</p>
 
 <h2>O que acontece com a 6x1 na prática</h2>
 <p>Com duas folgas por semana, sobram cinco dias de trabalho. É por isso que a escala que substitui a 6x1 é a <strong>5x2</strong>. Veja como ficam as jornadas mais comuns:</p>
@@ -41,7 +41,7 @@ module.exports = [
 <thead><tr><th>Jornada</th><th>Horas</th><th>Até 15/12/2026</th><th>16/12/2026 a 15/12/2027</th><th>A partir de 16/12/2027</th></tr></thead>
 <tbody>
 <tr><td>5 dias de 8h (5x2)</td><td>40h</td><td>Vale</td><td>Vale</td><td>Vale</td></tr>
-<tr><td>5 dias de 8h24 (5x2)</td><td>42h</td><td>Só com acordo coletivo</td><td>Só com acordo coletivo</td><td>Não vale</td></tr>
+<tr><td>5 dias de 8h24 (5x2)</td><td>42h</td><td>Só com acordo coletivo</td><td>Vale na transição (decisão provisória do STF)</td><td>Não vale</td></tr>
 <tr><td>6 dias de 7h20 (6x1)</td><td>44h</td><td>Ainda vale</td><td>Não vale</td><td>Não vale</td></tr>
 <tr><td>6 dias de 6h40 (6x1)</td><td>40h</td><td>Ainda vale</td><td>Não vale: falta a 2ª folga</td><td>Não vale: falta a 2ª folga</td></tr>
 </tbody></table></div>
@@ -65,10 +65,10 @@ module.exports = [
 
 <h2>Quem fica de fora</h2>
 <p>A regra vale para empresas de todos os portes. Ficam de fora os servidores públicos e os empregados com diploma de nível superior que ganham mais de 2,5 vezes o teto do INSS, a não ser que o patrão decida aplicar a regra a eles também.</p>
-<p>MEI, microempresa e pequena empresa <strong>não estão dispensados</strong>. A emenda prevê que uma lei complementar crie incentivos fiscais e de crédito para esses portes, ligados à manutenção dos empregos. Essa lei ainda não existe, e enquanto ela não sair vale a regra geral. Lembre que o MEI pode ter só 1 empregado registrado (Lei Complementar 123/2006): com uma pessoa só, ela folga 2 dias e, nesses dias, quem cobre é o dono.</p>
+<p>MEI, microempresa e pequena empresa <strong>não estão dispensados</strong>. A emenda prevê medidas de transição para esses portes, ligadas à manutenção dos empregos, por uma lei complementar. Essa lei ainda não existe, e enquanto ela não sair vale a regra geral. Lembre que o MEI pode ter só 1 empregado registrado (Lei Complementar 123/2006): com uma pessoa só, ela folga 2 dias e, nesses dias, quem cobre é o dono.</p>
 
 <h2>E a escala 12x36?</h2>
-<p>A emenda não acabou com a 12x36, que continua prevista na CLT (art. 59-A) por acordo ou convenção. Mas a 12x36 dá em média 42 horas por semana, acima das 40 horas que valem a partir de 16/12/2027. A tendência é que cada categoria ajuste isso na convenção coletiva. A comparação completa está em <a href="/blog/escala-5x2-6x1-12x36">5x2, 6x1 e 12x36: as diferenças</a>.</p>
+<p>A emenda não acabou com a 12x36, que continua prevista na CLT (art. 59-A) por acordo ou convenção. Mas a 12x36 dá em média 42 horas por semana, acima das 40 horas que valem a partir de 16/12/2027. Pelo Decreto 13.173/2026, quando a média do mês passa do limite, a empresa compensa as horas ou paga hora extra, conforme o acordo ou a convenção. A comparação completa está em <a href="/blog/escala-5x2-6x1-12x36">5x2, 6x1 e 12x36: as diferenças</a>.</p>
 
 <h2>O que fazer agora, em 5 passos</h2>
 <ol>
@@ -82,7 +82,7 @@ module.exports = [
     faq: [
       ['A escala 6x1 acabou mesmo?', 'Como regra geral, sim. A EC 141/2026 garante 2 folgas por semana para cada pessoa. A partir de 16/12/2026, a 6x1 de 44 horas deixa de valer, e mesmo uma 6x1 de 40 horas fica irregular porque falta a segunda folga.'],
       ['Posso reduzir o salário porque a jornada diminuiu?', 'Não. A emenda proíbe reduzir o salário por causa da redução da jornada.'],
-      ['Microempresa e MEI também precisam seguir?', 'Sim. A emenda prevê incentivos para MEI, micro e pequenas empresas por uma lei complementar que ainda não existe. Até ela sair, vale a regra geral para todos.'],
+      ['Microempresa e MEI também precisam seguir?', 'Sim. A emenda prevê medidas de transição para MEI, micro e pequenas empresas por uma lei complementar que ainda não existe. Até ela sair, vale a regra geral para todos.'],
       ['Qual a jornada mais segura para montar agora?', '5 dias de 8 horas, 40 horas por semana. Já cabe no limite final de 2027. Você pode testar no <a href="/gerador">gerador de escala 5x2 grátis</a>.'],
     ],
     relacionados: ['como-fazer-escala-5x2', 'jornada-42-horas', 'escala-5x2-6x1-12x36'],
@@ -93,7 +93,7 @@ module.exports = [
     titulo: 'Como fazer escala 5x2 passo a passo (com modelo grátis)',
     curto: 'Como fazer escala 5x2',
     etiqueta: 'Passo a passo',
-    publicado: '2026-11-11', atualizado: '2026-11-15',
+    publicado: '2026-11-11', atualizado: '2026-12-03',
     descricao: 'Aprenda a fazer a escala 5x2 em 7 passos: dias abertos, mínimo por dia, conta de pessoas, 2 folgas, rodízio de domingo e feriados. Com modelo e gerador grátis.',
     resumo: 'Do zero até a escala pendurada no mural: os dias que abre, quanta gente precisa, como espalhar as folgas sem deixar dia descoberto e o rodízio do domingo. Com um exemplo pronto.',
     base: 'EC 141/2026, Lei 10.101/2000 (art. 6º), Lei 605/1949 (art. 9º), CLT arts. 66 e 71',
@@ -129,7 +129,7 @@ module.exports = [
 </ul>
 
 <h2>Passo 5: faça o rodízio de domingo</h2>
-<p>Se abre no domingo, a folga de cada pessoa precisa cair no domingo de tempos em tempos. No comércio, pelo menos 1 vez a cada 3 semanas (Lei 10.101/2000, art. 6º). Nas demais atividades, pelo menos 1 vez a cada 7 semanas (Portaria MTP 671/2021, art. 58). O jeito mais fácil é dividir a equipe em 3 grupos e cada grupo folgar um domingo, em rodízio. Explicamos com exemplo em <a href="/blog/domingo-escala-5x2-comercio">domingo na escala 5x2 do comércio</a>.</p>
+<p>Se abre no domingo, a folga de cada pessoa precisa cair no domingo de tempos em tempos. No comércio, pelo menos 1 vez a cada 3 semanas (Lei 10.101/2000, art. 6º). Nas demais atividades, pelo menos 1 vez a cada 4 semanas (Portaria MTE 2.041/2026). O jeito mais fácil é dividir a equipe em 3 grupos e cada grupo folgar um domingo, em rodízio. Explicamos com exemplo em <a href="/blog/domingo-escala-5x2-comercio">domingo na escala 5x2 do comércio</a>.</p>
 
 <h2>Passo 6: marque os feriados</h2>
 <p>Confira se a semana tem feriado nacional, do seu estado ou da sua cidade. Quem trabalha no feriado recebe o dia em dobro ou ganha outra folga (Lei 605/49, art. 9º). No comércio, abrir no feriado depende da convenção coletiva e da lei da cidade. Veja <a href="/blog/feriados-escala-5x2">feriados na escala 5x2</a>.</p>
@@ -172,10 +172,10 @@ module.exports = [
     titulo: 'Domingo na escala 5x2 do comércio (Lei 10.101)',
     curto: 'Domingo no comércio',
     etiqueta: 'Domingo',
-    publicado: '2026-11-12', atualizado: '2026-11-15',
+    publicado: '2026-11-12', atualizado: '2026-12-03',
     descricao: 'No comércio, a folga cai no domingo pelo menos 1 vez a cada 3 semanas (Lei 10.101). Veja como fazer o rodízio de domingo na escala 5x2, com exemplo para 6 pessoas.',
     resumo: 'Abrir no domingo continua permitido. O que a lei exige é que cada pessoa folgue no domingo de tempos em tempos. Como funciona o rodízio de 3 semanas e como montar sem errar.',
-    base: 'EC 141/2026, Lei 10.101/2000 (arts. 6º e 6º-A), Portaria MTP 671/2021 (art. 58), CLT art. 386',
+    base: 'EC 141/2026, Lei 10.101/2000 (arts. 6º e 6º-A), Portaria MTE 2.041/2026, CLT art. 386',
     corpo: `
 <p>Uma dúvida aparece em quase toda conversa sobre o fim da 6x1: "E o domingo? Vou ter que fechar?" Não vai. A Emenda Constitucional 141/2026 limita a jornada de cada pessoa, não o horário do negócio. Mas o domingo tem regra própria no comércio, e ela fica ainda mais importante agora que cada pessoa tem 2 folgas por semana.</p>
 
@@ -188,12 +188,12 @@ module.exports = [
 <p>Em outras palavras: ninguém do comércio pode trabalhar 3 domingos seguidos. No terceiro, a folga tem que cair no domingo.</p>
 
 <h2>E quem não é comércio?</h2>
-<p>Nas demais atividades que funcionam no domingo, como salão, clínica, academia ou portaria, a regra do Ministério do Trabalho (Portaria MTP 671/2021, art. 58) é de pelo menos <strong>1 domingo de folga a cada 7 semanas</strong>. A convenção coletiva da sua categoria pode exigir mais, então confira com o seu contador.</p>
+<p>Nas demais atividades que funcionam no domingo, como salão, clínica, academia ou portaria, a regra do Ministério do Trabalho (Portaria MTE 2.041/2026) é de pelo menos <strong>1 domingo de folga a cada 4 semanas</strong>. A convenção coletiva da sua categoria pode exigir mais, então confira com o seu contador.</p>
 <div class="rol"><table>
 <thead><tr><th>Atividade</th><th>Domingo de folga, no mínimo</th><th>Base</th></tr></thead>
 <tbody>
 <tr><td>Comércio (loja, mercado, farmácia, restaurante, padaria, posto)</td><td>1 a cada 3 semanas</td><td>Lei 10.101/2000, art. 6º</td></tr>
-<tr><td>Demais atividades (salão, clínica, academia, portaria)</td><td>1 a cada 7 semanas</td><td>Portaria MTP 671/2021, art. 58</td></tr>
+<tr><td>Demais atividades (salão, clínica, academia, portaria)</td><td>1 a cada 4 semanas</td><td>Portaria MTE 2.041/2026</td></tr>
 <tr><td>Escritório de segunda a sexta</td><td>Todo domingo</td><td>Já fecha no fim de semana</td></tr>
 </tbody></table></div>
 
@@ -233,7 +233,7 @@ module.exports = [
       ['O comércio pode abrir no domingo com a escala 5x2?', 'Pode. A emenda limita a jornada de cada pessoa, não o horário da loja. O trabalho aos domingos no comércio depende da lei do município (Lei 10.101/2000, art. 6º).'],
       ['De quanto em quanto tempo o funcionário do comércio folga no domingo?', 'Pelo menos 1 vez a cada 3 semanas. Ninguém pode trabalhar 3 domingos seguidos.'],
       ['A folga de domingo conta como uma das 2 folgas?', 'Conta. Na semana em que a pessoa folga no domingo, a outra folga cai em outro dia, de preferência colada ao domingo.'],
-      ['E salão, clínica e academia?', 'Nas atividades que não são comércio, a folga deve cair no domingo pelo menos 1 vez a cada 7 semanas (Portaria MTP 671/2021, art. 58). A convenção pode exigir mais.'],
+      ['E salão, clínica e academia?', 'Nas atividades que não são comércio, a folga deve cair no domingo pelo menos 1 vez a cada 4 semanas (Portaria MTE 2.041/2026). A convenção pode exigir mais.'],
     ],
     relacionados: ['como-fazer-escala-5x2', 'feriados-escala-5x2', 'escala-5x2-farmacia-mercado-restaurante'],
   },
@@ -243,25 +243,25 @@ module.exports = [
     titulo: 'Jornada de 42 horas: como distribuir na semana',
     curto: 'Jornada de 42 horas',
     etiqueta: 'Horas',
-    publicado: '2026-11-13', atualizado: '2026-11-15',
+    publicado: '2026-11-13', atualizado: '2026-12-03',
     descricao: 'De 16/12/2026 a 15/12/2027 o limite é 42h por semana, com no máximo 8h por dia. Veja como distribuir a jornada na escala 5x2 e por que 40h é o caminho mais seguro.',
     resumo: 'O limite de 42 horas vale por um ano e depois cai para 40. Com 8 horas por dia e 5 dias, a conta dá 40. O que fazer com as 2 horas de diferença, e quando não fazer nada.',
-    base: 'EC 141/2026, CLT arts. 59-A, 66 e 71',
+    base: 'EC 141/2026, Decreto 13.173/2026, liminar do STF de 12/11/2026, CLT arts. 59-A, 66 e 71',
     corpo: `
 <p>A Emenda Constitucional 141/2026 reduz o limite semanal de trabalho em duas etapas: de 44 horas para <strong>42 horas a partir de 16 de dezembro de 2026</strong>, e para <strong>40 horas a partir de 16 de dezembro de 2027</strong>. No meio disso, o limite de 8 horas por dia continua, e cada pessoa passa a ter 2 folgas por semana. Como encaixar tudo?</p>
 
 <h2>A conta que manda: 8 horas × 5 dias</h2>
 <p>Com 2 folgas por semana, sobram 5 dias de trabalho. Com o máximo de 8 horas por dia, a conta é direta:</p>
 <div class="quadro"><p><strong>8h por dia × 5 dias = 40h por semana.</strong></p><p>Já fica abaixo do limite de 42h e igual ao limite final de 40h. É a jornada que não precisa mudar em 2027.</p></div>
-<p>Por isso, para a maioria dos comércios, a pergunta "como distribuir 42 horas" tem uma resposta curta: <strong>não distribua 42, distribua 40</strong>. As 2 horas a mais só cabem com um dia acima de 8 horas, e isso já é exceção.</p>
+<p>Por isso, para a maioria dos comércios, a pergunta "como distribuir 42 horas" tem uma resposta curta: <strong>não distribua 42, distribua 40</strong>. As 2 horas a mais só cabem com dias acima de 8 horas, e isso só vale na transição.</p>
 
 <h2>Dá para fazer 42 horas na 5x2?</h2>
-<p>Só com dias acima de 8 horas, por exemplo 5 dias de 8h24. E jornada acima de 8 horas por dia só vale com acordo ou convenção coletiva. Veja a comparação:</p>
+<p>Dá, na transição. De 16/12/2026 a 15/12/2027, as 42 horas podem ser divididas em 5 dias de até 8h24, sem hora extra. É decisão provisória do STF (12/11/2026) e pode mudar no julgamento final. Veja a comparação:</p>
 <div class="rol"><table>
 <thead><tr><th>Jornada</th><th>Horas</th><th>16/12/2026 a 15/12/2027</th><th>A partir de 16/12/2027</th></tr></thead>
 <tbody>
 <tr><td>5 dias de 8h</td><td>40h</td><td>Vale</td><td>Vale</td></tr>
-<tr><td>5 dias de 8h24</td><td>42h</td><td>Só com acordo coletivo</td><td>Não vale</td></tr>
+<tr><td>5 dias de 8h24</td><td>42h</td><td>Vale na transição (decisão provisória do STF)</td><td>Não vale</td></tr>
 <tr><td>4 dias de 8h + 1 dia de 6h</td><td>38h</td><td>Vale</td><td>Vale</td></tr>
 <tr><td>5 dias de 7h</td><td>35h</td><td>Vale</td><td>Vale</td></tr>
 </tbody></table></div>
@@ -305,7 +305,7 @@ module.exports = [
 `,
     faq: [
       ['A partir de quando vale a jornada de 42 horas?', 'A partir de 16 de dezembro de 2026, até 15 de dezembro de 2027. A partir de 16 de dezembro de 2027, o limite é 40 horas.'],
-      ['Posso fazer 42 horas em 5 dias?', 'Só com dias acima de 8 horas (ex.: 8h24), e jornada acima de 8h por dia só vale com acordo ou convenção coletiva. A partir de 16/12/2027 isso deixa de caber no limite.'],
+      ['Posso fazer 42 horas em 5 dias?', 'Na transição, sim: 5 dias de até 8h24, sem hora extra, por decisão provisória do STF (12/11/2026). A partir de 16/12/2027 isso deixa de caber no limite.'],
       ['O almoço conta nas 8 horas?', 'Não. As 8 horas são de trabalho. O intervalo de 1 a 2 horas em jornada acima de 6h fica de fora.'],
       ['Qual a jornada mais simples na escala 5x2?', '5 dias de 8 horas, 40 horas na semana. Monte a sua no <a href="/gerador">gerador de escala 5x2 grátis</a>.'],
     ],
@@ -317,7 +317,7 @@ module.exports = [
     titulo: 'Escala 5x2 para farmácia, mercado e restaurante',
     curto: 'Farmácia, mercado e restaurante',
     etiqueta: 'Por segmento',
-    publicado: '2026-11-13', atualizado: '2026-11-15',
+    publicado: '2026-11-13', atualizado: '2026-12-03',
     descricao: 'Como montar a escala 5x2 em farmácia (farmacêutico todo dia), mercado (caixas) e restaurante (cozinha e fim de semana), com a conta de quantas pessoas cada um precisa.',
     resumo: 'Cada negócio tem uma função que não pode faltar: o farmacêutico, o caixa, a cozinha. Como garantir essa função todos os dias com cada pessoa folgando 2 dias, com contas prontas.',
     base: 'EC 141/2026, Lei 10.101/2000 (art. 6º), Lei 13.021/2014 (art. 6º), CLT art. 66',
@@ -371,7 +371,7 @@ module.exports = [
     titulo: 'Banco de horas e hora extra na escala 5x2',
     curto: 'Banco de horas e hora extra',
     etiqueta: 'Horas',
-    publicado: '2026-11-14', atualizado: '2026-11-15',
+    publicado: '2026-11-14', atualizado: '2026-12-03',
     descricao: 'Hora extra continua existindo na escala 5x2: adicional mínimo de 50% ou banco de horas, conforme a CLT. Veja quando conta como extra, como registrar e os erros que viram processo.',
     resumo: 'A nova lei não acabou com a hora extra nem com o banco de horas. Mas, com o limite menor, fica mais fácil passar dele sem perceber. Como controlar e o que registrar.',
     base: 'EC 141/2026, CLT arts. 66 e 71',
@@ -437,7 +437,7 @@ module.exports = [
     titulo: 'Feriados na escala 5x2: quem trabalha e quanto paga',
     curto: 'Feriados na escala 5x2',
     etiqueta: 'Feriados',
-    publicado: '2026-11-14', atualizado: '2026-11-15',
+    publicado: '2026-11-14', atualizado: '2026-12-03',
     descricao: 'Feriado trabalhado na escala 5x2 é pago em dobro ou compensado com outra folga (Lei 605/49). Veja os feriados nacionais, estaduais e municipais e como montar a escala.',
     resumo: 'É no feriado que a empresa mais perde dinheiro sem perceber. Quem pode trabalhar, quanto se paga, o que muda no comércio e como deixar a escala pronta para o feriado.',
     base: 'Lei 605/1949 (art. 9º), Lei 10.101/2000 (art. 6º-A), EC 141/2026',
@@ -514,7 +514,7 @@ module.exports = [
     titulo: 'Escala 5x2 x 6x1 x 12x36: as diferenças',
     curto: '5x2, 6x1 e 12x36',
     etiqueta: 'Comparação',
-    publicado: '2026-11-15', atualizado: '2026-11-15',
+    publicado: '2026-11-15', atualizado: '2026-12-03',
     descricao: 'Compare a escala 5x2, a 6x1 e a 12x36: folgas, horas por semana e o que vale depois da EC 141/2026. Veja qual escala usar no seu negócio a partir de 16/12/2026.',
     resumo: 'Três escalas, três lógicas. O que cada uma significa, quantas horas dá por semana e qual continua valendo depois de 16 de dezembro de 2026 e de 16 de dezembro de 2027.',
     base: 'EC 141/2026, CLT art. 59-A, Lei 10.101/2000 (art. 6º)',
@@ -550,14 +550,14 @@ module.exports = [
 
 <h2>12x36: continua, mas com um alerta</h2>
 <p>A emenda não acabou com a 12x36. Ela continua prevista na CLT (art. 59-A), por acordo ou convenção coletiva. O alerta é a conta de horas: a 12x36 dá em média 42 horas por semana. Isso cabe no limite de 42h até 15/12/2027, mas fica acima das 40 horas que valem a partir de 16/12/2027.</p>
-<p>A tendência é que cada categoria ajuste isso na convenção coletiva. Se a sua equipe é 12x36, não mude nada por conta própria: confirme com o seu contador e acompanhe a convenção da categoria.</p>
+<p>Pelo Decreto 13.173/2026, quando a média do mês passa do limite, a empresa compensa as horas ou paga hora extra, conforme o acordo ou a convenção. Se a sua equipe é 12x36, não mude nada por conta própria: confirme com o seu contador e acompanhe a convenção da categoria.</p>
 
 <h2>Qual escala usar no seu negócio</h2>
 <div class="rol"><table>
 <thead><tr><th>Negócio</th><th>Escala mais comum a partir de 16/12/2026</th></tr></thead>
 <tbody>
 <tr><td>Loja, mercado, farmácia, padaria, restaurante, posto</td><td>5x2, com rodízio de folgas e de domingo</td></tr>
-<tr><td>Salão, clínica, academia</td><td>5x2, com domingo de folga pelo menos a cada 7 semanas quando abre no domingo</td></tr>
+<tr><td>Salão, clínica, academia</td><td>5x2, com domingo de folga pelo menos a cada 4 semanas quando abre no domingo</td></tr>
 <tr><td>Escritório de segunda a sexta</td><td>5x2 já pronta: folga no sábado e no domingo</td></tr>
 <tr><td>Portaria, vigilância, plantão de saúde</td><td>12x36 por acordo ou convenção, ou 5x2 de 8h. Confirme com o contador</td></tr>
 </tbody></table></div>
