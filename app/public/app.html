@@ -1210,8 +1210,8 @@ table.tabela-escala{border-spacing:3px}
 /* listas: linhas juntas num bloco só, com divisória (colaboradores, ausências, acessos, menus) */
 .lista-p,.oc-lista,.membros{gap:0}
 .lista-p li:not(.lista-sec):not(.lista-sec-link),.oc-lista li,.membros li{border-radius:0;margin-top:-1px;padding:10px 14px;min-height:60px}
-.lista-p li:first-child,.lista-p .lista-sec+li,.oc-lista li:first-child,.membros li:first-child{border-top-left-radius:var(--r-cartao);border-top-right-radius:var(--r-cartao);margin-top:0}
-.lista-p li:last-child,.lista-p li:has(+.lista-sec),.lista-p li:has(+.lista-sec-link),.oc-lista li:last-child,.membros li:last-child{border-bottom-left-radius:var(--r-cartao);border-bottom-right-radius:var(--r-cartao)}
+.lista-p li:first-child:not(.lista-sec):not(.lista-sec-link),.lista-p .lista-sec+li:not(.lista-sec):not(.lista-sec-link),.oc-lista li:first-child,.membros li:first-child{border-top-left-radius:var(--r-cartao);border-top-right-radius:var(--r-cartao);margin-top:0}
+.lista-p li:last-child:not(.lista-sec):not(.lista-sec-link),.lista-p li:not(.lista-sec):not(.lista-sec-link):has(+.lista-sec),.lista-p li:not(.lista-sec):not(.lista-sec-link):has(+.lista-sec-link),.oc-lista li:last-child,.membros li:last-child{border-bottom-left-radius:var(--r-cartao);border-bottom-right-radius:var(--r-cartao)}
 .lista-p li.lista-sec{padding:20px 2px 8px;font-size:.75rem}
 .lista-p li.lista-sec:first-child{padding-top:4px}
 .lista-p li.lista-sec-link{padding:8px 2px 0;margin-top:0}
