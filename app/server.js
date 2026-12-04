@@ -44,6 +44,8 @@ const fila = criaFila(q);
 
 const app = express();
 app.disable('x-powered-by');
+// páginas, JS e CSS saem compactados (gzip): a página de vendas cai de ~78 KB para ~20 KB
+app.use(require('compression')());
 app.set('trust proxy', /^\d+$/.test(TRUST_PROXY) ? +TRUST_PROXY : TRUST_PROXY);
 // cabeçalhos de segurança (CSP, anti-iframe, HSTS), copiadores de página, imagens em outro domínio e origem da API
 const seg = require('./seguranca.js')({ DOMAIN, APP_URL, PRODUCAO, BLOG_HOST });
@@ -73,7 +75,9 @@ const limite = (max = 20, janela = 60_000) => (req, res, next) => {
 };
 // site público (metas, robots, sitemap, llms, rastreio, 404) antes dos arquivos estáticos
 const site = require('./site.js')({ app, APP_URL, BLOG_URL, PRODUCAO, seg, q, limite });
-app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
+app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '30d' }));
+app.use('/video', express.static(path.join(__dirname, 'public', 'video'), { maxAge: '30d' }));
+app.get('/favicon.ico', (_req, res) => res.set('Cache-Control', 'public, max-age=2592000').sendFile(path.join(__dirname, 'public', 'favicon.ico')));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: PRODUCAO ? '10m' : 0 }));
 
 const limpa = (v, max = 120) => String(v ?? '').trim().slice(0, max);

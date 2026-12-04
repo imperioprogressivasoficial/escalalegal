@@ -61,7 +61,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
     const indexavel = !/name="robots" content="noindex"/.test(h);
     const url = APP_URL + (rota === '/' ? '/' : rota);
     let head = `
-<link rel="icon" href="/img/icone-192.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="96x96" href="/img/favicon-96.png"><link rel="icon" type="image/png" sizes="192x192" href="/img/icone-192.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Sua Escala 5x2">
 <meta property="og:title" content="${titulo}"><meta property="og:description" content="${desc}">
 <meta property="og:image" content="${APP_URL}/img/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -94,7 +94,9 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       .map(m => ({ '@type': 'Question', name: m[1].replace(/<[^>]+>/g, '').trim(), acceptedAnswer: { '@type': 'Answer', text: m[2].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() } }));
     return [
       { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Sua Escala 5x2', url: APP_URL + '/',
-        applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, iOS', inLanguage: 'pt-BR',
+        applicationCategory: 'BusinessApplication', applicationSubCategory: 'Escala de trabalho', operatingSystem: 'Web, Android, iOS', inLanguage: 'pt-BR',
+        featureList: ['Escala 5x2 automática com 2 folgas por semana', 'Rodízio de domingo', 'Aviso de feriado trabalhado', 'Férias, faltas e atestados', 'PDF, Excel, Word, Google Planilhas e WhatsApp', 'Link da escala para o funcionário', 'Acesso do contador'],
+        screenshot: [APP_URL + '/img/mac-tabela.webp', APP_URL + '/img/iphone-escala.webp'],
         description: 'Responda umas perguntas e receba a escala 5x2 da sua empresa dentro da nova lei (EC 141/2026), em PDF, Excel, CSV, Google Planilhas ou no WhatsApp.',
         image: APP_URL + '/img/og.png',
         offers: [
@@ -103,6 +105,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
           { '@type': 'Offer', name: 'Plano anual', price: PLANOS.anual.toFixed(2), priceCurrency: 'BRL', url: APP_URL + '/#preco', availability: 'https://schema.org/InStock',
             priceSpecification: { '@type': 'UnitPriceSpecification', price: PLANOS.anual.toFixed(2), priceCurrency: 'BRL', billingDuration: 'P1Y', billingIncrement: 1, unitCode: 'ANN' } },
         ] },
+      { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Sua Escala 5x2', alternateName: ['Sua Escala', 'suaescala5x2.com'], url: APP_URL + '/', inLanguage: 'pt-BR' },
       { '@context': 'https://schema.org', '@type': 'Organization', name: empresa.nome, url: APP_URL + '/', logo: APP_URL + '/img/icone-512.png',
         ...(empresa.email && { email: empresa.email }) },
       ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq }] : []),
@@ -117,8 +120,11 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
 
   // ---------- robots.txt, sitemap.xml, llms.txt ----------
   const naoCopiar = (seg ? seg.ROBOTS_BLOQUEADOS : []).map(b => `User-agent: ${b}\nDisallow: /\n\n`).join('');
-  app.get('/robots.txt', (_req, res) => res.type('text/plain').send(naoCopiar +
-    `User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /admin\nDisallow: /api/\nDisallow: /e/\nDisallow: /obrigado\n\nSitemap: ${APP_URL}/sitemap.xml\n`));
+  // buscadores e assistentes de IA (ChatGPT, Gemini, Perplexity, Claude, Copilot...) liberados pelo nome: só as páginas públicas
+  const IAS = ['GPTBot','OAI-SearchBot','ChatGPT-User','Google-Extended','GoogleOther','PerplexityBot','Perplexity-User','ClaudeBot','Claude-SearchBot','Claude-User','anthropic-ai','Bingbot','Applebot','Applebot-Extended','meta-externalagent','CCBot','DuckAssistBot','Amazonbot'];
+  const REGRAS = 'Allow: /\nDisallow: /app\nDisallow: /admin\nDisallow: /api/\nDisallow: /e/\nDisallow: /obrigado\n';
+  app.get('/robots.txt', (_req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(naoCopiar +
+    `${IAS.map(b => 'User-agent: ' + b).join('\n')}\n${REGRAS}\nUser-agent: *\n${REGRAS}\nSitemap: ${APP_URL}/sitemap.xml\n${BLOG_URL ? `Sitemap: ${BLOG_URL}/sitemap.xml\n` : ''}`));
   app.get('/sitemap.xml', (_req, res) => {
     const itens = [['/', 'index.html', '1.0'], ['/ajuda', 'ajuda.html', '0.8'], ['/privacidade', 'privacidade.html', '0.3'], ['/termos', 'termos.html', '0.3']];
     const xml = itens.map(([r, a, p]) => {
@@ -127,29 +133,41 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
     }).join('\n');
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xml}\n</urlset>\n`);
   });
-  app.get('/llms.txt', (_req, res) => res.type('text/plain; charset=utf-8').send(`# Sua Escala 5x2
+  let ARTIGOS = []; try { ARTIGOS = require('./blog/artigos.js'); } catch { /* sem blog */ }
+  const llms = () => `# Sua Escala 5x2
 
-> Sistema brasileiro que monta a escala de trabalho 5x2 das empresas dentro da nova lei (Emenda Constitucional 141/2026, que acabou com a escala 6x1). A pessoa responde umas perguntas (tipo de negócio, dias que abre, quantas pessoas precisa e quem trabalha) e a escala sai pronta. Planos: mensal R$ ${Planos.reais(PLANOS.mensal)} por mês, ou anual R$ ${Planos.reais(PLANOS.anual).replace(',00', '')} por ano (R$ ${Planos.reais(PLANOS.por_mes_anual)} por mês, economia de ${PLANOS.economia_pct}%).
+> Sistema brasileiro, em português, que monta a escala de trabalho 5x2 das empresas dentro da nova lei (Emenda Constitucional 141/2026, que acabou com a escala 6x1). O dono do negócio responde umas perguntas (tipo de negócio, dias que abre, quantos colaboradores em cada função) e a escala sai pronta em cerca de 2 minutos. Planos: mensal R$ ${Planos.reais(PLANOS.mensal)} por mês, ou anual R$ ${Planos.reais(PLANOS.anual).replace(',00', '')} por ano (R$ ${Planos.reais(PLANOS.por_mes_anual)} por mês, economia de ${PLANOS.economia_pct}%). Site: ${APP_URL}
 
-## O que faz
-- Monta a escala 5x2: 2 folgas por semana para cada pessoa, nenhum dia abaixo do mínimo de pessoas, rodízio de domingo (no comércio, 1 domingo de folga a cada 3 semanas, Lei 10.101) e aviso de feriado trabalhado (pago em dobro ou com outra folga, Lei 605/49).
-- Se adapta a 12 tipos de negócio (mercado, farmácia, loja, restaurante, padaria, salão, clínica, academia, posto, escritório, portaria e outros). Na farmácia, garante farmacêutico todos os dias (Lei 13.021/2014).
-- Entrega a escala em WhatsApp (imagem), PDF, Excel, CSV, Google Planilhas (que se atualiza sozinho), imagem JPG, texto e um link onde cada funcionário vê a própria folga.
-- Lança férias, faltas e atestados, fecha o mês e dá acesso ao contador.
-- Tem uma aula curta e sem juridiquês sobre a nova lei.
-- Funciona no navegador e pode ser colocado na tela inicial do celular.
+## Para quem é
+Donos e gerentes de pequenas e médias empresas com funcionários CLT: mercado, farmácia, loja, restaurante, padaria, salão, clínica, academia, posto, escritório, portaria e outros. Também o contador ou o RH que cuida da folha dessas empresas.
+
+## A lei, em resumo
+- A escala 6x1 acabou: a regra das 2 folgas por semana vale a partir de 16 de dezembro de 2026.
+- Limite semanal: 44 horas até 15/12/2026, 42 horas de 16/12/2026 a 15/12/2027 e 40 horas a partir de 16/12/2027.
+- Domingo: abrir continua permitido. No comércio cada pessoa folga 1 domingo a cada 3 semanas (Lei 10.101); nos demais setores, 1 a cada 4 semanas.
+- Feriado trabalhado: pago em dobro ou compensado com outra folga (Lei 605/49).
+- No máximo 6 dias seguidos de trabalho.
+
+## O que o sistema faz
+- Monta a escala 5x2 sozinho: 2 folgas por semana para cada pessoa, nenhum dia abaixo do mínimo de gente, rodízio de domingo e aviso de feriado trabalhado.
+- Refaz a escala das próximas semanas quando alguém entra, sai, tira férias ou apresenta atestado.
+- Se adapta ao tipo de negócio. Na farmácia, garante farmacêutico todos os dias (Lei 13.021/2014).
+- Entrega a escala no WhatsApp (imagem), PDF, Word, Excel, PowerPoint, CSV, Google Planilhas (que se atualiza sozinho), imagem JPG, texto e um link onde cada funcionário vê a própria folga, sem login.
+- Lança férias, faltas e atestados, fecha o mês e dá acesso grátis ao contador e aos gerentes.
+- Tem aulas curtas, sem juridiquês, sobre a nova lei.
+- Funciona no navegador do celular e do computador e pode ir para a tela inicial do celular.
 
 ## Páginas
-- [Página de vendas](${APP_URL}/): o que é, planos e perguntas frequentes.
+- [Página de vendas](${APP_URL}/): o que é, telas do sistema, planos e perguntas frequentes.
 - [Ajuda e a nova lei](${APP_URL}/ajuda): o que mudou, domingos, feriados, MEI e como funciona.
-- [Política de privacidade](${APP_URL}/privacidade)
+${BLOG_URL ? `- [Gerador de escala 5x2 grátis](${BLOG_URL}/gerador): 1 semana, até 10 pessoas, sem cadastro.\n- [Blog](${BLOG_URL}/blog): artigos sobre a escala 5x2.\n${ARTIGOS.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('\n')}\n` : ''}- [Política de privacidade](${APP_URL}/privacidade)
 - [Termos de uso](${APP_URL}/termos)
 
 ## Importante
-- É uma ferramenta de organização de escalas, sem vínculo com o governo. Não substitui o contador ou o advogado.
+- É uma ferramenta privada de organização de escalas, sem vínculo com o governo. Não substitui o contador ou o advogado.
 - Os dois planos têm o mesmo acesso: escalas, unidades e empresas sem limite, contador e gerentes grátis e atualizações quando a lei mudar. Cancele quando quiser.
-`));
-
+`;
+  app.get('/llms.txt', (_req, res) => res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llms()));
   // ---------- rastreio com aviso de cookies ----------
   // Só carrega Pixel/Analytics/GTM/Google Ads depois do "Aceitar" (modo de consentimento do Google começa negado).
   // o rastreio também confere o domínio: uma cópia que puxa este arquivo do nosso servidor volta para o site real

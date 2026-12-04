@@ -74,7 +74,7 @@ ${marca}${seg ? seg.guarda() : ''}
 <meta name="robots" content="${robots}">
 <meta name="theme-color" content="#061533">
 <link rel="canonical" href="${url}">
-<link rel="icon" href="/img/icone-192.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="96x96" href="/img/favicon-96.png"><link rel="icon" type="image/png" sizes="192x192" href="/img/icone-192.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <meta property="og:type" content="${tipo}"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Blog Sua Escala 5x2">
 <meta property="og:title" content="${esc(aba)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}">
 <meta property="og:image" content="${img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(ogAlt)}">
@@ -271,7 +271,10 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
   });
   r.get('/gerador.js', (_req, res) => res.type('application/javascript').set('Cache-Control', PRODUCAO ? 'public, max-age=600' : 'no-store').send(JS_GERADOR));
   const naoCopiar = (seg ? seg.ROBOTS_BLOQUEADOS : []).map(b => `User-agent: ${b}\nDisallow: /\n\n`).join('');
-  r.get('/robots.txt', (_req, res) => res.type('text/plain').send(`${naoCopiar}User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${BLOG_URL}/sitemap.xml\n`));
+  const IAS = ['GPTBot','OAI-SearchBot','ChatGPT-User','Google-Extended','GoogleOther','PerplexityBot','Perplexity-User','ClaudeBot','Claude-SearchBot','Claude-User','anthropic-ai','Bingbot','Applebot','Applebot-Extended','meta-externalagent','CCBot','DuckAssistBot','Amazonbot'];
+  r.get('/robots.txt', (_req, res) => res.type('text/plain').send(`${naoCopiar}${IAS.map(b => 'User-agent: ' + b).join('\n')}\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${BLOG_URL}/sitemap.xml\n`));
+  // o mesmo resumo para IAs do site principal (com os artigos)
+  r.get('/llms.txt', (_req, res) => res.redirect(301, APP_URL + '/llms.txt'));
   r.get('/sitemap.xml', (_req, res) => {
     const hoje = LISTA.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
     const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LISTA.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7'])];
