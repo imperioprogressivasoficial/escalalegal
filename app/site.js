@@ -169,7 +169,7 @@ ${BLOG_URL ? `- [Gerador de escala 5x2 grátis](${BLOG_URL}/gerador): 1 semana, 
 `;
   app.get('/llms.txt', (_req, res) => res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=3600').send(llms()));
   // ---------- rastreio com aviso de cookies ----------
-  // Só carrega Pixel/Analytics/GTM/Google Ads depois do "Aceitar" (modo de consentimento do Google começa negado).
+  // Pixel/Analytics/GTM/Google Ads carregam na hora (aviso "ao continuar, você concorda"); quem recusa nas preferências fica de fora.
   // o rastreio também confere o domínio: uma cópia que puxa este arquivo do nosso servidor volta para o site real
   const guardaJs = seg && seg.guarda() ? seg.guarda().replace(/^<script[^>]*>|<\/script>$/g, '') + '\n' : '';
   const rastreio = () => `${guardaJs}(function(){
@@ -202,17 +202,19 @@ if(C.aw&&ADS[ev])gtag('event','conversion',{send_to:C.aw+'/'+ADS[ev],value:d.val
 function aviso(forca){if(document.getElementById('avisoCookies')||(!forca&&lerEscolha()))return;var a=document.createElement('div');a.id='avisoCookies';a.setAttribute('role','dialog');a.setAttribute('aria-label','Cookies');
 var css=document.createElement('style');css.textContent='#avisoCookies{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:rgba(12,27,51,.97);color:#e6edf7;border-top:1px solid rgba(255,255,255,.14);padding:10px 12px calc(10px + env(safe-area-inset-bottom));font:500 13px/1.35 system-ui,-apple-system,sans-serif;box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .35s cubic-bezier(.16,1,.3,1)}#avisoCookies.on{transform:none}#avisoCookies p{margin:0;flex:1 1 260px}#avisoCookies a{color:#9fc2ff}#avisoCookies div{display:flex;gap:8px;flex:1 1 100%}#avisoCookies button{flex:1;height:36px;border-radius:9px;font:700 14px system-ui,-apple-system,sans-serif;cursor:pointer;padding:0 12px}#avisoCookies .s{border:0;background:#168821;color:#fff}#avisoCookies .n{border:1px solid #5a6a85;background:transparent;color:#e6edf7}@media (min-width:640px){#avisoCookies{left:16px;right:auto;bottom:16px;max-width:380px;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;transform:translateY(calc(100% + 24px))}}';
 a.appendChild(css);
-a.insertAdjacentHTML('beforeend','<p>Usamos cookies para medir visitas e anúncios. <a href="${APP_URL}/privacidade#cookies">Saiba mais</a></p><div><button type="button" class="s" data-c="sim">Aceitar</button><button type="button" class="n" data-c="nao">Só necessários</button></div>');
+a.insertAdjacentHTML('beforeend','<p>Usamos cookies para medir visitas e anúncios. Ao continuar, você concorda. <a href="${APP_URL}/privacidade#cookies">Saiba mais</a></p><div><button type="button" class="s" data-c="sim">Entendi</button>'+(forca?'<button type="button" class="n" data-c="nao">Recusar</button>':'')+'</div>');
 setTimeout(function(){a.classList.add('on')},400);
-a.onclick=function(e){var b=e.target.closest('button');if(!b)return;guardaEscolha(b.dataset.c);naConta(b.dataset.c);a.remove();if(b.dataset.c==='sim')carrega()};
+a.onclick=function(e){var b=e.target.closest('button');if(!b)return;guardaEscolha(b.dataset.c);naConta(b.dataset.c);a.remove();if(b.dataset.c==='sim')carrega();else if(ok)location.reload()};
 (document.body?document.body.appendChild(a):document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)}))}
 function naConta(v){try{fetch('/api/cookies',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({escolha:v})}).catch(function(){})}catch(e){}}
 var v=lerEscolha();if(v)guardaEscolha(v);
-if(v){if(v==='sim')carrega();if((location.pathname||'').indexOf('/app')===0)try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(j&&!j.escolha&&j.logado)naConta(v)}).catch(function(){})}catch(e){}}
+// o rastreio começa na hora (aviso "ao continuar, você concorda"); só quem recusou nas preferências fica de fora
+if(v!=='nao')carrega();
+if(v){if((location.pathname||'').indexOf('/app')===0)try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(j&&!j.escolha&&j.logado)naConta(v)}).catch(function(){})}catch(e){}}
 else if((location.pathname||'').indexOf('/app')!==0)aviso();
 else{
 // dentro do app o aviso nunca aparece (a pessoa já viu no site): só usa a escolha guardada na conta, se houver
-try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){var c=j&&j.escolha;if(c==='sim'||c==='nao'){guardaEscolha(c);if(c==='sim')carrega()}}).catch(function(){})}catch(e){}}
+try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){var c=j&&j.escolha;if(c==='sim'||c==='nao')guardaEscolha(c)}).catch(function(){})}catch(e){}}
 })();`;
   app.get(['/rastreio.js', '/pixel.js'], (_req, res) => res.type('application/javascript').set('Cache-Control', 'public, max-age=600').send(rastreio()));
 

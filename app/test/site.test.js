@@ -37,11 +37,12 @@ test('site público pronto para busca, anúncios e LGPD', { skip: pular }, async
   assert.match(mapa.tipo, /xml/); assert.match(mapa.txt, /<loc>[^<]*\/ajuda<\/loc>/); assert.ok(!mapa.txt.includes('/app'));
   assert.match((await get('/llms.txt')).txt, /^# Sua Escala 5x2/);
 
-  // rastreio: Pixel e GA só depois do "Aceitar"; consentimento do Google começa negado
+  // rastreio: Pixel e GA carregam na hora (só quem recusou fica de fora); consentimento do Google começa negado
   const r = (await get('/rastreio.js')).txt;
   assert.match(r, /"pixel":"123456789"/); assert.match(r, /"ga":"G-TESTE123"/);
   assert.match(r, /gtag\('consent','default',\{ad_storage:'denied'/);
   assert.ok(r.indexOf("fbq('init'") > r.indexOf('function carrega'), 'Pixel só dentro de carrega()');
+  assert.match(r, /if\(v!=='nao'\)carrega\(\)/, 'rastreio começa sem esperar o aviso');
 
   assert.equal((await get('/reembolso')).loc, '/termos#reembolso');
   const nao = await get('/pagina-que-nao-existe');

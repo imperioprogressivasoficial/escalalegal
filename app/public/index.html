@@ -425,13 +425,15 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 <section class="sec vsl-sec" id="video">
   <div class="wrap">
     <div class="cab-sec centro" style="text-align:center"><span class="etq">Em 3 minutos</span><h2>Veja a notícia e o app por dentro</h2></div>
-    <div class="vsl" data-r id="vslCaixa"><video id="vslVideo" muted autoplay loop playsinline preload="auto" poster="/video/vsl.jpg?v=3" width="1280" height="720" style="aspect-ratio:16/9;height:auto"><source src="/video/vsl.mp4?v=4" type="video/mp4">Seu navegador não toca vídeo. <a href="/video/vsl.mp4?v=4">Baixe o vídeo</a>.</video>
+    <div class="vsl" data-r id="vslCaixa"><video id="vslVideo" muted loop playsinline preload="none" poster="/video/vsl.jpg?v=3" width="1280" height="720" style="aspect-ratio:16/9;height:auto"><source src="/video/vsl.mp4?v=4" type="video/mp4">Seu navegador não toca vídeo. <a href="/video/vsl.mp4?v=4">Baixe o vídeo</a>.</video>
       <button type="button" class="vsl-capa" id="vslCapa" aria-label="Ouvir o vídeo desde o começo"><span class="vsl-aviso"><b>Seu vídeo já começou</b><i class="vsl-som" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg></i><span>Clique para ouvir</span></span></button>
       <button type="button" class="vsl-pausa" id="vslPausa" hidden aria-label="Continuar o vídeo"><svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
     <script>(function(){var v=document.getElementById('vslVideo'),capa=document.getElementById('vslCapa'),pausa=document.getElementById('vslPausa'),m={},ligado=false;if(!v)return;
 function ev(n){if(!m[n]&&window.rastrear){m[n]=1;rastrear('ViewContent',{content_name:n})}}
 // começa mudo, em repetição, com o aviso por cima: no clique volta ao começo com som
-var p=v.play();if(p&&p.catch)p.catch(function(){});
+// o vídeo (9 MB) só começa a baixar depois que a página carregou: no celular a capa aparece primeiro
+function inicia(){if(ligado)return;v.preload='auto';var p=v.play();if(p&&p.catch)p.catch(function(){})}
+if(document.readyState==='complete')setTimeout(inicia,300);else window.addEventListener('load',function(){setTimeout(inicia,300)});
 capa.addEventListener('click',function(){ligado=true;v.loop=false;v.muted=false;v.currentTime=0;v.controls=true;capa.hidden=true;var q=v.play();if(q&&q.catch)q.catch(function(){});ev('VSL')});
 // depois de ligado: toque no vídeo pausa e continua (os controles do navegador também valem)
 v.addEventListener('pause',function(){if(ligado&&!v.ended)pausa.hidden=false});
