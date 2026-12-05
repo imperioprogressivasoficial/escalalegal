@@ -204,7 +204,7 @@ var css=document.createElement('style');css.textContent='#avisoCookies{position:
 a.appendChild(css);
 a.insertAdjacentHTML('beforeend','<p>Usamos cookies para medir visitas e anúncios. Ao continuar, você concorda. <a href="${APP_URL}/privacidade#cookies">Saiba mais</a></p><div><button type="button" class="s" data-c="sim">Entendi</button>'+(forca?'<button type="button" class="n" data-c="nao">Recusar</button>':'')+'</div>');
 setTimeout(function(){a.classList.add('on')},400);
-a.onclick=function(e){var b=e.target.closest('button');if(!b)return;guardaEscolha(b.dataset.c);naConta(b.dataset.c);a.remove();if(b.dataset.c==='sim')carrega();else if(ok)location.reload()};
+a.onclick=function(e){var b=e.target.closest('button');if(!b)return;guardaEscolha(b.dataset.c);naConta(b.dataset.c);a.remove();if(b.dataset.c==='sim')carrega();else if(ok)try{location.reload()}catch(e){}};
 (document.body?document.body.appendChild(a):document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)}))}
 function naConta(v){try{fetch('/api/cookies',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({escolha:v})}).catch(function(){})}catch(e){}}
 var v=lerEscolha();if(v)guardaEscolha(v);

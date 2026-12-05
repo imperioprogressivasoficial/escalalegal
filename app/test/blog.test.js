@@ -194,6 +194,7 @@ test('aviso de cookies: uma vez só, guardado em cookie de 1 ano no domínio e s
   const p = navegador(js, BLOG);
   const a = p.aviso();
   assert.ok(a, 'primeira visita mostra o aviso');
+  assert.equal(typeof p.ctx.fbq, 'function', 'primeira visita já carrega o Pixel, sem esperar o aviso');
   a.onclick({ target: { closest: () => ({ dataset: { c: 'nao' } }) } });
   assert.ok(!p.aviso(), 'some depois da escolha');
   const c = p.gravados.find(x => x.startsWith('consentimento='));
