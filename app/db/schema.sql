@@ -320,3 +320,7 @@ alter table compras add column if not exists assinatura_id text;
 alter table compras add column if not exists plano_status text;
 alter table compras add column if not exists pedido_em timestamptz;
 alter table compras add column if not exists pedidos text[] not null default '{}';
+
+-- 12x36 (CLT, art. 59-A): regime da pessoa e o dia do primeiro plantão (dia sim, dia não a partir dele)
+alter table funcionarios add column if not exists regime text not null default '5x2';
+alter table funcionarios add column if not exists plantao_inicio date;

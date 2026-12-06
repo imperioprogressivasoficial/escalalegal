@@ -196,6 +196,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     nome: limpa(f.nome, 60), cargo: limpa(f.cargo, 60), folga_fixa: fixos(f.folga_fixa),
     matricula: limpa(f.matricula, 30) || null, admissao: dataValida(f.admissao), telefone: limpa(f.telefone, 20).replace(/\D/g, '') || null,
     sexo: sexoValido(f.sexo), entrada: horaFunc(f.entrada), saida: horaFunc(f.saida),
+    regime: f.regime === '12x36' ? '12x36' : '5x2', plantao_inicio: f.regime === '12x36' ? dataValida(f.plantao_inicio) || hojeBR() : null,
   });
   app.get('/api/equipes/:id/funcionarios', L, minhaEquipe, erro(async (req, res) => {
     const { rows } = await q('select * from funcionarios where equipe_id=$1 and ativo order by nome', [req.equipe.id]);
@@ -224,10 +225,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const f = dadosFunc(b);
     // sexo e horário só mudam quando vêm no pedido (quem não manda, não apaga)
     const { rows } = await q(`update funcionarios f set nome=$1, cargo=$2, folga_fixa=$3, matricula=$4, admissao=$5, telefone=$6,
-      sexo=case when $9 then $10 else f.sexo end, entrada=case when $11 then $12 else f.entrada end, saida=case when $11 then $13 else f.saida end
+      sexo=case when $9 then $10 else f.sexo end, entrada=case when $11 then $12 else f.entrada end, saida=case when $11 then $13 else f.saida end,
+      regime=case when $14 then $15 else f.regime end, plantao_inicio=case when $14 then $16::date else f.plantao_inicio end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
-      'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida]);
+      'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     auditar(req, `Editou o cadastro de ${f.nome}`);
     res.json(rows[0]);
@@ -252,7 +254,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // gera e salva a escala da unidade (férias, atestados etc. já lançados entram no cálculo)
   async function gerarParaEquipe(req, equipe, inicio, semanas) {
     const sets = await setores.daEquipe(equipe.id);
-    const { rows: fs } = await q('select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo from funcionarios where equipe_id=$1 and ativo order by nome', [equipe.id]);
+    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao from funcionarios where equipe_id=$1 and ativo order by nome`, [equipe.id]);
     if (!fs.length) { const e = new Error('Cadastre pelo menos uma pessoa antes de gerar a escala.'); e.status = 400; throw e; }
     const travado = await mesFechadoEntre(req.conta.id, inicio, somaDias(inicio, semanas * 7 - 1));
     if (travado) { const e = new Error(erroFechado(travado)); e.status = 409; throw e; }
@@ -266,11 +268,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       order by criado_em desc limit 10`, [equipe.id, inicio]);
     const ant = antes.find(e => diasEntre(e.inicio, inicio) % 7 === 0);
     const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
-    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
-      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores });
+    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
+      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio });
     const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
-    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, ...(f.sexo && { sexo: f.sexo }) }))),
+    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, ...(f.sexo && { sexo: f.sexo }), ...(f.regime === '12x36' && { regime: '12x36', plantao: f.plantao }) }))),
       JSON.stringify(equipe.abertos), JSON.stringify(equipe.minimo), JSON.stringify(r.escala), JSON.stringify(r.alertas), JSON.stringify(r.ajustes || []),
       JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i)))]);
     auditar(req, `Gerou escala de ${semanas} semana(s) para ${equipe.nome} a partir de ${inicio.split('-').reverse().join('/')}`);
@@ -299,7 +301,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const hoje = hojeBR(), seg = segundaDe(dataValida(req.query.data) || hoje), dom = somaDias(seg, 6);
     const eq = req.equipe;
     const sets = await setores.daEquipe(eq.id);
-    const { rows: fs } = await q('select id, setor_id, sexo from funcionarios where equipe_id=$1 and ativo', [eq.id]);
+    const { rows: fs } = await q(`select id, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao from funcionarios where equipe_id=$1 and ativo`, [eq.id]);
     const { rows: cand } = await q(`select * from escalas where equipe_id=$1 and inicio <= $2 and inicio + semanas * 7 > $3::date
       order by criado_em desc limit 10`, [eq.id, seg, dom]);
     let escala = cand.find(e => diasEntre(e.inicio, seg) % 7 === 0) || null;
@@ -308,7 +310,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
     const ferEsperado = escala ? (await feriadosFechadosDe(req.conta.id, eq, escala.inicio, escala.semanas)).map(i => somaDias(escala.inicio, i)) : [];
     const desatualizada = escala && (
-      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.sexo || null]).sort((a, b) => a[0] - b[0]), fs.map(f => [f.id, f.setor_id ?? null, f.sexo || null]).sort((a, b) => a[0] - b[0]))
+      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.sexo || null, f.regime === '12x36' ? f.plantao : null]).sort((a, b) => a[0] - b[0]),
+        fs.map(f => [f.id, f.setor_id ?? null, f.sexo || null, f.regime === '12x36' ? f.plantao : null]).sort((a, b) => a[0] - b[0]))
       || !igual(escala.feriados || [], ferEsperado)
       || !igual(escala.setores || [], Setores.assinatura(sets))
       || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo));

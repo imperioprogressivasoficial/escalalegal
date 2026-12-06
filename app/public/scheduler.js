@@ -34,7 +34,7 @@
     clinica: { nome: 'Clínica / consultório / laboratório', local: 'clínica', comercio: false, abertos: [1,1,1,1,1,1,0], minimo: [2,2,2,2,2,1,0], abre: '07:00', fecha: '19:00',
       funcoes: ['Recepção', 'Técnico(a) de enfermagem', 'Auxiliar', 'Atendimento'],
       criticas: [{ nome: 'Recepção', chave: 'recep', minimo: [1,1,1,1,1,1,0], explica: 'Alguém precisa receber os pacientes todo dia que a clínica abre.' }],
-      dicas: ['Plantão 12x36 é outra escala: veja o aviso na Ajuda.'], aviso12x36: true },
+      dicas: ['Quem faz 12x36: no cadastro da pessoa, escolha a jornada 12x36.'], aviso12x36: true },
     academia: { nome: 'Academia / estúdio', local: 'academia', comercio: false, abertos: [1,1,1,1,1,1,0], minimo: [3,3,3,3,3,2,0], abre: '06:00', fecha: '22:00',
       funcoes: ['Professor(a)/instrutor(a)', 'Recepção', 'Limpeza'],
       criticas: [{ nome: 'Professor(a)/instrutor(a)', chave: 'profess', minimo: [2,2,2,2,2,1,0], explica: 'Precisa de profissional de educação física acompanhando os alunos o dia todo.' }],
@@ -48,7 +48,7 @@
       dicas: ['Escritório de segunda a sexta já folga sábado e domingo: a 5x2 vem pronta.'] },
     seguranca: { nome: 'Portaria / segurança / limpeza', local: 'posto de trabalho', comercio: false, abertos: [1,1,1,1,1,1,1], minimo: [2,2,2,2,2,2,2], abre: '07:00', fecha: '23:00',
       funcoes: ['Porteiro(a)', 'Vigilante', 'Auxiliar de limpeza', 'Supervisor(a)'], criticas: [],
-      dicas: ['Muita portaria usa 12x36: veja o aviso.'], aviso12x36: true },
+      dicas: ['Quem faz 12x36: no cadastro da pessoa, escolha a jornada 12x36.'], aviso12x36: true },
     outro: { nome: 'Outro tipo de negócio', local: 'local', comercio: true, abertos: [1,1,1,1,1,1,0], minimo: [2,2,2,2,2,2,0], abre: '08:00', fecha: '18:00',
       funcoes: [], criticas: [], dicas: [] },
   };
@@ -164,6 +164,7 @@
   // Limite de horas por semana (EC 141/2026): 44h até 15/12/2026, 42h de 16/12/2026 a 15/12/2027, 40h a partir de 16/12/2027.
   function limiteSemanal(dataIso) { return dataIso < '2026-12-16' ? 44 : dataIso < '2027-12-16' ? 42 : 40; }
   // data (AAAA-MM-DD) + n dias
+  const diasEntreIso = (de, ate) => Math.round((Date.parse(ate + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 864e5);
   function somaDias(dataIso, n) { const d = new Date(dataIso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
 
   // funcionarios: [{nome, fixo?: [idxDia,...] folga fixa (o dono decidiu), pref?: [idxDia,...] dias de folga preferidos,
@@ -179,12 +180,18 @@
   //   e o feriado não conta como uma das 2 folgas da semana.
   // anteriores (opcional): [{ domingos, seguidos }] por funcionário, vindos da escala de antes: domingos seguidos trabalhados e
   //   dias seguidos de trabalho até o domingo anterior. Sem isso, cada bloco de semanas recomeça o rodízio do zero.
-  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores }) {
+  // 12x36 (CLT, art. 59-A): quem tem regime '12x36' trabalha um dia sim, um dia não, contado do primeiro plantão
+  //   (plantao, data ISO; precisa de `inicio`, a segunda da 1ª semana). Não entra no rodízio de folgas nem no do domingo
+  //   (o art. 59-A já compensa repouso e feriado), mas conta na cobertura do dia.
+  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores, inicio }) {
     const n = funcionarios.length;
+    const plantao = funcionarios.map(f => f.regime === '12x36' ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
+    const e12 = f => plantao[f] !== null;
+    const deServico = (f, s, d) => (((plantao[f] + s * 7 + d) % 2) + 2) % 2 === 0;
     const alertas = [], ajustes = [];
     const escala = [];
     const fechadoFer = new Set(feriadosFechados);
-    const folgasDe = f => Math.max(2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
+    const folgasDe = f => e12(f) ? 0 : Math.max(2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
     const dsDe = f => domingoSemanasPessoa(funcionarios[f], domingoSemanas);
     // rodízio do domingo: continua de onde a escala anterior parou; sem histórico (ou com todos iguais), escalona
     const hist = funcionarios.map((_, i) => Number.isInteger(anteriores?.[i]?.domingos) ? Math.max(0, anteriores[i].domingos) : null);
@@ -195,7 +202,7 @@
     const gruposDe = funcionarios.map((_, f) => grupos.map((g, gi) => g.membros.includes(f) ? gi : -1).filter(gi => gi >= 0));
 
     for (let s = 0; s < semanas; s++) {
-      const semana = funcionarios.map((_, f) => Array.from({ length: 7 }, (_, d) => ausencias?.[s]?.[f]?.[d] || 'T'));
+      const semana = funcionarios.map((_, f) => Array.from({ length: 7 }, (_, d) => ausencias?.[s]?.[f]?.[d] || (e12(f) && !deServico(f, s, d) ? 'F' : 'T')));
       const presentes = Array.from({ length: 7 }, (_, d) => semana.filter(x => x[d] === 'T').length);
       const presG = grupos.map(g => Array.from({ length: 7 }, (_, d) => g.membros.filter(f => semana[f][d] === 'T').length));
       const folgaEm = (f, d) => { semana[f][d] = 'F'; presentes[d]--; gruposDe[f].forEach(gi => presG[gi][d]--); };
@@ -215,6 +222,7 @@
       const folgasRestantes = semana.map((x, f) => Math.min(folgasDe(f), x.filter(c => c === 'T').length));
       fechados.forEach(d => {
         for (let f = 0; f < n; f++) if (folgasRestantes[f] > 0 && semana[f][d] === 'T') { folgaEm(f, d); folgasRestantes[f]--; }
+        for (let f = 0; f < n; f++) if (e12(f) && semana[f][d] === 'T') semana[f][d] = 'F'; // unidade fechada: não tem plantão
         presentes[d] = 0;
       });
       // se fecha mais de 2 dias, o resto já é folga extra
@@ -277,6 +285,7 @@
       }
 
       for (let f = 0; f < n; f++) {
+        if (e12(f)) { seguidos[f] = 0; domingosTrabalhados[f] = 0; continue; }
         let c = seguidos[f], pior = c;
         for (let d = 0; d < 7; d++) { if (semana[f][d] === 'T') { c++; pior = Math.max(pior, c); } else c = 0; }
         seguidos[f] = c;
@@ -293,7 +302,7 @@
 
     const total = minimo.reduce((a, m, d) => a + (abertos[d] ? m : 0), 0);
     const necessarios = Math.ceil(total / 5);
-    const capacidade = funcionarios.reduce((a, _, f) => a + 7 - folgasDe(f), 0);
+    const capacidade = funcionarios.reduce((a, _, f) => a + (e12(f) ? 3.5 : 7 - folgasDe(f)), 0);
     if (n < necessarios || capacidade < total) alertas.unshift(`Equipe pequena: para essa cobertura você precisa de pelo menos ${necessarios} pessoas trabalhando 5x2.`);
     return { escala, alertas, necessarios, ajustes };
   }

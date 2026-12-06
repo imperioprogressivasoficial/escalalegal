@@ -54,3 +54,20 @@ test('gera 200 funcionários x 8 semanas rápido', () => {
   gerarEscala({ funcionarios: Array.from({ length: 200 }, (_, i) => ({ nome: 'F' + i })), abertos: SETORES.varejo.abertos, minimo: SETORES.varejo.minimo, semanas: 8 });
   assert.ok(Date.now() - t0 < 2000);
 });
+
+test('motor: 12x36 trabalha dia sim, dia não, conta na cobertura e fica fora do rodízio do domingo', () => {
+  const fs = [{ nome: 'Ana', regime: '12x36', plantao: '2026-12-07' }, { nome: 'Bia', regime: '12x36', plantao: '2026-12-08' }, { nome: 'Caio' }, { nome: 'Dani' }, { nome: 'Edu' }];
+  const r = gerarEscala({ funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], semanas: 4, inicio: '2026-12-07' });
+  assert.deepEqual(r.alertas, []);
+  const linha = f => r.escala.flatMap(s => s[f]).join('');
+  assert.equal(linha(0), 'TF'.repeat(14)); // segue a paridade entre as semanas (domingo T, segunda F)
+  assert.equal(linha(1), 'FT'.repeat(14));
+  for (const s of r.escala) for (const f of [2, 3, 4]) assert.equal(s[f].filter(c => c === 'F').length, 2, '5x2 continua com 2 folgas');
+  for (const s of r.escala) for (let d = 0; d < 7; d++) assert.ok(s.filter(x => x[d] === 'T').length >= 2, 'cobertura conta os plantonistas');
+  // bloco seguinte continua a paridade pelo primeiro plantão
+  const r2 = gerarEscala({ funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [1, 1, 1, 1, 1, 1, 1], semanas: 1, inicio: '2027-01-04' });
+  assert.equal(r2.escala[0][0].join(''), 'TFTFTFT');
+  // dia fechado: sem plantão
+  const r3 = gerarEscala({ funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 0], minimo: [1, 1, 1, 1, 1, 1, 0], semanas: 1, inicio: '2026-12-07' });
+  assert.equal(r3.escala[0][0][6], 'F');
+});

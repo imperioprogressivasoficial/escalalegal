@@ -1035,7 +1035,7 @@ function telaPessoas() {
   const fs = seg(atual.setor).funcoes;
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, f.regime === '12x36' ? '12x36' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -1062,8 +1062,11 @@ function folhaFunc(f) {
     ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
+    <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option><option value="12x36" ${f.regime === '12x36' ? 'selected' : ''}>12x36 (plantão: um dia sim, um dia não)</option></select>
+    <div id="efPlantaoBox" ${f.regime === '12x36' ? '' : 'hidden'}><label for="efPlantao">Dia de um plantão</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : hojeIso()}">
+      <p class="dica" style="margin-top:4px">A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).</p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
-    <label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div>
+    <div id="efFixaBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
       <label for="efMat">Matrícula</label><input id="efMat" value="${esc(f.matricula || '')}">
       <div class="lado"><div><label for="efAdm">Admissão</label><input id="efAdm" type="date" value="${f.admissao ? String(f.admissao).slice(0, 10) : ''}"></div><div><label for="efTel">WhatsApp</label><input id="efTel" inputmode="tel" value="${esc(f.telefone || '')}"></div></div>
@@ -1076,11 +1079,14 @@ function folhaFunc(f) {
     $$('#efFixa button').forEach(b => b.onclick = () => { const d = +b.dataset.d, i = fixa.indexOf(d); if (i >= 0) fixa.splice(i, 1); else { if (fixa.length >= 2) fixa.shift(); fixa.push(d); } chips(); });
   };
   chips();
+  $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; };
   $('#efSalvar').onclick = async () => {
-    const body = {nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: fixa,
+    const regime = $('#efRegime').value;
+    const body = {regime, plantao_inicio: regime === '12x36' ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: regime === '12x36' ? [] : fixa,
       sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
-    const mudou = (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...fixa].sort().join();
+    const mudou = (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
+      || (f.regime || '5x2') !== regime || (regime === '12x36' && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;
     const setorNovo = $('#efSetor') ? +$('#efSetor').value || null : f.setor_id ?? null, setorAntes = f.setor_id ?? null;
     try {
