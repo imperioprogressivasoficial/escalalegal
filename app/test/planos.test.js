@@ -168,7 +168,7 @@ test('planos no servidor: vencimento, renovação, cancelamento, atraso, reembol
   assert.equal(r.status, 400);
 });
 
-test('textos: sem garantia (só nos Termos), sem "vitalício"; a página vende o pagamento único', { skip: pular }, async t => {
+test('textos: sem garantia (só nos Termos), sem "vitalício" nem "pagamento único", dois planos na página', { skip: pular }, async t => {
   const fs = require('node:fs'), path = require('node:path');
   const raiz = path.join(__dirname, '..');
   const arquivos = [];
@@ -176,7 +176,7 @@ test('textos: sem garantia (só nos Termos), sem "vitalício"; a página vende o
   for (const f of arquivos) {
     const txt = fs.readFileSync(path.join(raiz, f), 'utf8').replace(/data:image\/[^"')]+/g, '');
     if (f !== path.join('public', 'termos.html')) assert.ok(!/garantia/i.test(txt), 'garantia em ' + f);
-    if (f !== path.join('suporte', 'prompt.js')) assert.ok(!/vital[ií]cio/i.test(txt.replace(/'vitalicio'|\bvitalicio\b/g, '')), 'texto proibido em ' + f);
+    if (f !== path.join('suporte', 'prompt.js')) assert.ok(!/vital[ií]cio|pagamento [uú]nico|sem mensalidade/i.test(txt.replace(/'vitalicio'|\bvitalicio\b/g, '')), 'texto proibido em ' + f);
   }
   const { app, migrar, pool } = require('../server.js');
   await migrar();
@@ -185,17 +185,15 @@ test('textos: sem garantia (só nos Termos), sem "vitalício"; a página vende o
   const get = async u => (await fetch(base + u)).text();
   const home = await get('/');
   assert.ok(!/garantia|7 dias de|reembolso/i.test(home));
-  // página de vendas: só o pagamento único (produto antigo, acesso sem vencimento)
-  assert.match(home, /<span>R\$<\/span>97</); assert.match(home, /pagamento único/i); assert.match(home, /pay\.kiwify\.com\.br\/Xs4K7Kx/);
-  assert.ok(!/19,90|C54NLcg|XyVrSJY|\/mês/.test(home), 'página sem os planos de assinatura');
+  assert.match(home, /Mais escolhido/); assert.match(home, /<span>R\$<\/span>97<sup>,90<\/sup>/); assert.match(home, /R\$&nbsp;8,16 por mês/); assert.match(home, /Economize R\$&nbsp;140,90 \(59%\)/);
+  assert.match(home, /19,90/); assert.match(home, /pay\.kiwify\.com\.br\/C54NLcg/); assert.match(home, /pay\.kiwify\.com\.br\/XyVrSJY/);
   assert.ok(!home.includes('{{'));
   const ld = JSON.parse(/<script type="application\/ld\+json">(\[.*?\])<\/script>/s.exec(home)[1]);
   const ofertas = ld.find(x => x['@type'] === 'SoftwareApplication').offers;
-  assert.deepEqual(ofertas.map(o => o.price), ['97.00']);
+  assert.deepEqual(ofertas.map(o => [o.price, o.priceSpecification.billingDuration]), [['19.90', 'P1M'], ['97.90', 'P1Y']]);
   assert.ok(!/garantia/i.test(await get('/llms.txt')));
   const termos = await get('/termos');
   assert.match(termos, /id="reembolso"/); assert.match(termos, /7 dias corridos/); assert.match(termos, /art\. 49/);
   const cfg = await (await fetch(base + '/api/config')).json();
   assert.equal(cfg.planos.mensal, 19.9); assert.equal(cfg.planos.anual, 97.9); assert.match(cfg.checkouts.mensal, /XyVrSJY/); assert.match(cfg.checkouts.anual, /C54NLcg/); assert.equal(cfg.checkout, cfg.checkouts.anual);
-  assert.match(cfg.checkouts.unico, /Xs4K7Kx/);
 });

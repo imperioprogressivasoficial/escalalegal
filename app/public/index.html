@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sua Escala 5x2 — gerador de escala 5x2</title>
-<meta name="description" content="A escala 6x1 acaba em 16 de dezembro de 2026. Responda umas perguntas e a Sua Escala 5x2 entrega a escala 5x2 da sua empresa dentro da lei, em PDF, Excel, Google Planilhas ou no WhatsApp. Por R$ {{PRECO_UNICO}}, pagamento único.">
+<meta name="description" content="A escala 6x1 acaba em 16 de dezembro de 2026. Responda umas perguntas e a Sua Escala 5x2 entrega a escala 5x2 da sua empresa dentro da lei, em PDF, Excel, Google Planilhas ou no WhatsApp. Planos a partir de R$ {{PRECO_MENSAL}} por mês, ou R$ {{PRECO_ANUAL}} por ano.">
 <meta name="theme-color" content="#061533">
 <!--HEAD-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -235,7 +235,6 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .planos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}
 .plano{display:flex;flex-direction:column}
 .plano .btn{margin-top:auto}
-.planos-um{grid-template-columns:minmax(0,1fr);max-width:460px}
 .por-mes{text-align:center;font:800 1.25rem/1.2 var(--display);color:var(--tinta);margin-top:6px}
 .economia{text-align:center;font-weight:800;color:#0f6a1a;background:#e8f6ea;border-radius:99px;padding:6px 12px;margin:12px auto 18px;width:fit-content;font-size:.95rem}
 .plano-simples{background:#fff;border:2px solid rgba(255,255,255,.2);border-radius:26px;padding:clamp(26px,3.5vw,38px);color:var(--texto);box-shadow:0 30px 70px -40px rgba(0,0,0,.7)}
@@ -356,7 +355,6 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
   .heroi-grid,.app-grid,.lei-grid,.faq-grid{grid-template-columns:minmax(0,1fr)}
   .preco-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"txt" "planos" "inclui"}
   .planos{grid-template-columns:minmax(0,1fr);gap:26px}
-  .planos-um{max-width:none}
   .janela{transform:none}
   .ze-espia{left:-6px;width:74px;bottom:auto;top:-46px}
   .vitrine{margin-top:56px}
@@ -401,7 +399,7 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
       <h1 data-e style="--d:1">A escala 6x1 acabou. <span class="g">Responda umas perguntas e sua escala sai pronta.</span></h1>
       <p class="lead" data-e style="--d:2">Sem planilha e sem juridiquês. Você conta como é o seu negócio e quem trabalha com você. A Sua Escala 5x2 entrega a escala 5x2 dentro da lei, com duas folgas para cada um e nenhum dia descoberto.</p>
       <div class="ctas" data-e style="--d:3">
-        <a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_UNICO}}, pagamento único</small></a>
+        <a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a>
         <a class="btn-sec" href="#app">Ver o sistema por dentro</a>
       </div>
       <div class="formatos-mini" data-e style="--d:4"><span class="bolinhas"><i title="WhatsApp"><img src="img/formatos/whatsapp.svg?v=20261115b" alt="WhatsApp" width="30" height="30"></i><i title="PDF"><img src="img/formatos/pdf.svg?v=20261115b" alt="PDF" width="30" height="30"></i><i title="Word"><img src="img/formatos/word.svg?v=1" alt="Word" width="30" height="30"></i><i title="Excel"><img src="img/formatos/excel.svg?v=20261115b" alt="Excel" width="30" height="30"></i><i title="PowerPoint"><img src="img/formatos/powerpoint.svg?v=1" alt="PowerPoint" width="30" height="30"></i></span><span class="fm-txt"><b>Baixe ou envie em + de 10 formatos</b>WhatsApp, PDF, Word, Excel, PowerPoint e mais</span></div>
@@ -442,7 +440,7 @@ v.addEventListener('pause',function(){if(ligado&&!v.ended)pausa.hidden=false});
 v.addEventListener('play',function(){pausa.hidden=true});
 pausa.addEventListener('click',function(){v.play()});
 v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=v.currentTime/v.duration;if(q>=.5)ev('VSL50');if(q>=.9)ev('VSL90')});})()</script>
-    <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_UNICO}}, pagamento único</small></a></div>
+    <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a></div>
   </div>
 </section>
 
@@ -554,7 +552,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
   <div class="wrap">
     <div class="cab-sec centro" style="text-align:center"><span class="etq">Do pagamento à escala</span><h2>Pronto em 3 passos</h2></div>
     <ol class="passos">
-      <li data-r><b>1</b><div><h3>Faça o pagamento</h3><p>R$&nbsp;{{PRECO_UNICO}}, pagamento único, sem mensalidade. O acesso chega no seu e-mail logo depois do pagamento.</p></div></li>
+      <li data-r><b>1</b><div><h3>Escolha o plano</h3><p>Mensal a partir de R$&nbsp;{{PRECO_MENSAL}} ou anual por R$&nbsp;{{PRECO_ANUAL}}. O acesso chega no seu e-mail logo depois do pagamento.</p></div></li>
       <li data-r style="--d:1"><b>2</b><div><h3>Responda as perguntas</h3><p>Seu negócio, os dias que abre e quem trabalha. Uns 2 minutos.</p></div></li>
       <li data-r style="--d:2"><b>3</b><div><h3>Baixe ou envie</h3><p>A escala sai pronta, dentro da lei. PDF, Excel, Google Planilhas ou WhatsApp.</p></div></li>
     </ol>
@@ -606,7 +604,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <div class="setor" data-r style="--d:1"><h3>Fechamento para o contador</h3><p>No fim do mês, dias trabalhados, folgas, domingos, feriados e faltas de cada pessoa em uma planilha. O contador acessa de graça.</p><span class="tg">Todo mês</span></div>
       <div class="setor" data-r style="--d:2"><h3>A lei continua mudando</h3><p>Depois da emenda já saíram decreto, portaria e decisão do STF. Em 16/12/2027 o limite cai para 40 horas. O sistema é atualizado a cada mudança.</p><span class="tg">Atualizado em dezembro de 2026</span></div>
     </div>
-    <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_UNICO}}, pagamento único</small></a></div>
+    <div class="centro-cta"><a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a></div>
   </div>
 </section>
 
@@ -614,22 +612,31 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
   <div class="brilho-h bh2" style="left:auto;right:-200px;bottom:-240px;opacity:.35"></div>
   <div class="wrap preco-grid">
     <div class="preco-txt">
-      <span class="etq">Preço</span>
-      <h2>A Sua Escala 5x2 completa</h2>
-      <p>Tudo liberado. Você monta a escala de quantas equipes precisar e refaz sempre que a equipe mudar.</p>
+      <span class="etq">Planos</span>
+      <h2>Escolha o plano da Sua Escala 5x2</h2>
+      <p>Os dois planos têm tudo liberado. Você monta a escala de quantas equipes precisar e refaz sempre que a equipe mudar.</p>
     </div>
-    <div class="planos planos-um">
+    <div class="planos">
       <div class="oferta plano plano-anual" data-r>
-        <p class="oferta-nome">Sua Escala 5x2</p>
-        <p class="valor"><span>R$</span>{{PRECO_UNICO}}</p>
-        <p class="por-mes">Pagamento único</p>
-        <p class="economia">Sem mensalidade</p>
-        <a class="btn" href="{{CHECKOUT_UNICO}}" id="btnCheckout" data-checkout="unico" data-valor="{{NUM_UNICO}}">Quero a Sua Escala 5x2</a>
-        <p class="oferta-pe">Pix ou cartão em até 12x. Acesso no e-mail logo depois do pagamento.</p>
+        <span class="tag">Mais escolhido</span>
+        <p class="oferta-nome">Plano anual</p>
+        <p class="valor"><span>R$</span>{{VALOR_ANUAL}}<small>/ano</small></p>
+        <p class="por-mes">R$&nbsp;{{POR_MES}} por mês</p>
+        <p class="economia">Economize R$&nbsp;{{ECONOMIA}} ({{ECONOMIA_PCT}}%)</p>
+        <a class="btn" href="{{CHECKOUT_ANUAL}}" id="btnCheckout" data-checkout="anual" data-valor="{{NUM_ANUAL}}">Quero o plano anual</a>
+        <p class="oferta-pe">Renovação automática pelo mesmo preço. Pix ou cartão.</p>
+      </div>
+      <div class="plano plano-simples" data-r style="--d:1">
+        <p class="oferta-nome">Plano mensal</p>
+        <p class="valor"><span>R$</span>{{VALOR_MENSAL}}<small>/mês</small></p>
+        <p class="por-mes">Cancele quando quiser</p>
+        <p class="economia" style="background:transparent;color:var(--mut);font-weight:600">Mês a mês, sem fidelidade</p>
+        <a class="btn btn-sec-escuro" href="{{CHECKOUT_MENSAL}}" id="btnCheckoutMensal" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero o plano mensal</a>
+        <p class="oferta-pe">Você usa até o fim do mês pago. Pix ou cartão.</p>
       </div>
     </div>
     <div class="inclui" data-r>
-      <h3>O que vem junto</h3>
+      <h3>Nos dois planos</h3>
       <ul class="itens"><li>Escala pronta respondendo perguntas simples</li><li>Dentro da lei: 2 folgas, domingo, feriado e cobertura conferidos</li><li>WhatsApp, PDF, Excel, CSV, Google Planilhas e imagem</li><li>Aula da nova lei, explicada sem juridiquês</li><li>Escalas, unidades e empresas sem limite</li><li>Acesso grátis para o seu contador e seus gerentes</li><li>Atualizações quando a lei mudar</li></ul>
     </div>
   </div>
@@ -657,7 +664,10 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <details data-r open><summary>“Eu já faço a escala na mão.”</summary><p>Na 5x2 cada pessoa trabalha um dia a menos e a loja continua abrindo os mesmos dias. É aí que a escala na mão quebra: domingo repetido, feriado sem folga, dia descoberto. Aqui você responde umas perguntas e ela sai pronta e conferida em uns 2 minutos.</p></details>
       <details data-r><summary>“Minha empresa é pequena, isso vale para mim?”</summary><p>Vale para toda empresa com funcionário CLT, do MEI à grande, a partir de 16/12/2026. A emenda prevê medidas de transição para MEI e pequenas empresas por uma lei que ainda não saiu, mas não tira a obrigação das duas folgas.</p></details>
       <details data-r><summary>“Quando começa a valer?”</summary><p>Duas folgas por semana e limite de 42 horas a partir de 16/12/2026. O limite cai para 40 horas em 16/12/2027. O STF manteve a data em 12/11/2026. Fonte: Decreto 13.173/2026, Agência Brasil e Agência Senado.</p></details>
-      <details data-r><summary>“Quanto custa?”</summary><p>R$&nbsp;{{PRECO_UNICO}}, pagamento único, sem mensalidade. Pix ou cartão em até 12x. Você usa quantas vezes quiser, em quantas lojas e empresas tiver.</p></details>
+      <details data-r><summary>“Monto a escala uma vez e pronto. Por que assinar?”</summary><p>Porque a escala não fica parada. Toda semana alguém falta, tira férias, entra ou sai, e tem feriado no meio. O sistema refaz as próximas semanas sozinho, guarda as ausências e entrega o fechamento do mês para o seu contador. Quem abre no domingo ainda precisa da escala de revezamento todo mês. E você cancela quando quiser.</p></details>
+      <details data-r><summary>“Quanto custa?”</summary><p>Tem dois planos: mensal por R$&nbsp;{{PRECO_MENSAL}} ou anual por R$&nbsp;{{PRECO_ANUAL}}, que equivale a R$&nbsp;{{POR_MES}} por mês (economia de {{ECONOMIA_PCT}}%). Nos dois você usa quantas vezes quiser, em quantas lojas e empresas tiver.</p></details>
+      <details data-r><summary>“Posso cancelar?”</summary><p>Pode, quando quiser. A assinatura se cancela pelo e-mail da compra ou falando com o suporte, e o acesso continua até o fim do período já pago.</p></details>
+      <details data-r><summary>“E se o plano vencer?”</summary><p>Você continua vendo e baixando tudo o que já montou. Para gerar e ajustar escalas de novo, é só renovar.</p></details>
       <details data-r><summary>“Não entendo de lei nem de computador.”</summary><p>Não precisa. É uma pergunta por tela, no celular, como um quiz. A escala já sai dentro da lei, e quem quiser entender tem uma aula curta e sem juridiquês dentro do app.</p></details>
       <details data-r><summary>“Meu contador já cuida disso.”</summary><p>O contador cuida da folha. Quem decide quem folga em cada dia é você. Ele ganha acesso grátis para ver a escala, baixar e fechar o mês.</p></details>
       <details data-r><summary>“Como recebo e como mando para a equipe?”</summary><p>O acesso chega no seu e-mail logo depois do pagamento. A escala sai em WhatsApp, PDF, Excel, Google Planilhas, imagem ou num link onde cada funcionário vê a própria folga. Sem instalar nada.</p></details>
@@ -672,7 +682,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <div>
         <h2 id="finalTit">Deixe a escala nova pronta antes de 16 de dezembro</h2>
         <p>Responda as perguntas. Receba a escala dentro da lei. Mande no WhatsApp.</p>
-        <a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_UNICO}}, pagamento único</small></a>
+        <a class="btn" href="#preco">Quero a Sua Escala 5x2 <small>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</small></a>
       </div>
       <div class="ze-final"><p class="balao">Deixa que a escala eu monto. Você cuida da loja.</p><img src="img/mascote.svg?v=20261115b" alt="Zé Folga, o mascote da Sua Escala 5x2"></div>
     </div>
@@ -688,7 +698,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
   </div>
 </footer>
 
-<div class="fixo" id="fixo"><div><b>R$&nbsp;{{PRECO_UNICO}}</b><small>pagamento único</small></div><a class="btn btn-p" href="#preco">Quero a minha</a></div>
+<div class="fixo" id="fixo"><div><b>a partir de R$&nbsp;{{PRECO_MENSAL}}/mês</b><small>ou R$&nbsp;{{PRECO_ANUAL}} por ano</small></div><a class="btn btn-p" href="#preco">Ver os planos</a></div>
 
 
 <script>
@@ -735,7 +745,7 @@ planosBt.forEach(bt => bt.addEventListener('click', e => {
   e.preventDefault();
   if (window.__se5x2 === 0) return; // cópia em outro domínio: não abre pagamento
   const valor = +bt.dataset.valor || 0;
-  if (window.rastrear) rastrear('InitiateCheckout', {value: valor, currency: 'BRL', content_name: 'Sua Escala 5x2 ' + bt.dataset.checkout});
+  if (window.rastrear) rastrear('InitiateCheckout', {value: valor, currency: 'BRL', content_name: 'Sua Escala 5x2 ' + (bt.dataset.checkout === 'anual' ? 'anual' : 'mensal')});
   location.href = linkCheckout(bt);
 }));
 
