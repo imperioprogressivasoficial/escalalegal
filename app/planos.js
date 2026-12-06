@@ -7,21 +7,23 @@
 const TOLERANCIA_DIAS = 3;
 const ID_PRODUTO_ANTIGO = '6f254d50-e0a4-11f1-9205-439bc5ce1992';
 const ID_PRODUTO_ASSINATURA = '33361fc0-ea7e-11f1-898a-c9e7fb7febf5';
-const CHECKOUT_PADRAO = { mensal: 'https://pay.kiwify.com.br/XyVrSJY', anual: 'https://pay.kiwify.com.br/C54NLcg' };
+const CHECKOUT_PADRAO = { mensal: 'https://pay.kiwify.com.br/XyVrSJY', anual: 'https://pay.kiwify.com.br/C54NLcg', unico: 'https://pay.kiwify.com.br/Xs4K7Kx' };
 
 const numero = (v, padrao) => { const n = +String(v ?? '').replace(',', '.'); return Number.isFinite(n) && n > 0 ? n : padrao; };
 const reais = n => Number(n).toFixed(2).replace('.', ',');
 
 // preços e links de pagamento (variáveis de ambiente; CHECKOUT_URL antigo vale para o anual)
 function config(E = process.env) {
-  const mensal = numero(E.PRECO_MENSAL, 19.9), anual = numero(E.PRECO_ANUAL, 97.9);
+  const mensal = numero(E.PRECO_MENSAL, 19.9), anual = numero(E.PRECO_ANUAL, 97.9), unico = numero(E.PRECO_UNICO, 97);
   const porMes = Math.round(anual / 12 * 100) / 100;
   const economia = Math.round((mensal * 12 - anual) * 100) / 100;
   return {
-    mensal, anual, por_mes_anual: porMes, economia, economia_pct: Math.round(economia / (mensal * 12) * 100),
+    mensal, anual, unico, por_mes_anual: porMes, economia, economia_pct: Math.round(economia / (mensal * 12) * 100),
     checkout: {
       mensal: E.CHECKOUT_URL_MENSAL || CHECKOUT_PADRAO.mensal,
       anual: E.CHECKOUT_URL_ANUAL || E.CHECKOUT_URL || CHECKOUT_PADRAO.anual,
+      // página de vendas: pagamento único no produto antigo (acesso sem vencimento)
+      unico: E.CHECKOUT_URL_UNICO || CHECKOUT_PADRAO.unico,
     },
   };
 }

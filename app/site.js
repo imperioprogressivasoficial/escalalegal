@@ -34,7 +34,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   const limpaCacheMeta = () => { capiCache = { t: '', em: 0 }; };
   const CAPI = PIXEL; // o navegador sempre manda o evento também para o servidor; o servidor só repassa se houver token
   const PLANOS = Planos.config(E);
-  const PRECO = PLANOS.anual; // valor padrão dos eventos de conversão quando o plano não vem no corpo
+  const PRECO = PLANOS.unico; // valor padrão dos eventos de conversão quando o plano não vem no corpo
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const zap = String(E.SUPORTE_WHATSAPP || '').replace(/\D/g, '');
 
@@ -81,6 +81,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       .replaceAll('{{VALOR_MENSAL}}', valorHtml(PLANOS.mensal)).replaceAll('{{VALOR_ANUAL}}', valorHtml(PLANOS.anual))
       .replaceAll('{{NUM_MENSAL}}', String(PLANOS.mensal)).replaceAll('{{NUM_ANUAL}}', String(PLANOS.anual))
       .replaceAll('{{POR_MES}}', Planos.reais(PLANOS.por_mes_anual)).replaceAll('{{ECONOMIA}}', Planos.reais(PLANOS.economia)).replaceAll('{{ECONOMIA_PCT}}', String(PLANOS.economia_pct))
+      .replaceAll('{{PRECO_UNICO}}', Planos.reais(PLANOS.unico).replace(',00', '')).replaceAll('{{NUM_UNICO}}', String(PLANOS.unico)).replaceAll('{{CHECKOUT_UNICO}}', esc(PLANOS.checkout.unico))
       .replaceAll('{{CHECKOUT_MENSAL}}', esc(PLANOS.checkout.mensal)).replaceAll('{{CHECKOUT_ANUAL}}', esc(PLANOS.checkout.anual))
       .replaceAll('{{ANO}}', String(new Date().getFullYear())).replaceAll('{{SITE}}', APP_URL);
     // atendimento (widget "Fale com a gente") na página de vendas, ajuda e obrigado: carrega depois da página
@@ -100,12 +101,8 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
         description: 'Responda umas perguntas e receba a escala 5x2 da sua empresa dentro da nova lei (EC 141/2026), em PDF, Excel, CSV, Google Planilhas ou no WhatsApp.',
         image: APP_URL + '/img/og.png',
         offers: [
-          { '@type': 'Offer', name: 'Plano mensal', price: PLANOS.mensal.toFixed(2), priceCurrency: 'BRL', url: APP_URL + '/#preco', availability: 'https://schema.org/InStock',
-            priceSpecification: { '@type': 'UnitPriceSpecification', price: PLANOS.mensal.toFixed(2), priceCurrency: 'BRL', billingDuration: 'P1M', billingIncrement: 1, unitCode: 'MON' } },
-          { '@type': 'Offer', name: 'Plano anual', price: PLANOS.anual.toFixed(2), priceCurrency: 'BRL', url: APP_URL + '/#preco', availability: 'https://schema.org/InStock',
-            priceSpecification: { '@type': 'UnitPriceSpecification', price: PLANOS.anual.toFixed(2), priceCurrency: 'BRL', billingDuration: 'P1Y', billingIncrement: 1, unitCode: 'ANN' } },
-        ] },
-      { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Sua Escala 5x2', alternateName: ['Sua Escala', 'suaescala5x2.com'], url: APP_URL + '/', inLanguage: 'pt-BR' },
+          { '@type': 'Offer', name: 'Sua Escala 5x2', price: PLANOS.unico.toFixed(2), priceCurrency: 'BRL', url: APP_URL + '/#preco', availability: 'https://schema.org/InStock' },
+        ], url: APP_URL + '/', inLanguage: 'pt-BR' },
       { '@context': 'https://schema.org', '@type': 'Organization', name: empresa.nome, url: APP_URL + '/', logo: APP_URL + '/img/icone-512.png',
         ...(empresa.email && { email: empresa.email }) },
       ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq }] : []),

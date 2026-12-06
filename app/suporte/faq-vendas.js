@@ -1,5 +1,5 @@
 // Dúvidas de quem ainda não comprou (site, ajuda, obrigado e blog): a mesma estrutura de faq.js.
-// Tudo tirado da página de vendas (public/index.html), dos termos e da ajuda. Preço: dois planos, mensal R$ 19,90 e anual R$ 97,90 (R$ 8,16 por mês).
+// Tudo tirado da página de vendas (public/index.html), dos termos e da ajuda. Preço: R$ 97, pagamento único (produto antigo da Kiwify, acesso sem vencimento).
 // "ir" é um endereço do site (o widget mantém utm e ind ao abrir). O texto vai também para o prompt de vendas no n8n.
 (function (raiz) {
   const CATEGORIAS = [
@@ -27,27 +27,18 @@
       ],
     },
     {
-      id: 'preco', nome: 'Preço e pagamento', resumo: 'Planos mensal e anual, formas de pagamento e cancelamento',
+      id: 'preco', nome: 'Preço e pagamento', resumo: 'Preço, formas de pagamento e reembolso',
       perguntas: [
-        { id: 'quanto-custa', p: 'Quanto custa?', ir: '/#preco', botao: 'Ver os planos',
-          r: 'Tem dois planos: mensal R$ 19,90 ou anual R$ 97,90 (equivale a R$ 8,16 por mês, economia de 59%). Nos dois você monta a escala de quantas equipes precisar, em quantas lojas e empresas tiver, com acesso grátis para o contador e os gerentes e atualizações quando a lei mudar.',
-          palavras: 'quanto custa preco valor mensalidade plano planos mensal anual 19,90 97,90 assinatura' },
-        { id: 'diferenca-planos', p: 'Qual a diferença entre o mensal e o anual?', ir: '/#preco', botao: 'Ver os planos',
-          r: 'Nenhuma no que o app faz: os dois têm tudo liberado. O anual sai mais barato (R$ 97,90 por ano, R$ 8,16 por mês, economia de R$ 140,90). O mensal você paga mês a mês e cancela quando quiser.',
-          palavras: 'diferenca mensal anual qual plano escolher melhor economia desconto' },
-        { id: 'pagamento', p: 'Quais as formas de pagamento?', ir: '/#preco', botao: 'Ver os planos',
+        { id: 'quanto-custa', p: 'Quanto custa?', ir: '/#preco', botao: 'Ver o preço',
+          r: 'R$ 97, pagamento único, sem mensalidade. Pix ou cartão em até 12x. Você monta a escala de quantas equipes precisar, em quantas lojas e empresas tiver, com acesso grátis para o contador e os gerentes e atualizações quando a lei mudar.',
+          palavras: 'quanto custa preco valor mensalidade plano planos mensal anual 97 assinatura pagamento unico' },
+        { id: 'pagamento', p: 'Quais as formas de pagamento?', ir: '/#preco', botao: 'Ver o preço',
           r: 'Pix e cartão de crédito. O cartão pode ser parcelado, com os juros do parcelamento por conta de quem compra. A compra é feita no checkout seguro da plataforma de pagamento.',
           palavras: 'pagamento pix cartao credito parcelar parcelado boleto' },
-        { id: 'cancelar', p: 'Posso cancelar quando quiser?', ir: '/termos#reembolso', botao: 'Ver nos Termos',
-          r: 'Pode. A assinatura se cancela quando você quiser, pelo e-mail da compra ou falando com o suporte, e o acesso continua até o fim do período já pago.',
-          palavras: 'cancelar cancelamento assinatura fidelidade multa sair parar' },
-        { id: 'vencer', p: 'E se o plano vencer?', ir: '/#preco', botao: 'Ver os planos',
-          r: 'Você continua vendo e baixando tudo o que já montou. Para gerar e ajustar escalas de novo, é só renovar.',
-          palavras: 'vencer vencimento vencido renovar renovacao expirar acabou' },
         { id: 'reembolso', p: 'Como peço reembolso?', ir: '/termos#reembolso', botao: 'Ver nos Termos',
           r: 'As regras de cancelamento e reembolso estão nos Termos de uso. Para pedir, use o e-mail da compra: pela plataforma de pagamento (checkout) ou falando com o suporte.',
           palavras: 'reembolso devolucao devolver dinheiro estorno arrependimento' },
-        { id: 'acesso', p: 'Como recebo o acesso?', ir: '/#preco', botao: 'Ver os planos',
+        { id: 'acesso', p: 'Como recebo o acesso?', ir: '/#preco', botao: 'Ver o preço',
           r: 'O acesso chega no seu e-mail logo depois do pagamento aprovado, com o link para criar a sua senha. Olhe também o spam.',
           palavras: 'acesso receber email chega quando senha comprei' },
       ],
@@ -64,7 +55,7 @@
         { id: 'contador', p: 'Meu contador pode acessar?', ir: '/ajuda#contador', botao: 'Ver o acesso do contador',
           r: 'Pode, de graça. O contador ganha acesso para ver a escala, baixar a planilha e acompanhar o fechamento do mês. O acesso dele é só de consulta.',
           palavras: 'contador contabilidade acesso gratis escritorio' },
-        { id: 'unidades', p: 'Tenho mais de uma loja. Preciso pagar de novo?', ir: '/#preco', botao: 'Ver os planos',
+        { id: 'unidades', p: 'Tenho mais de uma loja. Preciso pagar de novo?', ir: '/#preco', botao: 'Ver o preço',
           r: 'Não. Uma conta tem várias unidades e empresas: cada loja, filial ou setor com a própria equipe e a própria escala.',
           palavras: 'duas lojas filial unidades empresas cnpj varias' },
         { id: 'muda-equipe', p: 'E quando alguém entra, sai ou tira férias?', ir: '/#app', botao: 'Ver o app por dentro',
@@ -92,7 +83,7 @@
     {
       id: 'contato', nome: 'Falar com a gente', resumo: 'Atendimento e compra já feita',
       perguntas: [
-        { id: 'pessoa', p: 'Quero falar com uma pessoa.', ir: '/#preco', botao: 'Ver os planos',
+        { id: 'pessoa', p: 'Quero falar com uma pessoa.', ir: '/#preco', botao: 'Ver o preço',
           r: 'Escreva no assistente abaixo ou toque em "Falar com uma pessoa no WhatsApp". A mensagem já vai pronta com a sua dúvida.',
           palavras: 'falar pessoa atendente whatsapp contato suporte humano telefone' },
         { id: 'ja-comprei', p: 'Já comprei e não recebi o acesso.', ir: '/app', botao: 'Abrir o app',
