@@ -18,8 +18,8 @@ services:
       ADMIN_PASS: ${ADMIN_PASS}
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN}
       CHECKOUT_URL: ${CHECKOUT_URL:-}
-      CHECKOUT_URL_MENSAL: ${CHECKOUT_URL_MENSAL:-https://pay.kiwify.com.br/XyVrSJY}
-      CHECKOUT_URL_ANUAL: ${CHECKOUT_URL_ANUAL:-https://pay.kiwify.com.br/C54NLcg}
+      CHECKOUT_URL_MENSAL: ${CHECKOUT_URL_MENSAL:-https://pay.kiwify.com.br/TNDknXA}
+      CHECKOUT_URL_ANUAL: ${CHECKOUT_URL_ANUAL:-https://pay.kiwify.com.br/HXpU6jp}
       SUPORTE_WHATSAPP: ${SUPORTE_WHATSAPP:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}

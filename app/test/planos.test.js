@@ -13,7 +13,7 @@ test('preços, links e contas de vencimento', () => {
   const c = Planos.config({});
   assert.equal(c.mensal, 19.9); assert.equal(c.anual, 97.9); assert.equal(c.por_mes_anual, 8.16);
   assert.equal(c.economia, 140.9); assert.equal(c.economia_pct, 59);
-  assert.match(c.checkout.mensal, /XyVrSJY$/); assert.match(c.checkout.anual, /C54NLcg$/);
+  assert.match(c.checkout.mensal, /TNDknXA$/); assert.match(c.checkout.anual, /HXpU6jp$/);
   assert.equal(Planos.config({ CHECKOUT_URL: 'https://x.com/a' }).checkout.anual, 'https://x.com/a'); // CHECKOUT_URL antigo vale para o anual
   assert.equal(Planos.config({ PRECO_MENSAL: '24,90', CHECKOUT_URL_ANUAL: 'https://x.com/b', CHECKOUT_URL: 'https://x.com/a' }).mensal, 24.9);
   const agora = new Date('2026-11-27T12:00:00Z');
@@ -43,6 +43,11 @@ test('webhook: lê plano e evento de assinatura da Kiwify', () => {
   assert.equal(p({ ...base, webhook_event_type: 'order_refunded', order_status: 'refunded', Subscription: sub('Mensal', 'monthly') }).acao, 'bloquear');
   // produto antigo (R$ 97 único) e corpo sem dados de assinatura = sem vencimento
   assert.equal(p({ ...base, webhook_event_type: 'order_approved', Product: { product_id: Planos.ID_PRODUTO_ANTIGO } }).plano, 'vitalicio');
+  // pagamento único (desde 07/12/2026): produto mensal = 1 mês, anual = 1 ano, sem assinatura
+  const m = p({ ...base, webhook_event_type: 'order_approved', Product: { product_id: Planos.ID_PRODUTO_MENSAL_UNICO }, Commissions: { product_base_price: 1990 } });
+  assert.equal(m.plano, 'mensal'); assert.equal(m.assinatura_id, '');
+  const an = p({ ...base, webhook_event_type: 'order_approved', Product: { product_id: Planos.ID_PRODUTO_ANUAL_UNICO }, Commissions: { product_base_price: 13780 } });
+  assert.equal(an.plano, 'anual'); assert.equal(an.assinatura_id, '');
   assert.equal(p({ ...base, webhook_event_type: 'order_approved', Subscription: null }).plano, 'vitalicio');
   assert.equal(p({ email: 'a@x.com' }).plano, 'vitalicio');
 });
@@ -97,7 +102,7 @@ test('planos no servidor: vencimento, renovação, cancelamento, atraso, reembol
   const sM = await entrar(m);
   let eu = (await chama('/api/eu', { cookie: sM })).json;
   assert.equal(eu.acesso_liberado, true); assert.equal(eu.plano, 'mensal'); assert.equal(eu.plano_status, 'cancelada'); assert.equal(eu.vencido, false);
-  assert.match(eu.checkouts.anual, /C54NLcg/); assert.equal(eu.planos.economia, 140.9);
+  assert.match(eu.checkouts.anual, /HXpU6jp/); assert.equal(eu.planos.economia, 140.9);
 
   // anual: +1 ano +3 dias
   const a = `anual${id}@t.com`;
@@ -124,7 +129,7 @@ test('planos no servidor: vencimento, renovação, cancelamento, atraso, reembol
   const esc = r.json;
   await pool.query("update usuarios set acesso_ate=now() - interval '2 days' where email=$1", [a]);
   r = await chama(`/api/equipes/${eq.id}/escalas`, { method: 'POST', cookie: sA, body: { inicio: '2026-12-07', semanas: 2 } });
-  assert.equal(r.status, 402); assert.equal(r.json.vencido, true); assert.match(r.json.erro, /venceu/); assert.match(r.json.checkout, /C54NLcg/);
+  assert.equal(r.status, 402); assert.equal(r.json.vencido, true); assert.match(r.json.erro, /venceu/); assert.match(r.json.checkout, /HXpU6jp/);
   assert.equal((await chama(`/api/escalas/${esc.id}`, { method: 'PATCH', cookie: sA, body: { semana: 0, funcionario: 0, dia: 2 } })).status, 402);
   assert.equal((await chama('/api/equipes', { cookie: sA })).json.length, 1); // leitura segue
   assert.equal((await chama(`/api/equipes/${eq.id}/funcionarios`, { cookie: sA })).json.length, 6);
@@ -168,7 +173,7 @@ test('planos no servidor: vencimento, renovação, cancelamento, atraso, reembol
   assert.equal(r.status, 400);
 });
 
-test('textos: sem garantia (só nos Termos), sem "vitalício" nem "pagamento único", dois planos na página', { skip: pular }, async t => {
+test('textos: sem garantia (só nos Termos), sem "vitalício", dois planos de pagamento único na página', { skip: pular }, async t => {
   const fs = require('node:fs'), path = require('node:path');
   const raiz = path.join(__dirname, '..');
   const arquivos = [];
@@ -176,7 +181,7 @@ test('textos: sem garantia (só nos Termos), sem "vitalício" nem "pagamento ún
   for (const f of arquivos) {
     const txt = fs.readFileSync(path.join(raiz, f), 'utf8').replace(/data:image\/[^"')]+/g, '');
     if (f !== path.join('public', 'termos.html')) assert.ok(!/garantia/i.test(txt), 'garantia em ' + f);
-    if (f !== path.join('suporte', 'prompt.js')) assert.ok(!/vital[ií]cio|pagamento [uú]nico|sem mensalidade/i.test(txt.replace(/'vitalicio'|\bvitalicio\b/g, '')), 'texto proibido em ' + f);
+    if (f !== path.join('suporte', 'prompt.js')) assert.ok(!/vital[ií]cio/i.test(txt.replace(/'vitalicio'|\bvitalicio\b/g, '')), 'texto proibido em ' + f);
   }
   const { app, migrar, pool } = require('../server.js');
   await migrar();
@@ -186,8 +191,8 @@ test('textos: sem garantia (só nos Termos), sem "vitalício" nem "pagamento ún
   const home = await get('/');
   assert.ok(!/garantia|7 dias de|reembolso/i.test(home));
   assert.match(home, /Mais escolhido/); assert.match(home, /<span>R\$<\/span>97<sup>,90<\/sup>/); assert.match(home, /R\$&nbsp;8,16 por mês/); assert.match(home, /Economize R\$&nbsp;140,90 \(59%\)/);
-  assert.match(home, /19,90/); assert.match(home, /pay\.kiwify\.com\.br\/C54NLcg/); assert.match(home, /pay\.kiwify\.com\.br\/XyVrSJY/);
-  assert.ok(!home.includes('{{'));
+  assert.match(home, /19,90/); assert.match(home, /pay\.kiwify\.com\.br\/HXpU6jp/); assert.match(home, /pay\.kiwify\.com\.br\/TNDknXA/);
+  assert.ok(!home.includes('{{')); assert.match(home, /Pagamento único/); assert.ok(!/Renovação automática|Cancele quando quiser/.test(home));
   const ld = JSON.parse(/<script type="application\/ld\+json">(\[.*?\])<\/script>/s.exec(home)[1]);
   const ofertas = ld.find(x => x['@type'] === 'SoftwareApplication').offers;
   assert.deepEqual(ofertas.map(o => [o.price, o.priceSpecification.billingDuration]), [['19.90', 'P1M'], ['97.90', 'P1Y']]);
@@ -195,5 +200,5 @@ test('textos: sem garantia (só nos Termos), sem "vitalício" nem "pagamento ún
   const termos = await get('/termos');
   assert.match(termos, /id="reembolso"/); assert.match(termos, /7 dias corridos/); assert.match(termos, /art\. 49/);
   const cfg = await (await fetch(base + '/api/config')).json();
-  assert.equal(cfg.planos.mensal, 19.9); assert.equal(cfg.planos.anual, 97.9); assert.match(cfg.checkouts.mensal, /XyVrSJY/); assert.match(cfg.checkouts.anual, /C54NLcg/); assert.equal(cfg.checkout, cfg.checkouts.anual);
+  assert.equal(cfg.planos.mensal, 19.9); assert.equal(cfg.planos.anual, 97.9); assert.match(cfg.checkouts.mensal, /TNDknXA/); assert.match(cfg.checkouts.anual, /HXpU6jp/); assert.equal(cfg.checkout, cfg.checkouts.anual);
 });

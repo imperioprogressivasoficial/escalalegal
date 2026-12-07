@@ -8,7 +8,7 @@
 // Assinatura (Kiwify: subscription_canceled, subscription_late, subscription_renewed...):
 //   assinatura -> 'cancelada' | 'atrasada' | null (esses eventos viram 'ignorar' para o acesso: o vencimento manda)
 //   plano      -> 'mensal' | 'anual' | 'vitalicio' (compra antiga de R$ 97 única ou corpo sem dados de assinatura)
-const { ID_PRODUTO_ANTIGO, ID_PRODUTO_ASSINATURA } = require('./planos.js');
+const { ID_PRODUTO_ANTIGO, ID_PRODUTO_ASSINATURA, ID_PRODUTO_MENSAL_UNICO, ID_PRODUTO_ANUAL_UNICO } = require('./planos.js');
 
 const PALAVRAS_BLOQUEIO = /refund|reembols|charge_?d?_?back|estorn|disput/i;
 const PALAVRAS_CANCELADA = /cancel/i;
@@ -83,6 +83,9 @@ function classificaPlano(b) {
   const temAssinatura = !!(assinatura_id || Object.keys(sub).length || Object.keys(plan).length || produto === ID_PRODUTO_ASSINATURA
     || texto(b.product_type) === 'subscription' || typeof b.plano === 'string' || typeof b.plan === 'string');
   if (produto === ID_PRODUTO_ANTIGO) return { plano: 'vitalicio', assinatura_id: '', proximo: null, valor };
+  // planos de pagamento único: 1 mês ou 1 ano de acesso, sem assinatura
+  if (produto === ID_PRODUTO_MENSAL_UNICO) return { plano: 'mensal', assinatura_id: '', proximo: null, valor };
+  if (produto === ID_PRODUTO_ANUAL_UNICO) return { plano: 'anual', assinatura_id: '', proximo: null, valor };
   if (!temAssinatura) return { plano: valor && valor < 30 ? 'mensal' : 'vitalicio', assinatura_id: '', proximo: null, valor };
   let periodo = periodoDe(plan.frequency) || periodoDe(plan.name) || periodoDe(plan.nome) || periodoDe(plan.interval) || periodoDe(sub.frequency)
     || periodoDe(typeof b.plano === 'string' ? b.plano : '') || periodoDe(typeof b.plan === 'string' ? b.plan : '');

@@ -7,7 +7,11 @@
 const TOLERANCIA_DIAS = 3;
 const ID_PRODUTO_ANTIGO = '6f254d50-e0a4-11f1-9205-439bc5ce1992';
 const ID_PRODUTO_ASSINATURA = '33361fc0-ea7e-11f1-898a-c9e7fb7febf5';
-const CHECKOUT_PADRAO = { mensal: 'https://pay.kiwify.com.br/XyVrSJY', anual: 'https://pay.kiwify.com.br/C54NLcg' };
+// Desde 07/12/2026 os dois planos são pagamento único (sem renovação automática nem Pix automático):
+// produto mensal (1 mês de acesso) e produto anual (1 ano). O produto de assinatura continua aceito para quem já assinou.
+const ID_PRODUTO_MENSAL_UNICO = '20bf2e10-f233-11f1-a34b-a7990369fd63';
+const ID_PRODUTO_ANUAL_UNICO = '219346f0-f233-11f1-907f-6bef37420f74';
+const CHECKOUT_PADRAO = { mensal: 'https://pay.kiwify.com.br/TNDknXA', anual: 'https://pay.kiwify.com.br/HXpU6jp' };
 
 const numero = (v, padrao) => { const n = +String(v ?? '').replace(',', '.'); return Number.isFinite(n) && n > 0 ? n : padrao; };
 const reais = n => Number(n).toFixed(2).replace('.', ',');
@@ -52,4 +56,4 @@ function situacao(u, agora = new Date()) {
   return { liberado: !!u?.acesso_liberado && !vencido, vencido, acesso_ate: ate, plano: u?.plano || (u?.acesso_liberado ? 'vitalicio' : null) };
 }
 
-module.exports = { config, novoVencimento, somaMeses, somaDias, situacao, reais, numero, TOLERANCIA_DIAS, ID_PRODUTO_ANTIGO, ID_PRODUTO_ASSINATURA, CHECKOUT_PADRAO };
+module.exports = { config, novoVencimento, somaMeses, somaDias, situacao, reais, numero, TOLERANCIA_DIAS, ID_PRODUTO_ANTIGO, ID_PRODUTO_ASSINATURA, ID_PRODUTO_MENSAL_UNICO, ID_PRODUTO_ANUAL_UNICO, CHECKOUT_PADRAO };

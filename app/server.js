@@ -136,7 +136,8 @@ function leSessao(req) {
   return { id: +id, v: +ver };
 }
 const ACESSO_SQL = `(acesso_liberado and (acesso_ate is null or acesso_ate > now())) acesso_liberado,
-  (acesso_liberado and acesso_ate is not null and acesso_ate <= now()) vencido, acesso_ate, plano, plano_status`;
+  (acesso_liberado and acesso_ate is not null and acesso_ate <= now()) vencido, acesso_ate, plano, plano_status,
+  (coalesce(assinatura_id,'') <> '') recorrente`;
 const logado = erro(async (req, res, next) => {
   const s = leSessao(req);
   if (!s) return res.status(401).json({ erro: 'Entre na sua conta.' });

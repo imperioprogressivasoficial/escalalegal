@@ -778,13 +778,14 @@ function pintaPlano() {
     if (eu.vencido) sit = `<p class="plano-sit aviso-fraco">Seu plano venceu em ${ate}. Renove para voltar a gerar e ajustar escalas.</p>`;
     else if (eu.plano_status === 'cancelada') sit = `<p class="plano-sit">Assinatura cancelada. Você continua com acesso até ${ate}.</p>`;
     else if (eu.plano_status === 'atrasada') sit = `<p class="plano-sit aviso-fraco">Pagamento em atraso. Regularize para não perder o acesso em ${ate}.</p>`;
-    else sit = `<p class="plano-sit">Acesso até ${ate}. A renovação é automática, pelo mesmo preço.</p>`;
+    else if (eu.recorrente) sit = `<p class="plano-sit">Acesso até ${ate}. A renovação é automática, pelo mesmo preço.</p>`;
+    else sit = `<p class="plano-sit">Acesso até ${ate}. Pagamento único, sem renovação automática: para continuar depois disso, renove por aqui.</p>`;
   } else sit = '<p class="plano-sit">Seu acesso não tem data para acabar e inclui as atualizações da lei.</p>';
-  const renovar = pl !== 'vitalicio' && (eu.vencido || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada')
+  const renovar = pl !== 'vitalicio' && (eu.vencido || !eu.recorrente || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada')
     ? `<a class="btn cheio" style="margin-top:10px" href="${esc(eu.checkouts[pl])}" target="_blank" rel="noopener">${eu.plano_status === 'atrasada' ? 'Regularizar pagamento' : 'Renovar meu plano'}</a>` : '';
   const trocar = pl === 'mensal' && eu.checkouts
     ? `<p style="margin-top:10px"><a href="${esc(eu.checkouts.anual)}" target="_blank" rel="noopener">Trocar para o anual e economizar ${reaisPlano(p.economia)}</a></p>` : '';
-  const cancelar = pl !== 'vitalicio' && eu.plano_status !== 'cancelada'
+  const cancelar = pl !== 'vitalicio' && eu.recorrente && eu.plano_status !== 'cancelada'
     ? '<p class="dica">Para cancelar, responda o e-mail da compra ou fale com o suporte. Você usa até o fim do período pago.</p>' : '';
   el.innerHTML = `<h3>Seu plano</h3><p class="plano-nome"><b>${nome}</b></p>${sit}${renovar}${trocar}${cancelar}`;
 }
