@@ -388,7 +388,7 @@ function perguntas() {
   const q = [];
   if (wz.soUnidade || !wz.temSegmento) q.push('negocio');
   if (wz.soUnidade || (conta.unidades_qtd || 1) > 1) q.push('nome');
-  q.push('dias', 'funcoes');
+  q.push('dias', 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
   if (wz.ajustar) comPessoas().forEach(([, i]) => q.push('jornada:' + i, 'folgas:' + i));
   return q;
@@ -466,8 +466,8 @@ function wizDesenha() {
     $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi">
       <span class="q-selo">Cadastro salvo</span><img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc">
       <h1>Agora a <mark>escala 5x2</mark> ${wz.nomeUn ? `da ${esc(wz.nomeUn)}` : 'da sua equipe'}.</h1>
-      <p>Só números: que dias abre, quantas pessoas em cada função, o horário e as folgas. A escala sai pronta, dentro da nova lei.</p>
-      <ul class="q-chips"><li>Sem digitar nomes</li><li>Uns 2 minutos</li><li>Sem planilha</li></ul>
+      <p>Que dias abre, quantas pessoas em cada função e o nome de cada uma. A escala sai pronta, dentro da nova lei.</p>
+      <ul class="q-chips"><li>Uns 2 minutos</li><li>Sem planilha</li><li>Dentro da nova lei</li></ul>
       <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div>
     </div></div>`;
     $('#qOk').onclick = () => { quizDir = 1; wz.i = 1; wizDesenha(); };
@@ -493,13 +493,19 @@ function wizDesenha() {
       <div id="qDiasBox" class="${igual ? 'hide' : ''}" style="margin-top:14px"><div class="dias-conf">${DIAS.map((d, i) => `<div><button type="button" class="tg ${u.abertos[i] ? 'on' : ''}" data-ab="${i}">${d}</button></div>`).join('')}</div></div>`;
   } else if (id === 'funcoes') {
     etapa = 'Colaboradores';
-    corpo = `<h1>Quais <mark>funções</mark> existem e quantos colaboradores em cada?</h1><p class="sub">Inclua todos os turnos. Sem nomes, apenas os números.</p>
+    corpo = `<h1>Quais <mark>funções</mark> existem e quantos colaboradores em cada?</h1><p class="sub">Inclua todos os turnos. Os nomes você coloca na próxima tela.</p>
       <div class="fn-lista">${wz.funcoes.map((x, i) => linhaFuncao(x, i)).join('')}</div>
       <div class="fn-nova hide" id="fnNovaBox"><input id="fnNova" maxlength="40" placeholder="Ex.: Entregador" autocomplete="off" aria-label="Nome da função"><button type="button" class="btn pq azul" id="fnNovaOk">Adicionar</button></div>
       <div class="fn-rodape"><button type="button" class="link" id="fnOutra">+ Outra função</button><p class="fn-total" aria-live="polite"><b id="fnTotal">${totalWz()}</b> ${totalWz() === 1 ? 'pessoa' : 'pessoas'}</p></div>
-      <p class="dica">A escala sai com "Caixa 1", "Caixa 2"... Depois você pode trocar pelos nomes, se quiser.</p><div id="qConta"></div>
+      <div id="qConta"></div>
       <p class="fn-ajustar"><button type="button" class="link" id="qAjustar">Ajustar horário e folgas antes</button><small>Opcional. A sugestão já está dentro da lei: 5 dias, 8h por dia, folgas em rodízio.</small></p>`;
-    botao = comPessoas().length >= 2 ? 'Continuar' : 'Gerar escala';
+  } else if (id === 'nomes') {
+    etapa = 'Nomes';
+    corpo = `<h1>Qual o <mark>nome</mark> de cada colaborador?</h1><p class="sub">É o nome que aparece na escala. Pode ser só o primeiro nome.</p>
+      <div class="q-nomes">${comPessoas().map(([x, fi2]) => `<div class="q-nomes-fn"><p class="jn-tit">${esc(x.nome)}</p>${Array.from({length: x.n}, (_, k) =>
+        `<input class="q-nome" data-f="${fi2}" data-k="${k}" maxlength="80" autocomplete="off" autocapitalize="words" value="${esc(x.nomes?.[k] || '')}" placeholder="${esc(rotuloFuncao(x.nome))} ${k + 1}" aria-label="Nome ${k + 1} de ${esc(rotuloFuncao(x.nome))}">`).join('')}</div>`).join('')}</div>
+      <p class="dica">Sem o nome agora, a escala sai com "${esc(rotuloFuncao(comPessoas()[0]?.[0].nome || 'Caixa'))} 1" e você troca depois em Colaboradores.</p>`;
+    botao = ultima ? 'Gerar escala' : 'Continuar';
   } else if (id === 'setores') {
     etapa = 'Setores';
     const fs2 = comPessoas().map(([x]) => { sugereFuncao(x); return x; });
@@ -628,8 +634,14 @@ function wizDesenha() {
     $('#fnNova').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); adiciona(); } };
     contagem();
     const confere = () => { if (!totalWz()) { erro('Coloque pelo menos uma pessoa em alguma função.'); return false; } if (totalWz() > 200) { erro('Até 200 pessoas por unidade.'); return false; } return true; };
-    ok(() => { if (!confere()) return; wz.ajustar = false; comPessoas().forEach(([x]) => sugereFuncao(x)); if (perguntas().includes('setores')) prox(); else wizGerar(); });
+    ok(() => { if (!confere()) return; wz.ajustar = false; comPessoas().forEach(([x]) => sugereFuncao(x)); prox(); });
     $('#qAjustar').onclick = () => { if (!confere()) return; wz.ajustar = true; prox(); };
+  }
+  if (id === 'nomes') {
+    const campos = $$('.q-nome'), guarda = () => campos.forEach(c => { const x = wz.funcoes[+c.dataset.f]; (x.nomes ||= [])[+c.dataset.k] = c.value.trim(); });
+    campos.forEach((c, k) => { c.oninput = guarda; c.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (campos[k + 1]) campos[k + 1].focus(); else $('#qOk').click(); } }; });
+    if (campos[0] && matchMedia('(min-width: 700px)').matches) campos[0].focus();
+    ok(() => { guarda(); prox(); });
   }
   if (id === 'setores') {
     $$('[data-temset]').forEach(b => b.onclick = () => { wz.setores.sim = b.dataset.temset === 'sim'; $$('[data-temset]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('#qSetBox').classList.toggle('hide', !wz.setores.sim); });
@@ -714,7 +726,7 @@ function dadosDoQuiz() {
   // Só com a entrada e a saída da equipe, um mercado 7h–21h ficava "7h às 16h" e a análise perdia o aviso dos turnos.
   const abreSeg = minDe(u.abre || s.abre), fechaSeg = Math.max(minDe(u.fecha || s.fecha), abreSeg);
   const funcoes = fs.map(f => ({nome: f.nome, n: f.n, dias: f.dias, entrada: f.entrada, saida: f.saida, intervalo: f.intervalo, folga: {modo: f.folga.modo, dias: f.folga.dias}, minimo: f.minimo, critica: !!f.critica}));
-  const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({nome: `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
+  const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
     entrada: f.entrada, saida: f.saida, intervalo_min: f.intervalo,
     folga_fixa: f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : []}))).slice(0, 200);
   const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? f.minimo : 0)})) : [];
