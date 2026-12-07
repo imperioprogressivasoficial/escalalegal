@@ -10,6 +10,7 @@
 ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,o)});
 document.addEventListener('touchmove',function(e){if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},o);})()</script>
 <meta name="theme-color" content="#071d41">
+<script>(function(){var a=false;try{if(/[?&]origem=android\b/.test(location.search)||document.referrer.indexOf('android-app://')===0)localStorage.setItem('appAndroid','1');a=localStorage.getItem('appAndroid')==='1'}catch(e){a=/[?&]origem=android\b/.test(location.search)}window.APP_ANDROID=a;if(a)document.documentElement.classList.add('app-android')})()</script>
 <script>try{var t=localStorage.getItem('tema');if(t==='escuro'||t==='auto')document.documentElement.dataset.tema=t}catch(e){}</script>
 <meta name="robots" content="noindex">
 <meta name="description" content="Sua Escala 5x2: a escala da sua equipe dentro da nova lei.">
@@ -756,6 +757,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .opcoes input{display:none}
 .opcoes label:has(input:checked){border-color:var(--azul);background:var(--azul-claro)}
 .impressao{display:none}
+.app-android .ent-comprar{display:none!important}
 .q-nomes{display:grid;gap:14px;margin-top:6px}.q-nomes-fn{display:grid;gap:8px}.q-nomes-fn .jn-tit{margin:0}.q-nome{width:100%}
 .logo-emp{margin-bottom:16px}.logo-prev{display:flex;align-items:center;justify-content:center;min-height:96px;margin:10px 0;padding:12px;border:1px dashed #c5cfdd;border-radius:12px;background:#fff}.logo-prev img{max-width:100%;max-height:80px;object-fit:contain}.logo-acoes{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 
@@ -1670,8 +1672,8 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
 <script src="/exportar.js?v=40"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=36"></script>
-<script src="/inicio.js?v=99"></script>
-<script src="/extras-materiais.js?v=37"></script>
+<script src="/inicio.js?v=100"></script>
+<script src="/extras-materiais.js?v=38"></script>
 <script src="/app.js?v=50"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>

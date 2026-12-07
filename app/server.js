@@ -77,6 +77,13 @@ const limite = (max = 20, janela = 60_000) => (req, res, next) => {
 const site = require('./site.js')({ app, APP_URL, BLOG_URL, PRODUCAO, seg, q, limite });
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '30d' }));
 app.use('/video', express.static(path.join(__dirname, 'public', 'video'), { maxAge: '30d' }));
+// app Android (Play Store): o site prova que o app com.suaescala5x2.app pode abri-lo em tela cheia (Trusted Web Activity)
+const ANDROID = require('./android.json');
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const sha = [...new Set([...ANDROID.sha256, ...String(process.env.ANDROID_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean)])];
+  res.set('Cache-Control', 'public, max-age=3600').json([{ relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: ANDROID.pacote, sha256_cert_fingerprints: sha } }]);
+});
 app.get('/favicon.ico', (_req, res) => res.set('Cache-Control', 'public, max-age=2592000').sendFile(path.join(__dirname, 'public', 'favicon.ico')));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: PRODUCAO ? '10m' : 0 }));
 

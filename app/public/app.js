@@ -139,9 +139,12 @@ async function telaSenha() {
   };
 }
 
+// No app Android da Play Store não há compra (regra de pagamentos do Google): some com os links de checkout.
+function semCompraNoApp(u) { if (window.APP_ANDROID && u) u.checkouts = null; return u; }
+
 // ================= início =================
 async function iniciar() {
-  try { eu = await api('/api/eu'); } catch {
+  try { eu = semCompraNoApp(await api('/api/eu')); } catch {
     $('#telaEntrada').classList.remove('hide'); $('#telaApp').classList.add('hide');
     const qs = new URLSearchParams(location.search);
     modoEntrada(qs.has('contador') ? 'contador' : 'login');
@@ -793,7 +796,7 @@ function pintaPlano() {
     else if (eu.recorrente) sit = `<p class="plano-sit">Acesso até ${ate}. A renovação é automática, pelo mesmo preço.</p>`;
     else sit = `<p class="plano-sit">Acesso até ${ate}. Pagamento único, sem renovação automática: para continuar depois disso, renove por aqui.</p>`;
   } else sit = '<p class="plano-sit">Seu acesso não tem data para acabar e inclui as atualizações da lei.</p>';
-  const renovar = pl !== 'vitalicio' && (eu.vencido || !eu.recorrente || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada')
+  const renovar = pl !== 'vitalicio' && eu.checkouts && (eu.vencido || !eu.recorrente || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada')
     ? `<a class="btn cheio" style="margin-top:10px" href="${esc(eu.checkouts[pl])}" target="_blank" rel="noopener">${eu.plano_status === 'atrasada' ? 'Regularizar pagamento' : 'Renovar meu plano'}</a>` : '';
   const trocar = pl === 'mensal' && eu.checkouts
     ? `<p style="margin-top:10px"><a href="${esc(eu.checkouts.anual)}" target="_blank" rel="noopener">Trocar para o anual e economizar ${reaisPlano(p.economia)}</a></p>` : '';
@@ -1458,7 +1461,7 @@ $('#formEmpresa').onsubmit = async e => {
 function telaConta() { pintaAvatares(); pintaPlano(); $('#contaEmail').textContent = eu.email; $('#mcNome').value = eu.nome || ''; $('#mcZap').value = eu.whatsapp || ''; }
 $('#formConta').onsubmit = async e => {
   e.preventDefault();
-  try { await api('/api/eu', {method: 'PUT', body: {nome: $('#mcNome').value, whatsapp: $('#mcZap').value}}); eu = await api('/api/eu'); toast('Salvo.'); } catch (err) { toast(err.message); }
+  try { await api('/api/eu', {method: 'PUT', body: {nome: $('#mcNome').value, whatsapp: $('#mcZap').value}}); eu = semCompraNoApp(await api('/api/eu')); toast('Salvo.'); } catch (err) { toast(err.message); }
 };
 $('#formTrocaSenha').onsubmit = async e => {
   e.preventDefault(); $('#erroSenhaConta').textContent = '';
