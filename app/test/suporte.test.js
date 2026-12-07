@@ -9,7 +9,7 @@ test('dúvidas frequentes: hierarquia, rotas do app e busca', () => {
   assert.ok(FAQ.CATEGORIAS.length >= 8);
   assert.ok(FAQ.total() >= 35);
   const ids = new Set();
-  const ROTAS = /^(inicio|comecar|escala(\/(semana|pessoa|mes|publicar))?|colaboradores(\/ausencias)?|fechamento(\/contabilidade)?|mais|funcionamento|unidades|empresa|conta|aula(\/\d+)?|materiais|instalar|indique|contador)$/;
+  const ROTAS = /^(inicio|comecar|escala(\/(semana|pessoa|mes|publicar))?|colaboradores(\/ausencias)?|fechamento(\/contabilidade)?|mais|funcionamento|unidades|empresa|conta|aula(\/\d+)?|materiais|instalar|indique|contador|setores)$/;
   for (const c of FAQ.CATEGORIAS) for (const q of c.perguntas) {
     assert.ok(!ids.has(q.id), 'id repetido: ' + q.id); ids.add(q.id);
     assert.match(q.ir, ROTAS, q.id);
