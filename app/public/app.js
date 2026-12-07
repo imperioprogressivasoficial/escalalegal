@@ -1060,7 +1060,7 @@ function folhaFunc(f) {
   folha(`<h2>${esc(f.nome)}</h2>
     <label for="efNome">Nome</label><input id="efNome" value="${esc(f.nome)}">
     <label for="efCargo">Função</label>${fs.length ? `<select id="efCargo"><option value="">—</option>${[...new Set([...fs, f.cargo].filter(Boolean))].map(x => `<option ${x === f.cargo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<input id="efCargo" value="${esc(f.cargo || '')}" placeholder="Ex.: Atendente">`}
-    ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
+    ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : `<label>Setor</label><p class="dica" style="margin:4px 0 0">Esta unidade ainda não tem setores. <button type="button" class="link" data-ir="setores">Criar setores</button></p>`}
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
     <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option><option value="12x36" ${f.regime === '12x36' ? 'selected' : ''}>12x36 (plantão: um dia sim, um dia não)</option></select>
