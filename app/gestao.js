@@ -78,6 +78,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // setores da unidade (mínimo por setor; tabela própria em db/setores.sql)
   const Setores = require('./setores.js');
   const setores = Setores({ app, q, erro, L, LE, minhaEquipe, auditar });
+  const logo = require('./logo.js')({ app, q, erro, L, soDono, auditar });
 
   // ---------- ocorrências na escala ----------
   // ocorrências de dia inteiro dos funcionários no período [de, ate]
@@ -123,8 +124,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json([{ id: req.u.id, empresa: req.u.empresa || req.u.nome, papel: 'dono' }, ...rows]);
   }));
   app.get('/api/conta', L, erro(async (req, res) => {
-    const c = await configDe(req.conta.id);
-    res.json({ ...req.conta, papel_nome: PAPEL_NOME[req.conta.papel], ctx: ctxFeriados(c), porte: c.porte || null, uf: c.uf || null,
+    const [c, logo_em] = await Promise.all([configDe(req.conta.id), logo.logoEm(req.conta.id).catch(() => null)]);
+    res.json({ ...req.conta, logo_em, papel_nome: PAPEL_NOME[req.conta.papel], ctx: ctxFeriados(c), porte: c.porte || null, uf: c.uf || null,
       segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null });
   }));
 

@@ -180,8 +180,25 @@ function textoDaEscala(sems) {
   }
   return t + '\nFeita na Sua Escala 5x2, dentro da nova lei.';
 }
-function imprimirSems(sems) {
-  $('#areaImpressao').innerHTML = sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
+// logomarca da empresa (Dados da empresa): baixada uma vez por versão; quem não tem segue com o cabeçalho da Sua Escala 5x2
+let logoCache = {em: null, img: null};
+async function logoEmpresa() {
+  const em = conta?.logo_em || null;
+  if (!em) return null;
+  if (logoCache.em === em) return logoCache.img;
+  try {
+    const r = await fetch('/api/empresa/logo', {credentials: 'same-origin', headers: conta?.id ? {'x-conta': conta.id} : {}});
+    if (!r.ok) return null;
+    const url = URL.createObjectURL(await r.blob());
+    const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = url; });
+    if (logoCache.img) URL.revokeObjectURL(logoCache.img.src);
+    logoCache = {em, img}; return img;
+  } catch { return null; }
+}
+
+async function imprimirSems(sems) {
+  const logo = await logoEmpresa();
+  $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
     ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${w.abertos[d] ? c : ''}">${!w.abertos[d] ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
     + '<p style="font-size:.8rem">Trabalha = em branco. FOLGA = dia de folga. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
   window.print();
@@ -234,10 +251,20 @@ async function canvasDaEscala(sems, comLei = true) {
   const cv = document.createElement('canvas'); cv.width = W * esc2; cv.height = H * esc2;
   const ctx = cv.getContext('2d'); ctx.scale(esc2, esc2);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#071d41'; ctx.fillRect(0, 0, W, 70);
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
-  ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+  const logo = await logoEmpresa();
+  ctx.textBaseline = 'middle';
+  if (logo) {
+    // com a logomarca: cabeçalho branco, logo à esquerda (até 260x54) e o nome da unidade à direita
+    const k = Math.min(260 / logo.naturalWidth, 54 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
+    ctx.drawImage(logo, M, 35 - lh / 2, lw, lh);
+    ctx.fillStyle = '#d5dce6'; ctx.fillRect(M, 69, W - 2 * M, 1);
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+  } else {
+    ctx.fillStyle = '#071d41'; ctx.fillRect(0, 0, W, 70);
+    ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
+    ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+  }
   let y = 90;
   sems.forEach((w, i) => { desenhaBloco(ctx, M, y, W - 2 * M, w); y += altBlocos[i]; });
   if (comLei) {
@@ -247,7 +274,7 @@ async function canvasDaEscala(sems, comLei = true) {
     leiLinhas.forEach(l => { ctx.fillText(l, M, y); y += 26; });
   }
   ctx.textAlign = 'center'; ctx.fillStyle = '#6b778a'; ctx.font = '500 14px "Public Sans", Arial, sans-serif';
-  ctx.fillText(`Feita em ${br(hojeIso())} na Sua Escala 5x2 · suaescala5x2.com.br`, W / 2, H - 22);
+  ctx.fillText(`Feita em ${br(hojeIso())} na Sua Escala 5x2 · suaescala5x2.com`, W / 2, H - 22);
   return cv;
 }
 const jpgBlob = cv => new Promise(res => cv.toBlob(res, 'image/jpeg', 0.9));

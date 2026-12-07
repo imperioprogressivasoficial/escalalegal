@@ -756,6 +756,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .opcoes input{display:none}
 .opcoes label:has(input:checked){border-color:var(--azul);background:var(--azul-claro)}
 .impressao{display:none}
+.logo-emp{margin-bottom:16px}.logo-prev{display:flex;align-items:center;justify-content:center;min-height:96px;margin:10px 0;padding:12px;border:1px dashed #c5cfdd;border-radius:12px;background:#fff}.logo-prev img{max-width:100%;max-height:80px;object-fit:contain}.logo-acoes{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 
 @media(max-width:860px){
   .entrada{grid-template-columns:1fr;grid-template-rows:auto 1fr}
@@ -782,6 +783,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   .topo,.lateral,.gav-fundo,main>*:not(.impressao),dialog{display:none!important}
   main{padding:0;max-width:none}
   .impressao{display:block!important}
+  .impressao .imp-logo{display:block;max-height:60px;max-width:260px;margin:0 0 10px}
   .impressao h2{margin:0 0 6px;font-size:1.1rem}
   .impressao table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:.8rem;break-inside:avoid}
   .impressao th,.impressao td{border:1px solid #999;padding:5px;text-align:center}
@@ -1552,6 +1554,16 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
       <h1>Dados da empresa</h1>
       <p class="sub">Aparecem no fechamento que vai para o contador.</p>
       <div id="emAviso"></div>
+      <div class="cartao logo-emp">
+        <h3>Logomarca</h3>
+        <p class="dica">Sai no topo da escala impressa, no PDF e na imagem do WhatsApp.</p>
+        <div class="logo-prev" id="emLogoPrev"><span class="dica">Sem logomarca</span></div>
+        <div class="logo-acoes">
+          <label class="btn sec" for="emLogoArq">Enviar logomarca</label><input id="emLogoArq" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <button type="button" class="link" id="emLogoTirar" hidden>Tirar logomarca</button>
+        </div>
+        <p class="erro" id="emLogoErro"></p>
+      </div>
       <form class="cartao form-emp" id="formEmpresa">
         <h3>Empresa</h3>
         <div class="form-linha">
@@ -1654,12 +1666,12 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
 <script src="/scheduler.js?v=40"></script>
 <script src="/cadastro.js?v=36"></script>
 <script src="/ooxml.js?v=36"></script>
-<script src="/exportar.js?v=39"></script>
+<script src="/exportar.js?v=40"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=36"></script>
 <script src="/inicio.js?v=99"></script>
 <script src="/extras-materiais.js?v=37"></script>
-<script src="/app.js?v=48"></script>
+<script src="/app.js?v=49"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>

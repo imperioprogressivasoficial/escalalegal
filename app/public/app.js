@@ -1384,6 +1384,7 @@ async function telaEmpresa() {
   $('#emFunc').value = c.funcionarios_qtd || ''; $('#emUnid').value = c.unidades_qtd || '';
   $('#emOrigem').innerHTML = '<option value="">—</option>' + Object.entries(Cadastro.ORIGENS).map(([k, [n]]) => `<option value="${k}" ${c.como_conheceu === k ? 'selected' : ''}>${n}</option>`).join('');
   $('#emOrigemOutro').value = c.como_conheceu_outro; $('#emOrigemOutroBox').classList.toggle('hide', c.como_conheceu !== 'outro');
+  pintaLogoEmpresa();
   $('#listaHist').innerHTML = h.length ? `<table class="tab"><tbody>${h.slice(0, 60).map(x => `<tr><td class="dica" style="white-space:nowrap">${new Date(x.criado_em).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}</td><td>${esc(x.quem)}: ${esc(x.acao)}</td></tr>`).join('')}</tbody></table>`
     : '<p class="dica">Nada registrado ainda.</p>';
 }
@@ -1394,6 +1395,36 @@ $('#emCnpj').oninput = e => {
   st.textContent = v.length === 14 ? (Cadastro.cnpjValido(v) ? 'CNPJ confere' : 'Esse CNPJ não confere') : '';
 };
 $('#emTel').oninput = e => { e.target.value = Cadastro.mascaraTel(e.target.value); };
+// logomarca: o navegador reduz para até 600x200 (PNG, mantém o fundo transparente) antes de enviar
+async function pintaLogoEmpresa() {
+  const img = await logoEmpresa();
+  $('#emLogoPrev').innerHTML = img ? `<img src="${img.src}" alt="Logomarca da empresa">` : '<span class="dica">Sem logomarca</span>';
+  $('#emLogoTirar').hidden = !img;
+}
+$('#emLogoArq').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; $('#emLogoErro').textContent = '';
+  if (!f) return;
+  try {
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error('Use uma imagem em PNG, JPG ou WebP.');
+    const url = URL.createObjectURL(f);
+    const im = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => falha(new Error('Não foi possível abrir essa imagem.')); i.src = url; });
+    URL.revokeObjectURL(url);
+    const k = Math.min(1, 600 / im.naturalWidth, 200 / im.naturalHeight), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    let arq = await new Promise(r => cv.toBlob(r, 'image/png'));
+    if (arq && arq.size > 280 * 1024) arq = await new Promise(r => cv.toBlob(r, 'image/webp', 0.9));
+    const r = await fetch('/api/empresa/logo', {method: 'PUT', credentials: 'same-origin', headers: {'Content-Type': arq.type, ...(conta?.id ? {'x-conta': conta.id} : {})}, body: arq});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || 'Não foi possível salvar a logomarca.');
+    conta.logo_em = j.logo_em; await pintaLogoEmpresa(); toast('Logomarca salva. Ela já sai na impressão, no PDF e na imagem.');
+  } catch (err) { $('#emLogoErro').textContent = err.message; }
+};
+$('#emLogoTirar').onclick = async () => {
+  if (!confirm('Tirar a logomarca da escala?')) return;
+  try { await api('/api/empresa/logo', {method: 'DELETE'}); conta.logo_em = null; await pintaLogoEmpresa(); toast('Logomarca tirada.'); }
+  catch (err) { $('#emLogoErro').textContent = err.message; }
+};
 $('#emCep').oninput = async e => {
   e.target.value = Cadastro.mascaraCep(e.target.value);
   const d = Cadastro.soNum(e.target.value); if (d.length !== 8) return;
