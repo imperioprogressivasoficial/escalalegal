@@ -90,7 +90,7 @@ test('segurança: isolamento entre empresas, planilhas, links de senha, convites
   assert.ok(!/(^|,)"[=+@-]/m.test(pub), 'planilha pública sem célula começando com = + - @');
   // a rota pública só mostra nome, função e escala: nada de matrícula, telefone ou e-mail
   const pubJson = (await chama(`/api/publico/escala/${link.split('/e/')[1]}`)).json;
-  assert.deepEqual(Object.keys(pubJson.pessoas[0]).sort(), ['cargo', 'dias', 'nome']);
+  assert.deepEqual(Object.keys(pubJson.pessoas[0]).sort(), ['cargo', 'dias', 'horario', 'nome']); // horário de trabalho entra de propósito (a equipe precisa ver); nada de telefone, matrícula ou e-mail
   assert.ok(!JSON.stringify(pubJson).includes(eA) && !JSON.stringify(pubJson).includes('+123x'));
 
   // ---------- a empresa B não lê nem mexe em nada da A (com o próprio login e também forçando o x-conta) ----------
