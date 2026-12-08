@@ -776,6 +776,14 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .cx-mais input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .cx-mais span{width:18px;height:18px;border-radius:50%;background:#fff;display:grid;place-items:center;font:800 .9rem Archivo,sans-serif;color:#0c1b33}
 @media(max-width:480px){.cx-rot{min-width:0;width:100%}}
+@media(min-width:900px){
+  .cx-grade{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
+  .cx-prev{margin:12px 0 0;padding:16px}
+  .cx-tab{font-size:.78rem;gap:5px}.cx-tab .n{font-size:.85rem}.cx-tab .c{padding:9px 0}
+  .cx-ctl{padding-top:12px}.cx-ctl .cx-linha{flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 16px}.cx-rot{min-width:0}
+  .cx-op button{transition:transform .12s}.cx-op button:hover{transform:scale(1.12)}
+  .cx-ctl .logo-acoes .btn{flex:1}
+}
 .logo-emp{margin-bottom:16px}.logo-prev{display:flex;align-items:center;justify-content:center;min-height:96px;margin:10px 0;padding:12px;border:1px dashed #c5cfdd;border-radius:12px;background:#fff}.logo-prev img{max-width:100%;max-height:80px;object-fit:contain}.logo-acoes{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 
 @media(max-width:860px){
@@ -1589,11 +1597,15 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
       <div class="cartao cores-esc">
         <h3>Cores da escala</h3>
         <p class="dica">Do jeito que sai na imagem do WhatsApp, no PDF e na impressão.</p>
-        <div class="cx-prev" id="cxPrev" aria-hidden="true"></div>
-        <div class="cx-linha"><span class="cx-rot">Dias de trabalho</span><div class="cx-op" id="cxTrab" role="radiogroup" aria-label="Cor dos dias de trabalho"></div></div>
-        <div class="cx-linha"><span class="cx-rot">Folga</span><div class="cx-op" id="cxFolga" role="radiogroup" aria-label="Cor da folga"></div></div>
-        <p class="dica" id="cxDaLogo" hidden>As primeiras bolinhas são as cores da sua logo.</p>
-        <div class="logo-acoes"><button type="button" class="btn cheio" id="cxSalvar" disabled>Salvar cores</button><button type="button" class="link" id="cxPadrao">Voltar ao padrão</button></div>
+        <div class="cx-grade">
+          <div class="cx-prev" id="cxPrev" aria-hidden="true"></div>
+          <div class="cx-ctl">
+            <div class="cx-linha"><span class="cx-rot">Dias de trabalho</span><div class="cx-op" id="cxTrab" role="radiogroup" aria-label="Cor dos dias de trabalho"></div></div>
+            <div class="cx-linha"><span class="cx-rot">Folga</span><div class="cx-op" id="cxFolga" role="radiogroup" aria-label="Cor da folga"></div></div>
+            <p class="dica" id="cxDaLogo" hidden>As primeiras bolinhas são as cores da sua logo.</p>
+            <div class="logo-acoes"><button type="button" class="btn cheio" id="cxSalvar" disabled>Salvar cores</button><button type="button" class="link" id="cxPadrao">Voltar ao padrão</button></div>
+          </div>
+        </div>
       </div>
       <form class="cartao form-emp" id="formEmpresa">
         <h3>Empresa</h3>
@@ -1702,7 +1714,7 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
 <script src="/extras.js?v=37"></script>
 <script src="/inicio.js?v=100"></script>
 <script src="/extras-materiais.js?v=38"></script>
-<script src="/app.js?v=57"></script>
+<script src="/app.js?v=58"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>
