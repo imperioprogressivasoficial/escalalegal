@@ -1088,6 +1088,8 @@ function folhaFunc(f) {
     <div id="efPlantaoBox" ${f.regime === '12x36' ? '' : 'hidden'}><label for="efPlantao">Dia de um plantão</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
       <p class="dica" style="margin-top:4px">A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).</p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
+    <label for="efAlm">Almoço (intervalo)</label><select id="efAlm">${opcoesAlmoco(f.intervalo_min)}</select>
+    <p class="dica" id="efJornada" style="margin-top:4px" aria-live="polite"></p>
     <div id="efFixaBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
       <label for="efMat">Matrícula</label><input id="efMat" value="${esc(f.matricula || '')}">
@@ -1106,11 +1108,20 @@ function folhaFunc(f) {
     $('#efPlantaoPar').innerHTML = iguais.length ? `Plantão nos mesmos dias de ${esc(iguais.map(c => nomeCurto(c.nome)).join(' e '))}. Para revezar, escolha o dia seguinte. <button type="button" class="link" id="efAlterna">Revezar</button>` : '';
     if ($('#efAlterna')) $('#efAlterna').onclick = () => { $('#efPlantao').value = soma($('#efPlantao').value, 1); parPlantao(); }; };
   $('#efPlantao').oninput = parPlantao; parPlantao();
+  // horas do dia e da semana com o almoço: avisa, não impede salvar (o app conta dias, não horas)
+  const contaJornada = () => {
+    const ent = $('#efEnt').value, sai = $('#efSai').value, alm = $('#efAlm').value;
+    if (!ent || !sai || $('#efRegime').value === '12x36') { $('#efJornada').innerHTML = ''; return; }
+    const j = jornadaDe({entrada: ent, saida: sai, intervalo: alm ? +alm : 0, dias: f.dias_semana || 5});
+    const msgs = [...j.bloqueia, ...j.avisa];
+    $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia · ${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
+  };
+  ['#efEnt', '#efSai', '#efAlm'].forEach(k => { $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); contaJornada();
   $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const body = {regime, plantao_inicio: regime === '12x36' ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: regime === '12x36' ? [] : fixa,
-      sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null};
+      sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
     const mudou = (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
       || (f.regime || '5x2') !== regime || (regime === '12x36' && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
@@ -1569,4 +1580,12 @@ function plantaoSugerido(f) {
   const h = hojeIso(), cs = colegas12x36(f);
   const noDia = cs.filter(c => mesmoPlantao(c.plantao_inicio, h)).length;
   return noDia > cs.length - noDia ? soma(h, 1) : h;
+}
+
+// almoço em minutos: as durações mais usadas (1h36 = 2h menos os 24 min da semana de 42h)
+function opcoesAlmoco(v) {
+  const base = [0, 15, 30, 45, 60, 72, 75, 84, 90, 96, 105, 120, 150, 180];
+  const lista = v != null && !base.includes(+v) ? [...base, +v].sort((a, b) => a - b) : base;
+  const rot = m => m === 0 ? 'Sem intervalo' : m < 60 ? `${m} minutos` : Escala.hm(m / 60);
+  return `<option value="" ${v == null ? 'selected' : ''}>Não informado</option>` + lista.map(m => `<option value="${m}" ${v != null && +v === m ? 'selected' : ''}>${rot(m)}</option>`).join('');
 }
