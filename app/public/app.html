@@ -845,7 +845,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .lat-pe{display:grid;gap:8px}
 /* menu do usuário no topo (computador) */
 .topo-user{position:relative;display:none}
-.btn-user{width:38px;height:38px;border-radius:50%;border:0;background:var(--amarelo);color:#3b2f00;font:800 .85rem var(--display);cursor:pointer}
+.btn-user{width:38px;height:38px;border-radius:50%;border:0;background:var(--amarelo);color:#3b2f00;font:800 .85rem var(--display);cursor:pointer;padding:0;display:grid;place-items:center;overflow:hidden;flex:none}
 .menu-user{position:absolute;right:0;top:calc(100% + 8px);width:240px;background:var(--sup);border-radius:14px;box-shadow:0 20px 50px -14px rgba(2,10,30,.45);padding:8px;z-index:40;color:var(--texto);animation:sobe .18s ease-out}
 .menu-user p{padding:8px 10px 10px;border-bottom:1px solid var(--linha2);margin-bottom:6px;display:grid}.menu-user p b{color:var(--tinta)}.menu-user p span{font-size:.82rem;color:var(--mut);word-break:break-all}
 .menu-user button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;color:var(--tinta)}
@@ -891,6 +891,7 @@ body.modo-foco .topo-sino{display:none}
 .av b{font:inherit;color:inherit}
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .btn-user .av{width:38px;height:38px}
+.btn-user:has(img),.lat-quem i:has(img),.fp-av:has(img){background:none}
 .lat-quem i .av{width:34px;height:34px}
 .fp-linha{display:flex;gap:16px;align-items:center;margin-top:10px}
 .fp-av{flex:none;width:84px;height:84px;border-radius:50%;background:var(--amarelo);color:#3b2f00;font:800 1.6rem var(--display);display:grid}
