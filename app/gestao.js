@@ -116,9 +116,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const de = escalas.reduce((a, e) => (e.inicio < a ? e.inicio : a), escalas[0].inicio);
     const ate = escalas.reduce((a, e) => { const f = somaDias(e.inicio, e.semanas * 7 - 1); return f > a ? f : a; }, de);
     const [mapa, { rows: hs }] = await Promise.all([ocorrenciasDe(ids, de, ate).then(mapaOcorrencias),
-      q('select id, entrada, saida from funcionarios where id = any($1)', [ids])]);
-    const hora = new Map(hs.map(h => [h.id, horarioDe(h)]));
-    return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => ({ ...f, horario: hora.get(f.id) || null })) }; });
+      q('select id, nome, cargo, entrada, saida from funcionarios where id = any($1)', [ids])]);
+    // nome e cargo de hoje: trocar "Caixa 1" pelo nome da pessoa vale também na escala já salva
+    const vivo = new Map(hs.map(h => [h.id, h]));
+    return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => { const v = vivo.get(f.id);
+      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo }), horario: horarioDe(v) }; }) }; });
   }
 
   // ---------- conta: empresas que a pessoa acessa ----------
@@ -329,13 +331,16 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (escala && !montada) escala = (await escalasComOcorrencias([escala]))[0];
     const semana = escala ? diasEntre(escala.inicio, seg) / 7 : null;
     const motivo = escala ? null : !fs.length ? 'sem_pessoas' : !req.conta.liberado ? 'nao_pago' : seg < segundaDe(hoje) ? 'passado' : 'sem_escala';
-    res.json({ inicio: seg, escala, semana, montada, motivo, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, ...avisoPlano(req) });
+    // semana em curso com equipe diferente (regime 12x36, setor, sexo...): não refaz sozinha, mas oferece
+    const refazerAtual = !!(escala && !montada && desatualizada && podeMontar && seg <= hoje && seg === segundaDe(hoje));
+    res.json({ inicio: seg, escala, semana, montada, motivo, refazerAtual, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, ...avisoPlano(req) });
   }));
   // refaz as semanas a partir de uma data (depois de lançar férias ou afastamento). Nunca mexe na semana em curso.
   app.post('/api/equipes/:id/refazer', LE, pago, minhaEquipe, limite(30), erro(async (req, res) => {
     const hoje = hojeBR(), de = dataValida(req.body?.de) || hoje, ate = dataValida(req.body?.ate) || de;
     let seg = segundaDe(de > hoje ? de : hoje);
-    if (seg <= hoje) seg = somaDias(seg, 7);
+    // atual: o dono pediu para refazer a semana em curso (mudou a equipe depois de gerar)
+    if (seg <= hoje && !req.body?.atual) seg = somaDias(seg, 7);
     if (ate < seg) return res.json({ ok: true, refeito: false });
     const semanas = Math.max(4, Math.min(8, Math.ceil((diasEntre(seg, ate) + 1) / 7)));
     try { await gerarParaEquipe(req, req.equipe, seg, semanas); res.json({ ok: true, refeito: true, de: seg }); }

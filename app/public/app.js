@@ -850,7 +850,13 @@ async function telaEscala() {
   if (window.escalaRecemGerada && r.escala) aviso = `<div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Escala gerada, dentro da lei.</b><span>Toque em um nome para trocar a folga. Quando estiver certa, publique para a equipe.</span></div></div>`;
   window.escalaRecemGerada = false;
   if (r.novos) aviso += `<div class="aviso azul">${plural(r.novos, 'pessoa nova entra', 'pessoas novas entram')} na escala a partir de ${br(soma(semData, 7))}. Esta semana fica como estava.</div>`;
+  if (r.refazerAtual && podeEditar()) aviso += `<div class="aviso azul">Você mudou a equipe depois de gerar esta semana. <button type="button" class="btn sec" id="refazAtual">Refazer esta semana</button></div>`;
   $('#escAviso').innerHTML = aviso;
+  if ($('#refazAtual')) $('#refazAtual').onclick = async ev => {
+    ev.target.disabled = true;
+    try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, atual: true}}); toast(x.refeito ? 'Semana refeita.' : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }
+    catch (err) { toast(err.message); ev.target.disabled = false; }
+  };
   if (!r.escala) {
     const m = {
       sem_pessoas: `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Cadastre os colaboradores</h2><p>Com os colaboradores cadastrados, a escala é gerada na hora.</p>${podeEditar() ? '<button class="btn" data-ir="colaboradores">Cadastrar colaboradores</button>' : ''}</div>`,
