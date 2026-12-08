@@ -2,6 +2,7 @@
   "pacote": "com.suaescala5x2.app",
   "_sha256": "Impressões digitais que podem abrir o site como app (Trusted Web Activity): a chave de upload e, depois do primeiro envio, a chave de assinatura do Google Play (Play Console > Integridade do app > Assinatura do app). Somam com ANDROID_SHA256 (env, separadas por vírgula).",
   "sha256": [
-    "4C:6F:FF:E6:3B:8A:9E:BF:28:14:16:33:CB:25:9B:4A:5C:70:EA:AF:B1:E5:E8:DA:EE:93:BA:84:22:2E:42:50"
+    "4C:6F:FF:E6:3B:8A:9E:BF:28:14:16:33:CB:25:9B:4A:5C:70:EA:AF:B1:E5:E8:DA:EE:93:BA:84:22:2E:42:50",
+    "B8:E0:FC:23:5D:16:39:05:7B:8C:FD:0E:3C:91:99:BB:94:E6:01:50:96:06:ED:6F:CF:5E:0D:24:90:7E:44:0D"
   ]
 }
