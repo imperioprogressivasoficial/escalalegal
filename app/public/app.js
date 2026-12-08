@@ -1085,8 +1085,8 @@ function folhaFunc(f) {
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
     <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option><option value="12x36" ${f.regime === '12x36' ? 'selected' : ''}>12x36 (plantão: um dia sim, um dia não)</option></select>
-    <div id="efPlantaoBox" ${f.regime === '12x36' ? '' : 'hidden'}><label for="efPlantao">Dia de um plantão</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : hojeIso()}">
-      <p class="dica" style="margin-top:4px">A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).</p></div>
+    <div id="efPlantaoBox" ${f.regime === '12x36' ? '' : 'hidden'}><label for="efPlantao">Dia de um plantão</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
+      <p class="dica" style="margin-top:4px">A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).</p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
     <div id="efFixaBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
@@ -1101,7 +1101,12 @@ function folhaFunc(f) {
     $$('#efFixa button').forEach(b => b.onclick = () => { const d = +b.dataset.d, i = fixa.indexOf(d); if (i >= 0) fixa.splice(i, 1); else { if (fixa.length >= 2) fixa.shift(); fixa.push(d); } chips(); });
   };
   chips();
-  $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; };
+  // quem já está no 12x36 nos mesmos dias: dois plantonistas no mesmo dia deixam o outro dia descoberto
+  const parPlantao = () => { const d = $('#efPlantao').value; const iguais = d ? colegas12x36(f).filter(c => mesmoPlantao(c.plantao_inicio, d)) : [];
+    $('#efPlantaoPar').innerHTML = iguais.length ? `Plantão nos mesmos dias de ${esc(iguais.map(c => nomeCurto(c.nome)).join(' e '))}. Para revezar, escolha o dia seguinte. <button type="button" class="link" id="efAlterna">Revezar</button>` : '';
+    if ($('#efAlterna')) $('#efAlterna').onclick = () => { $('#efPlantao').value = soma($('#efPlantao').value, 1); parPlantao(); }; };
+  $('#efPlantao').oninput = parPlantao; parPlantao();
+  $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const body = {regime, plantao_inicio: regime === '12x36' ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: regime === '12x36' ? [] : fixa,
@@ -1556,3 +1561,12 @@ function medeRolagens() {
   window.addEventListener('resize', agenda);
   new MutationObserver(agenda).observe($('#principal'), {childList: true, subtree: true});
 })();
+
+// 12x36: colegas da unidade no plantão e sugestão que reveza com eles (dia sim, dia não, um em cada dia)
+function colegas12x36(f) { return (funcs || []).filter(c => c.id !== f.id && c.regime === '12x36' && c.plantao_inicio && (!f.cargo || !c.cargo || c.cargo === f.cargo)); }
+function mesmoPlantao(a, b) { const d = Math.round((new Date(String(a).slice(0, 10) + 'T12:00:00') - new Date(String(b).slice(0, 10) + 'T12:00:00')) / 864e5); return d % 2 === 0; }
+function plantaoSugerido(f) {
+  const h = hojeIso(), cs = colegas12x36(f);
+  const noDia = cs.filter(c => mesmoPlantao(c.plantao_inicio, h)).length;
+  return noDia > cs.length - noDia ? soma(h, 1) : h;
+}
