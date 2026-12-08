@@ -918,7 +918,7 @@ function desenhaSemana() {
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');
-      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : cargoVisivel(e.funcionarios[o.f]) ? `<small>${esc(cargoVisivel(e.funcionarios[o.f]))}</small>` : ''}</button>`;
+      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? e.funcionarios[o.f]?.horario : ''].filter(Boolean).join(' · '))}</small>` : ''}</button>`;
       corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T.length >= minV[d] ? 'ok' : 'baixo'}">${T.length} trabalhando · mínimo ${minV[d]}</span></div>
         ${fer ? (ferF(d) ? `<div class="nota info" style="margin:0 0 10px">Feriado: <b>${esc(fer)}</b>. A unidade fecha e todos folgam. Para abrir, marque em Funcionamento.</div>`
           : `<div class="nota" style="margin:0 0 10px">Feriado: <b>${esc(fer)}</b>. A unidade abre: quem trabalha hoje recebe em dobro ou ganha outra folga (Lei 605/49).</div>`) : ''}

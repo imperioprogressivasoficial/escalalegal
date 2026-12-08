@@ -146,12 +146,14 @@ async function folhaLink() {
   } catch (err) { toast(err.message); }
 }
 // Word e PowerPoint (ooxml.js): a mesma escala, em tabela por semana
+// nome com o horário da pessoa, quando tem (meio período, turno): "Ana (08:00–14:00)"
+const nomeH = f => f ? f.nome + (f.horario ? ` (${f.horario})` : '') : '';
 function dadosOoxml(sems) {
   return {empresa: conta.empresa || atual.nome, unidade: nomeVisao(), semanas: sems.map(w => ({
     titulo: `Semana de ${br(w.inicio)} a ${br(fimSemana(w))}`,
     dias: DIAS.map((d, i) => `${d} ${dm(soma(w.inicio, i))}`),
     feriados: DIAS.map((_, i) => !!Escala.feriado(soma(w.inicio, i), ctxU())),
-    linhas: w.linhas.map((l, f) => ({nome: w.funcionarios[f].nome, cels: l.map((c, d) => ({txt: rotuloCel(c, w.abertos[d]), tipo: !w.abertos[d] ? 'X' : COD[c] ? 'A' : c}))})),
+    linhas: w.linhas.map((l, f) => ({nome: nomeH(w.funcionarios[f]), cels: l.map((c, d) => ({txt: rotuloCel(c, w.abertos[d]), tipo: !w.abertos[d] ? 'X' : COD[c] ? 'A' : c}))})),
     total: DIAS.map((_, d) => w.abertos[d] ? `${w.linhas.filter(x => x[d] === 'T').length} (mín. ${w.minimo[d]})` : '–'),
   }))};
 }
@@ -175,7 +177,7 @@ function textoDaEscala(sems) {
     w.linhas.forEach((l, f) => {
       const folgas = l.map((c, d) => c === 'F' && w.abertos[d] ? `${DIAS[d].toLowerCase()} ${dm(soma(w.inicio, d))}` : null).filter(Boolean);
       const fora = [...new Set(l.map(c => COD[c]).filter(Boolean))];
-      t += `${w.funcionarios[f].nome}: ${folgas.length ? 'folga ' + folgas.join(' e ') : 'sem folga'}${fora.length ? ` (${fora.join(', ').toLowerCase()})` : ''}\n`;
+      t += `${nomeH(w.funcionarios[f])}: ${folgas.length ? 'folga ' + folgas.join(' e ') : 'sem folga'}${fora.length ? ` (${fora.join(', ').toLowerCase()})` : ''}\n`;
     });
   }
   return t + '\nFeita na Sua Escala 5x2, dentro da nova lei.';
@@ -199,7 +201,7 @@ async function logoEmpresa() {
 async function imprimirSems(sems) {
   const logo = await logoEmpresa();
   $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
-    ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${w.abertos[d] ? c : ''}">${!w.abertos[d] ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
+    ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] ? c : ''}">${!w.abertos[d] ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
     + '<p style="font-size:.8rem">Trabalha = em branco. FOLGA = dia de folga. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
   window.print();
 }
@@ -222,7 +224,9 @@ function desenhaBloco(ctx, x0, y0, W, w) {
     ctx.fillStyle = f % 2 ? '#ffffff' : '#fafbfc'; ctx.fillRect(x0, y, W, linH);
     ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'left'; ctx.font = '700 18px "Public Sans", Arial, sans-serif';
     let nome = w.funcionarios[f].nome; while (ctx.measureText(nome).width > nomeW - 16 && nome.length > 3) nome = nome.slice(0, -2) + '…';
-    ctx.fillText(nome, x0 + 8, y + linH / 2);
+    const hr = w.funcionarios[f].horario;
+    ctx.fillText(nome, x0 + 8, hr ? y + 16 : y + linH / 2);
+    if (hr) { ctx.fillStyle = '#566173'; ctx.font = '500 13px "Public Sans", Arial, sans-serif'; ctx.fillText(hr, x0 + 8, y + 34); }
     l.forEach((c, d) => {
       const k = !w.abertos[d] ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = COR[k] || COR.T, cx = x0 + nomeW + colW * d;
       ctx.fillStyle = fundo; arred(ctx, cx + 4, y + 5, colW - 8, linH - 10, 8);
@@ -342,7 +346,7 @@ function xlsxDaEscala(sems) {
   for (const w of sems) {
     linha([]); linha([t(`Semana de ${dm(w.inicio)} a ${dm(fimSemana(w))}`, 1)]);
     linha([t('Pessoa', 6), ...DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return t(`${d} ${dm(data)}${f ? ' (feriado)' : ''}`, 6); })]);
-    w.linhas.forEach((l, f) => linha([t(w.funcionarios[f].nome, 7), ...l.map((c, d) => t(rotuloCel(c, w.abertos[d]), !w.abertos[d] ? 8 : c === 'F' ? 3 : c === 'T' ? 4 : 5))]));
+    w.linhas.forEach((l, f) => linha([t(nomeH(w.funcionarios[f]), 7), ...l.map((c, d) => t(rotuloCel(c, w.abertos[d]), !w.abertos[d] ? 8 : c === 'F' ? 3 : c === 'T' ? 4 : 5))]));
     linha([t('Trabalhando (mínimo)', 7), ...DIAS.map((_, d) => w.abertos[d] ? t(`${w.linhas.filter(x => x[d] === 'T').length} (mín. ${w.minimo[d]})`, 6) : t('–', 8))]);
   }
   linha([]); linha([t('Como funciona para você não ter prejuízo', 2)]);
@@ -408,7 +412,7 @@ function csvDaEscala(sems) {
   const c = v => `"${Escala.textoPlanilha(v).replace(/"/g, '""')}"`, L = []; // sem fórmula vinda de nome
   for (const w of sems) {
     L.push(['Semana', 'Pessoa', ...DIAS.map((d, i) => `${d} ${dm(soma(w.inicio, i))}${Escala.feriado(soma(w.inicio, i), ctxU()) ? ' (feriado)' : ''}`)]);
-    w.linhas.forEach((l, f) => L.push([`${dm(w.inicio)} a ${dm(fimSemana(w))}`, w.funcionarios[f].nome, ...l.map((x, d) => rotuloCel(x, w.abertos[d]))]));
+    w.linhas.forEach((l, f) => L.push([`${dm(w.inicio)} a ${dm(fimSemana(w))}`, nomeH(w.funcionarios[f]), ...l.map((x, d) => rotuloCel(x, w.abertos[d]))]));
     L.push([]);
   }
   return new Blob(['\ufeff' + L.map(l => l.map(c).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});

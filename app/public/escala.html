@@ -73,7 +73,7 @@ function desenha() {
   const resumo = p ? semanas.map(s => {
     const folgas = p.dias.slice(s * 7, s * 7 + 7).map((c, i) => c === 'F' ? `${dados.dias[s * 7 + i].dia} ${dm(dados.dias[s * 7 + i].data)}` : null).filter(Boolean);
     const fora = [...new Set(p.dias.slice(s * 7, s * 7 + 7).map(c => COD[c]).filter(Boolean))];
-    return `<div class="sem"><span><b>Semana de ${dm(dados.dias[s * 7].data)}</b>${fora.length ? `<br><small>${esc(fora.join(', '))}</small>` : ''}</span><span class="folga">${folgas.length ? 'Folga: ' + folgas.join(' e ') : 'Sem folga marcada'}</span></div>`;
+    return `<div class="sem"><span><b>Semana de ${dm(dados.dias[s * 7].data)}</b>${p.horario ? `<br><small>Horário: ${esc(p.horario)}</small>` : ''}${fora.length ? `<br><small>${esc(fora.join(', '))}</small>` : ''}</span><span class="folga">${folgas.length ? 'Folga: ' + folgas.join(' e ') : 'Sem folga marcada'}</span></div>`;
   }).join('') : '';
   const ini = semana * 7;
   $('#conteudo').innerHTML = `
@@ -85,7 +85,7 @@ function desenha() {
     <div class="cartao">
       ${semanas.length ? `<div class="abas">${semanas.map(s => `<button data-s="${s}" class="${s === semana ? 'on' : ''}">Semana de ${dm(dados.dias[s * 7].data)}</button>`).join('')}</div>
       <div class="rol"><table><thead><tr><th></th>${dados.dias.slice(ini, ini + 7).map(d => `<th class="${d.feriado ? 'fer' : ''} ${d.data === dados.hoje ? 'hoje' : ''}">${d.dia}<small>${dm(d.data)}${d.feriado ? ' · feriado' : ''}</small></th>`).join('')}</tr></thead>
-      <tbody>${dados.pessoas.map(x => `<tr class="${x.nome === eu ? 'eu' : ''}"><td>${esc(x.nome)}</td>${x.dias.slice(ini, ini + 7).map((c, i) => {
+      <tbody>${dados.pessoas.map(x => `<tr class="${x.nome === eu ? 'eu' : ''}"><td>${esc(x.nome)}${x.horario ? `<br><small>${esc(x.horario)}</small>` : ''}</td>${x.dias.slice(ini, ini + 7).map((c, i) => {
         const d = dados.dias[ini + i];
         if (!d.aberto) return '<td class="X">fechado</td>';
         if (COD[c]) return `<td class="A">${esc(COD[c])}</td>`;

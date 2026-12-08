@@ -24,7 +24,7 @@
           r: 'Com 2 folgas por semana, cada pessoa trabalha 5 dias. Se o mínimo de algum dia não fecha, você pode cadastrar mais colaboradores em Colaboradores, ou rever o mínimo de pessoas por dia em Configurações › Funcionamento. Conta rápida: some o mínimo de cada dia aberto e divida por 5; esse é o número de pessoas necessário.',
           palavras: 'falta gente minimo descoberto pouca gente quantas pessoas preciso' },
         { id: 'tela-inicial', p: 'Dá para usar como aplicativo no celular?', ir: 'instalar', botao: 'Colocar na tela inicial',
-          r: 'Sim. Em Configurações › Colocar na tela inicial o app ganha um ícone no celular e abre como aplicativo. Não precisa baixar nada na loja.',
+          r: 'Sim. Em Menu › Configurações › Tela inicial o app ganha um ícone no celular e abre como aplicativo, no Android (Chrome) e no iPhone (Safari). Não precisa baixar nada na loja.',
           palavras: 'aplicativo celular instalar icone tela inicial baixar' },
       ],
     },
@@ -58,6 +58,9 @@
         { id: '12x36', p: 'O app faz escala 12x36?', ir: 'colaboradores', botao: 'Abrir Colaboradores',
           r: 'Faz, junto com a 5x2 na mesma equipe. Em Colaboradores, toque na pessoa, escolha a jornada 12x36 e informe o dia de um plantão: ela trabalha dia sim, dia não, conta na cobertura do dia e fica fora do rodízio do domingo. A 12x36 dá em média 42h por semana, acima das 40h que valem a partir de 16/12/2027: confirme com o contador as horas a compensar.',
           palavras: '12x36 plantao portaria vigilancia turno' },
+        { id: 'meio-periodo', p: 'Tenho colaborador que trabalha 6 horas (meio período). Como faço?', ir: 'colaboradores', botao: 'Abrir Colaboradores',
+          r: 'Ele continua na 5x2. Em Colaboradores, toque no nome, preencha Entrada e Saída (ex.: 08:00 e 14:00) e toque em Salvar. A escala passa a contar as horas dele e o horário aparece na escala publicada.',
+          palavras: '6 horas seis horas meio periodo parcial jornada menor horario entrada saida 30 horas' },
       ],
     },
     {

@@ -108,13 +108,17 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     })));
     return { ...escala, dados };
   }
+  // "08:00–14:00" quando a pessoa tem entrada e saída no cadastro (meio período, turno)
+  const horarioDe = f => f && f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null;
   async function escalasComOcorrencias(escalas) {
     if (!escalas.length) return escalas;
     const ids = [...new Set(escalas.flatMap(e => e.funcionarios.map(f => f.id)))];
     const de = escalas.reduce((a, e) => (e.inicio < a ? e.inicio : a), escalas[0].inicio);
     const ate = escalas.reduce((a, e) => { const f = somaDias(e.inicio, e.semanas * 7 - 1); return f > a ? f : a; }, de);
-    const mapa = mapaOcorrencias(await ocorrenciasDe(ids, de, ate));
-    return escalas.map(e => sobrepor(e, mapa));
+    const [mapa, { rows: hs }] = await Promise.all([ocorrenciasDe(ids, de, ate).then(mapaOcorrencias),
+      q('select id, entrada, saida from funcionarios where id = any($1)', [ids])]);
+    const hora = new Map(hs.map(h => [h.id, horarioDe(h)]));
+    return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => ({ ...f, horario: hora.get(f.id) || null })) }; });
   }
 
   // ---------- conta: empresas que a pessoa acessa ----------
@@ -806,12 +810,12 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const e = rows[0];
     if (!e) return null;
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
-    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by nome', [e.id]);
+    const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = { ...(await ctxDe(e.usuario_id)), config: configFeriados(e.feriados_config, e.abertos) };
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
     return { empresa: e.empresa, equipe: e.nome, hoje, dias,
-      pessoas: fs.map(f => ({ nome: f.nome, cargo: f.cargo, dias: dias.map(d => cel.get(f.id + '|' + d.data) || '') })) };
+      pessoas: fs.map(f => ({ nome: f.nome, cargo: f.cargo, horario: horarioDe(f), dias: dias.map(d => cel.get(f.id + '|' + d.data) || '') })) };
   }
   app.get('/api/publico/escala/:token', limite(60), erro(async (req, res) => {
     const r = await escalaPublica(req.params.token);
@@ -829,7 +833,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const ds = r.dias.slice(s * 7, s * 7 + 7);
       L.push([`Semana de ${dm(ds[0].data)} a ${dm(ds[6].data)}`]);
       L.push(['Pessoa', ...ds.map(d => `${d.dia} ${dm(d.data)}${d.feriado ? ' (feriado)' : ''}`)]);
-      for (const p of r.pessoas) L.push([p.nome, ...p.dias.slice(s * 7, s * 7 + 7).map((x, i) => !ds[i].aberto ? 'Fechado' : x === 'T' ? 'Trabalha' : x === 'F' ? 'FOLGA' : COD_NOME[x] || '')]);
+      for (const p of r.pessoas) L.push([p.horario ? `${p.nome} (${p.horario})` : p.nome, ...p.dias.slice(s * 7, s * 7 + 7).map((x, i) => !ds[i].aberto ? 'Fechado' : x === 'T' ? 'Trabalha' : x === 'F' ? 'FOLGA' : COD_NOME[x] || '')]);
       L.push([]);
     }
     L.push(['Feita na Sua Escala 5x2, dentro da nova lei. Feriado trabalhado: pague em dobro ou dê outra folga.']);
