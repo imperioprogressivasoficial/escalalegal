@@ -13,7 +13,7 @@
           r: 'É como um quiz, uma pergunta por tela: tipo de negócio, dias que abre, quantas pessoas precisa por dia e quem trabalha. Leva uns 2 minutos. A escala sai para 4 semanas e você baixa ou manda para a equipe.',
           palavras: 'como funciona passo a passo quiz perguntas minutos' },
         { id: 'celular', p: 'Precisa instalar alguma coisa?', ir: '/#app', botao: 'Ver o app por dentro',
-          r: 'Não. Funciona no navegador do celular e do computador. Se quiser, dá para colocar o app na tela inicial do celular, sem baixar em loja.',
+          r: 'Não precisa. Funciona no navegador do celular e do computador. No Android também tem o app na Google Play (Sua Escala 5x2); no iPhone, dá para colocar na tela inicial pelo Safari.',
           palavras: 'instalar baixar celular computador aplicativo navegador' },
         { id: 'negocios', p: 'Serve para o meu tipo de negócio?', ir: '/ajuda#segmentos', botao: 'Ver os tipos de negócio',
           r: '12 tipos de negócio já vêm configurados com os dias, o horário, o mínimo de pessoas e as regras de cada um: mercado, farmácia, loja, restaurante, padaria, posto, salão, clínica, academia, escritório, portaria e outros. Na farmácia, por exemplo, o sistema garante farmacêutico todos os dias.',

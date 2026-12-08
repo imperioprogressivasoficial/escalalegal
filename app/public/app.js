@@ -1437,7 +1437,37 @@ async function pintaLogoEmpresa() {
   const img = await logoEmpresa();
   $('#emLogoPrev').innerHTML = img ? `<img src="${img.src}" alt="Logomarca da empresa">` : '<span class="dica">Sem logomarca</span>';
   $('#emLogoTirar').hidden = !img;
+  $('#emCor').value = conta?.cor_marca || '#1351b4';
+  $('#emCorPadrao').hidden = !conta?.cor_marca;
+  $('#emCorLogo').hidden = !img;
 }
+// cor que mais aparece na logo, sem contar branco, preto, cinza e fundo transparente
+function corDaLogo(img) {
+  const cv = document.createElement('canvas'), k = Math.min(1, 120 / Math.max(img.naturalWidth, img.naturalHeight));
+  cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const d = ctx.getImageData(0, 0, cv.width, cv.height).data, conta_ = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b, a] = [d[i], d[i + 1], d[i + 2], d[i + 3]]; if (a < 200) continue;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40 || mx < 40) continue;
+    const chave = [r, g, b].map(v => v >> 4).join(','), x = conta_.get(chave) || {n: 0, r: 0, g: 0, b: 0};
+    x.n++; x.r += r; x.g += g; x.b += b; conta_.set(chave, x);
+  }
+  const m = [...conta_.values()].sort((a, b) => b.n - a.n)[0];
+  return m ? '#' + [m.r / m.n, m.g / m.n, m.b / m.n].map(v => Math.round(v).toString(16).padStart(2, '0')).join('') : null;
+}
+async function salvaCor(cor) {
+  try { const r = await api('/api/empresa/cor', {method: 'PUT', body: {cor}}); conta.cor_marca = r.cor_marca; await pintaLogoEmpresa();
+    toast(cor ? 'Cor salva. A escala já sai com ela.' : 'Voltou ao azul padrão.'); }
+  catch (err) { $('#emLogoErro').textContent = err.message; }
+}
+$('#emCor').onchange = e => salvaCor(e.target.value);
+$('#emCorPadrao').onclick = () => salvaCor(null);
+$('#emCorLogo').onclick = async () => {
+  const img = await logoEmpresa(), c = img && corDaLogo(img);
+  if (!c) { $('#emLogoErro').textContent = 'Não achamos uma cor na logo. Escolha no quadradinho ao lado.'; return; }
+  salvaCor(c);
+};
 $('#emLogoArq').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; $('#emLogoErro').textContent = '';
   if (!f) return;
@@ -1454,7 +1484,9 @@ $('#emLogoArq').onchange = async e => {
     const r = await fetch('/api/empresa/logo', {method: 'PUT', credentials: 'same-origin', headers: {'Content-Type': arq.type, ...(conta?.id ? {'x-conta': conta.id} : {})}, body: arq});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.erro || 'Não foi possível salvar a logomarca.');
-    conta.logo_em = j.logo_em; await pintaLogoEmpresa(); toast('Logomarca salva. Ela já sai na impressão, no PDF e na imagem.');
+    conta.logo_em = j.logo_em; await pintaLogoEmpresa();
+    const sug = !conta.cor_marca && corDaLogo(await logoEmpresa());
+    if (sug) await salvaCor(sug); else toast('Logomarca salva. Ela já sai na impressão, no PDF e na imagem.');
   } catch (err) { $('#emLogoErro').textContent = err.message; }
 };
 $('#emLogoTirar').onclick = async () => {

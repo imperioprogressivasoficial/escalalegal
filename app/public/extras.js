@@ -23,6 +23,9 @@ function telaInstalar() {
     <p class="dica">Se abriu o link pelo WhatsApp ou Instagram, toque nos três pontinhos e escolha <b>Abrir no Chrome</b> antes.</p>`;
   else corpo = `<p class="sub">No computador, use o Chrome ou o Edge:</p>${passos(['Clique no ícone de instalar, no fim da barra de endereço (um monitor com uma seta).', 'Clique em <b>Instalar</b>.'])}
     <p class="dica">No celular é ainda melhor: abra este endereço no celular e volte aqui em Configurações › Colocar na tela inicial.</p>`;
+  // Android: o app da Google Play primeiro (dentro dele não há o que instalar)
+  if (ehAndroid() && !naTelaInicial() && !window.APP_ANDROID) corpo = `<a class="btn cheio" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">Baixar na Google Play</a>
+    <p class="dica" style="margin:14px 0 6px">Ou, sem baixar, pelo Chrome:</p>` + corpo;
   v.innerHTML = `<button class="voltar" data-ir="configuracoes">‹ Configurações</button>
     <div class="inst-topo"><img src="/img/icone-192.png?v=20261115b" alt="" width="84" height="84"><div><h1>Coloque o app na tela inicial</h1><p class="dica">Abre como aplicativo, sem baixar em loja e sem ocupar espaço.</p></div></div>
     ${corpo}`;

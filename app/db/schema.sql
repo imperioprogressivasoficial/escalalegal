@@ -324,3 +324,6 @@ alter table compras add column if not exists pedidos text[] not null default '{}
 -- 12x36 (CLT, art. 59-A): regime da pessoa e o dia do primeiro plantão (dia sim, dia não a partir dele)
 alter table funcionarios add column if not exists regime text not null default '5x2';
 alter table funcionarios add column if not exists plantao_inicio date;
+
+-- cor da marca da empresa (#rrggbb): pinta a escala na imagem, no PDF e na impressão
+alter table empresa_config add column if not exists cor_marca text;

@@ -200,6 +200,7 @@ async function logoEmpresa() {
 
 async function imprimirSems(sems) {
   const logo = await logoEmpresa();
+  $('#areaImpressao').style.setProperty('--cor-esc-fundo', corMarca() ? corTrabalho()[0] : '#fff');
   $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
     ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] ? c : ''}">${!w.abertos[d] ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
     + '<p style="font-size:.8rem">Trabalha = em branco. FOLGA = dia de folga. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
@@ -208,6 +209,14 @@ async function imprimirSems(sems) {
 
 // ---------- imagem (canvas): usada no JPG, no PDF e no WhatsApp ----------
 const COR = {T: ['#e8f0fb', '#1351b4'], F: ['#ffcd07', '#4a3a00'], A: ['#ece7fb', '#4b2a9a'], fc: ['#f3f5f8', '#9aa3b2']};
+// cor da marca da empresa (Dados da empresa): dia de trabalho num tom claro dela e o texto num tom escuro, para ler bem até com amarelo
+const corMarca = () => /^#[0-9a-f]{6}$/i.test(conta?.cor_marca || '') ? conta.cor_marca : null;
+const rgbDe = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hexDe = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const mistura = (h, alvo, t) => hexDe(rgbDe(h).map((v, i) => v + (alvo[i] - v) * t));
+const luz = h => { const [r, g, b] = rgbDe(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+function escuroDe(h) { let c = h, n = 0; while (luz(c) > 0.12 && n++ < 20) c = mistura(c, [0, 0, 0], 0.15); return c; }
+function corTrabalho() { const c = corMarca(); return c ? [mistura(c, [255, 255, 255], 0.84), escuroDe(c)] : COR.T; }
 function desenhaBloco(ctx, x0, y0, W, w) {
   const nomeW = 250, colW = (W - nomeW) / 7, linH = 46;
   let y = y0;
@@ -228,7 +237,7 @@ function desenhaBloco(ctx, x0, y0, W, w) {
     ctx.fillText(nome, x0 + 8, hr ? y + 16 : y + linH / 2);
     if (hr) { ctx.fillStyle = '#566173'; ctx.font = '500 13px "Public Sans", Arial, sans-serif'; ctx.fillText(hr, x0 + 8, y + 34); }
     l.forEach((c, d) => {
-      const k = !w.abertos[d] ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = COR[k] || COR.T, cx = x0 + nomeW + colW * d;
+      const k = !w.abertos[d] ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : COR[k] || corTrabalho(), cx = x0 + nomeW + colW * d;
       ctx.fillStyle = fundo; arred(ctx, cx + 4, y + 5, colW - 8, linH - 10, 8);
       ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 16px "Public Sans", Arial, sans-serif`;
       ctx.fillText(rotuloCel(c, w.abertos[d]), cx + colW / 2, y + linH / 2);
@@ -261,10 +270,10 @@ async function canvasDaEscala(sems, comLei = true) {
     // com a logomarca: cabeçalho branco, logo à esquerda (até 260x54) e o nome da unidade à direita
     const k = Math.min(260 / logo.naturalWidth, 54 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
     ctx.drawImage(logo, M, 35 - lh / 2, lw, lh);
-    ctx.fillStyle = '#d5dce6'; ctx.fillRect(M, 69, W - 2 * M, 1);
+    ctx.fillStyle = corMarca() || '#d5dce6'; ctx.fillRect(M, 68, W - 2 * M, corMarca() ? 3 : 1);
     ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
   } else {
-    ctx.fillStyle = '#071d41'; ctx.fillRect(0, 0, W, 70);
+    ctx.fillStyle = corMarca() ? escuroDe(corMarca()) : '#071d41'; ctx.fillRect(0, 0, W, 70);
     ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
     ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
     ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);

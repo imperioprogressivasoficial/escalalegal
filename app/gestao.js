@@ -132,7 +132,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   app.get('/api/conta', L, erro(async (req, res) => {
     const [c, logo_em] = await Promise.all([configDe(req.conta.id), logo.logoEm(req.conta.id).catch(() => null)]);
     res.json({ ...req.conta, logo_em, papel_nome: PAPEL_NOME[req.conta.papel], ctx: ctxFeriados(c), porte: c.porte || null, uf: c.uf || null,
-      segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null });
+      segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null, cor_marca: c.cor_marca || null });
   }));
 
   // ---------- equipes ----------
@@ -698,6 +698,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       on conflict (conta_id) do update set escala_enviada_em=coalesce(empresa_config.escala_enviada_em, now())`, [req.conta.id]);
     await q("update notificacoes set lida=true where conta_id=$1 and tipo='enviar' and not lida", [req.conta.id]);
     res.json({ ok: true });
+  }));
+  // cor da marca (Dados da empresa → Logomarca): #rrggbb ou null para voltar ao padrão
+  app.put('/api/empresa/cor', L, soDono, erro(async (req, res) => {
+    const c = req.body?.cor;
+    if (c !== null && !/^#[0-9a-fA-F]{6}$/.test(String(c))) return res.status(400).json({ erro: 'Escolha uma cor válida.' });
+    const cor = c ? String(c).toLowerCase() : null;
+    await q(`insert into empresa_config (conta_id, cor_marca) values ($1,$2) on conflict (conta_id) do update set cor_marca=excluded.cor_marca`, [req.conta.id, cor]);
+    auditar(req, cor ? 'Trocou a cor da escala' : 'Voltou a cor padrão da escala');
+    res.json({ ok: true, cor_marca: cor });
   }));
   app.put('/api/empresa', L, soDono, erro(async (req, res) => {
     const b = req.body || {}, v = validaEmpresa(b, await configDe(req.conta.id));

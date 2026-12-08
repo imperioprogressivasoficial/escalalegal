@@ -792,6 +792,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   .impressao table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:.8rem;break-inside:avoid}
   .impressao th,.impressao td{border:1px solid #999;padding:5px;text-align:center}
   .impressao td:first-child{text-align:left;font-weight:700}
+  .impressao td.T{background:var(--cor-esc-fundo,#fff)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .impressao td.F{background:#ffe066!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700}
   body.print-fech main>*:not(#v-fechamento){display:none!important}
   body.print-fech #v-fechamento{display:block!important}
@@ -1568,6 +1569,13 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
           <button type="button" class="link" id="emLogoTirar" hidden>Tirar logomarca</button>
         </div>
         <p class="erro" id="emLogoErro"></p>
+        <h3 style="margin-top:18px">Cor da escala</h3>
+        <p class="dica">Pinta os dias de trabalho e o topo da escala na imagem, no PDF e na impressão.</p>
+        <div class="logo-acoes">
+          <input type="color" id="emCor" value="#1351b4" aria-label="Cor da escala" style="width:52px;height:40px;padding:2px;border:1px solid var(--linha);border-radius:8px;background:#fff">
+          <button type="button" class="btn sec" id="emCorLogo" hidden>Usar a cor da logo</button>
+          <button type="button" class="link" id="emCorPadrao" hidden>Voltar ao azul padrão</button>
+        </div>
       </div>
       <form class="cartao form-emp" id="formEmpresa">
         <h3>Empresa</h3>
@@ -1671,12 +1679,12 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
 <script src="/scheduler.js?v=40"></script>
 <script src="/cadastro.js?v=36"></script>
 <script src="/ooxml.js?v=36"></script>
-<script src="/exportar.js?v=41"></script>
+<script src="/exportar.js?v=42"></script>
 <script src="/aula.js?v=37"></script>
-<script src="/extras.js?v=36"></script>
+<script src="/extras.js?v=37"></script>
 <script src="/inicio.js?v=100"></script>
 <script src="/extras-materiais.js?v=38"></script>
-<script src="/app.js?v=55"></script>
+<script src="/app.js?v=56"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>
