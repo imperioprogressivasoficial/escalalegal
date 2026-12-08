@@ -201,6 +201,7 @@ async function logoEmpresa() {
 async function imprimirSems(sems) {
   const logo = await logoEmpresa();
   $('#areaImpressao').style.setProperty('--cor-esc-fundo', corMarca() ? corTrabalho()[0] : '#fff');
+  $('#areaImpressao').style.setProperty('--cor-folga', corFolga()[0]); $('#areaImpressao').style.setProperty('--cor-folga-tx', corFolga()[1]);
   $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
     ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] ? c : ''}">${!w.abertos[d] ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
     + '<p style="font-size:.8rem">Trabalha = em branco. FOLGA = dia de folga. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
@@ -216,7 +217,10 @@ const hexDe = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).to
 const mistura = (h, alvo, t) => hexDe(rgbDe(h).map((v, i) => v + (alvo[i] - v) * t));
 const luz = h => { const [r, g, b] = rgbDe(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 function escuroDe(h) { let c = h, n = 0; while (luz(c) > 0.12 && n++ < 20) c = mistura(c, [0, 0, 0], 0.15); return c; }
-function corTrabalho() { const c = corMarca(); return c ? [mistura(c, [255, 255, 255], 0.84), escuroDe(c)] : COR.T; }
+function corTrabalho(c = corMarca()) { return c ? [mistura(c, [255, 255, 255], 0.84), escuroDe(c)] : COR.T; }
+// folga: a cor cheia, com texto branco ou escuro conforme o fundo
+const corFolgaMarca = () => /^#[0-9a-f]{6}$/i.test(conta?.cor_folga || '') ? conta.cor_folga : null;
+function corFolga(c = corFolgaMarca()) { return c ? [c, luz(c) > 0.35 ? escuroDe(c) : '#ffffff'] : COR.F; }
 function desenhaBloco(ctx, x0, y0, W, w) {
   const nomeW = 250, colW = (W - nomeW) / 7, linH = 46;
   let y = y0;
@@ -237,7 +241,7 @@ function desenhaBloco(ctx, x0, y0, W, w) {
     ctx.fillText(nome, x0 + 8, hr ? y + 16 : y + linH / 2);
     if (hr) { ctx.fillStyle = '#566173'; ctx.font = '500 13px "Public Sans", Arial, sans-serif'; ctx.fillText(hr, x0 + 8, y + 34); }
     l.forEach((c, d) => {
-      const k = !w.abertos[d] ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : COR[k] || corTrabalho(), cx = x0 + nomeW + colW * d;
+      const k = !w.abertos[d] ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho(), cx = x0 + nomeW + colW * d;
       ctx.fillStyle = fundo; arred(ctx, cx + 4, y + 5, colW - 8, linH - 10, 8);
       ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 16px "Public Sans", Arial, sans-serif`;
       ctx.fillText(rotuloCel(c, w.abertos[d]), cx + colW / 2, y + linH / 2);

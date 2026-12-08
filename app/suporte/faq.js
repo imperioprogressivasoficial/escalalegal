@@ -85,7 +85,7 @@
           r: 'Em Configurações › Dados da empresa, toque em Enviar logomarca e escolha a imagem (PNG, JPG ou WebP). A logo passa a sair no topo da escala impressa, no PDF e na imagem do WhatsApp. Só o dono da empresa troca a logomarca.',
           palavras: 'logo logomarca marca imagem impressao imprimir pdf cabecalho' },
         { id: 'cor', p: 'Dá para deixar a escala com as cores da minha logo?', ir: 'empresa', botao: 'Abrir Dados da empresa',
-          r: 'Sim. Em Menu › Configurações › Dados da empresa, logo abaixo da logomarca, está Cor da escala. Toque em Usar a cor da logo ou escolha a cor no quadradinho. Os dias de trabalho e o topo da escala saem nessa cor na imagem do WhatsApp, no PDF e na impressão. Voltar ao azul padrão desfaz.',
+          r: 'Sim. Em Menu › Configurações › Dados da empresa, no cartão Cores da escala, escolha a cor dos dias de trabalho e a da folga. As primeiras bolinhas são as cores da sua logo; o + abre qualquer outra cor. A prévia mostra como fica; toque em Salvar cores. Vale para a imagem do WhatsApp, o PDF e a impressão.',
           palavras: 'cor cores personalizar marca identidade visual logo rosa verde vermelho' },
         { id: 'setor', p: 'Como coloco um colaborador em um setor?', ir: 'setores', botao: 'Abrir Setores',
           r: 'Primeiro crie os setores em Configurações › Setores (ex.: Recepção, Internação). Depois, em Colaboradores, toque no nome, escolha o Setor e toque em Salvar, no fim da tela. Enquanto a unidade não tem setores, a ficha mostra o atalho Criar setores.',

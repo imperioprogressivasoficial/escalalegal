@@ -327,3 +327,4 @@ alter table funcionarios add column if not exists plantao_inicio date;
 
 -- cor da marca da empresa (#rrggbb): pinta a escala na imagem, no PDF e na impressão
 alter table empresa_config add column if not exists cor_marca text;
+alter table empresa_config add column if not exists cor_folga text;

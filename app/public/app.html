@@ -760,6 +760,22 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .impressao{display:none}
 .app-android .ent-comprar{display:none!important}
 .q-nomes{display:grid;gap:14px;margin-top:6px}.q-nomes-fn{display:grid;gap:8px}.q-nomes-fn .jn-tit{margin:0}.q-nome{width:100%}
+.cores-esc{margin-bottom:16px;min-width:0;max-width:100%}
+.cx-prev{margin:12px 0 16px;padding:12px;border:1px solid var(--linha,#dfe5ee);border-radius:12px;background:#fff;color:#0c1b33;overflow:hidden}
+.cx-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:3px solid #d5dce6}
+.cx-topo img{max-height:30px;max-width:45%;object-fit:contain}.cx-topo b{font:700 .85rem "Public Sans",sans-serif}
+.cx-marca{font:800 .95rem Archivo,sans-serif;color:#fff;background:#071d41;padding:4px 8px;border-radius:6px}
+.cx-tab{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(5,minmax(0,1fr));min-width:0;gap:4px;font:600 .68rem "Public Sans",sans-serif;text-align:center;align-items:center}
+.cx-tab .n{text-align:left;font-weight:700;font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cx-tab .d{color:#566173}
+.cx-tab .c{padding:7px 0;border-radius:6px}
+.cx-linha{display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap}.cx-rot{font-weight:700;min-width:120px}
+.cx-op{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cx-mais{box-sizing:border-box;margin:0}
+.cx-op button,.cx-mais{width:34px;height:34px;flex:none;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c5cfdd;cursor:pointer;padding:0;position:relative}
+.cx-op button[aria-checked=true]{box-shadow:0 0 0 3px #0c1b33}
+.cx-mais{display:grid;place-items:center;background:conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#8e24aa,#e53935);overflow:hidden}
+.cx-mais input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.cx-mais span{width:18px;height:18px;border-radius:50%;background:#fff;display:grid;place-items:center;font:800 .9rem Archivo,sans-serif;color:#0c1b33}
+@media(max-width:480px){.cx-rot{min-width:0;width:100%}}
 .logo-emp{margin-bottom:16px}.logo-prev{display:flex;align-items:center;justify-content:center;min-height:96px;margin:10px 0;padding:12px;border:1px dashed #c5cfdd;border-radius:12px;background:#fff}.logo-prev img{max-width:100%;max-height:80px;object-fit:contain}.logo-acoes{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 
 @media(max-width:860px){
@@ -793,7 +809,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   .impressao th,.impressao td{border:1px solid #999;padding:5px;text-align:center}
   .impressao td:first-child{text-align:left;font-weight:700}
   .impressao td.T{background:var(--cor-esc-fundo,#fff)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .impressao td.F{background:#ffe066!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700}
+  .impressao td.F{background:var(--cor-folga,#ffe066)!important;color:var(--cor-folga-tx,#4a3a00);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700}
   body.print-fech main>*:not(#v-fechamento){display:none!important}
   body.print-fech #v-fechamento{display:block!important}
 }
@@ -1569,13 +1585,15 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
           <button type="button" class="link" id="emLogoTirar" hidden>Tirar logomarca</button>
         </div>
         <p class="erro" id="emLogoErro"></p>
-        <h3 style="margin-top:18px">Cor da escala</h3>
-        <p class="dica">Pinta os dias de trabalho e o topo da escala na imagem, no PDF e na impressão.</p>
-        <div class="logo-acoes">
-          <input type="color" id="emCor" value="#1351b4" aria-label="Cor da escala" style="width:52px;height:40px;padding:2px;border:1px solid var(--linha);border-radius:8px;background:#fff">
-          <button type="button" class="btn sec" id="emCorLogo" hidden>Usar a cor da logo</button>
-          <button type="button" class="link" id="emCorPadrao" hidden>Voltar ao azul padrão</button>
-        </div>
+      </div>
+      <div class="cartao cores-esc">
+        <h3>Cores da escala</h3>
+        <p class="dica">Do jeito que sai na imagem do WhatsApp, no PDF e na impressão.</p>
+        <div class="cx-prev" id="cxPrev" aria-hidden="true"></div>
+        <div class="cx-linha"><span class="cx-rot">Dias de trabalho</span><div class="cx-op" id="cxTrab" role="radiogroup" aria-label="Cor dos dias de trabalho"></div></div>
+        <div class="cx-linha"><span class="cx-rot">Folga</span><div class="cx-op" id="cxFolga" role="radiogroup" aria-label="Cor da folga"></div></div>
+        <p class="dica" id="cxDaLogo" hidden>As primeiras bolinhas são as cores da sua logo.</p>
+        <div class="logo-acoes"><button type="button" class="btn cheio" id="cxSalvar" disabled>Salvar cores</button><button type="button" class="link" id="cxPadrao">Voltar ao padrão</button></div>
       </div>
       <form class="cartao form-emp" id="formEmpresa">
         <h3>Empresa</h3>
@@ -1679,12 +1697,12 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
 <script src="/scheduler.js?v=40"></script>
 <script src="/cadastro.js?v=36"></script>
 <script src="/ooxml.js?v=36"></script>
-<script src="/exportar.js?v=42"></script>
+<script src="/exportar.js?v=43"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=37"></script>
 <script src="/inicio.js?v=100"></script>
 <script src="/extras-materiais.js?v=38"></script>
-<script src="/app.js?v=56"></script>
+<script src="/app.js?v=57"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>

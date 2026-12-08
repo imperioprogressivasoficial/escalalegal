@@ -1437,37 +1437,62 @@ async function pintaLogoEmpresa() {
   const img = await logoEmpresa();
   $('#emLogoPrev').innerHTML = img ? `<img src="${img.src}" alt="Logomarca da empresa">` : '<span class="dica">Sem logomarca</span>';
   $('#emLogoTirar').hidden = !img;
-  $('#emCor').value = conta?.cor_marca || '#1351b4';
-  $('#emCorPadrao').hidden = !conta?.cor_marca;
-  $('#emCorLogo').hidden = !img;
+  pintaCores(img);
 }
-// cor que mais aparece na logo, sem contar branco, preto, cinza e fundo transparente
-function corDaLogo(img) {
+// as cores que mais aparecem na logo (sem branco, preto, cinza e transparente), juntando tons parecidos
+function coresDaLogo(img, max = 4) {
+  if (!img) return [];
   const cv = document.createElement('canvas'), k = Math.min(1, 120 / Math.max(img.naturalWidth, img.naturalHeight));
   cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
   const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
-  const d = ctx.getImageData(0, 0, cv.width, cv.height).data, conta_ = new Map();
+  const d = ctx.getImageData(0, 0, cv.width, cv.height).data, grupos = new Map();
   for (let i = 0; i < d.length; i += 4) {
     const [r, g, b, a] = [d[i], d[i + 1], d[i + 2], d[i + 3]]; if (a < 200) continue;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40 || mx < 40) continue;
-    const chave = [r, g, b].map(v => v >> 4).join(','), x = conta_.get(chave) || {n: 0, r: 0, g: 0, b: 0};
-    x.n++; x.r += r; x.g += g; x.b += b; conta_.set(chave, x);
+    const ch = [r, g, b].map(v => v >> 5).join(','), x = grupos.get(ch) || {n: 0, r: 0, g: 0, b: 0};
+    x.n++; x.r += r; x.g += g; x.b += b; grupos.set(ch, x);
   }
-  const m = [...conta_.values()].sort((a, b) => b.n - a.n)[0];
-  return m ? '#' + [m.r / m.n, m.g / m.n, m.b / m.n].map(v => Math.round(v).toString(16).padStart(2, '0')).join('') : null;
+  const hex = m => '#' + [m.r / m.n, m.g / m.n, m.b / m.n].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const dist = (a, b) => Math.hypot(...[1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+  const out = [];
+  for (const m of [...grupos.values()].filter(m => m.n >= 6).sort((a, b) => b.n - a.n)) { const h = hex(m); if (out.every(o => dist(o, h) > 60)) out.push(h); if (out.length >= max) break; }
+  return out;
 }
-async function salvaCor(cor) {
-  try { const r = await api('/api/empresa/cor', {method: 'PUT', body: {cor}}); conta.cor_marca = r.cor_marca; await pintaLogoEmpresa();
-    toast(cor ? 'Cor salva. A escala já sai com ela.' : 'Voltou ao azul padrão.'); }
+const corDaLogo = img => coresDaLogo(img, 1)[0] || null;
+// cartão Cores da escala: escolhe, vê a prévia e salva
+const PADRAO_TRAB = ['#1351b4', '#168821', '#0c1b33', '#c4161c'], PADRAO_FOLGA = ['#ffcd07', '#f97316', '#9ae6b4', '#cbd5e1'];
+let cxEsc = {trab: null, folga: null, logo: []};
+function pintaCores(img) {
+  cxEsc = {trab: conta?.cor_marca || null, folga: conta?.cor_folga || null, logo: coresDaLogo(img)};
+  $('#cxDaLogo').hidden = !cxEsc.logo.length; desenhaCores();
+}
+function desenhaCores() {
+  const bolas = (id, chave, padrao) => {
+    const lista = [...new Set([...cxEsc.logo, ...padrao].map(c => c.toLowerCase()))].slice(0, 6), atual = (cxEsc[chave] || padrao[0]).toLowerCase();
+    const extra = lista.includes(atual) ? '' : `<button type="button" role="radio" aria-checked="true" aria-label="Cor ${atual}" data-c="${atual}" style="background:${atual}"></button>`;
+    $(id).innerHTML = lista.map(c => `<button type="button" role="radio" aria-checked="${c === atual}" aria-label="Cor ${c}" data-c="${c}" style="background:${c}"></button>`).join('') + extra
+      + `<label class="cx-mais" title="Outra cor"><span>+</span><input type="color" value="${atual}" aria-label="Escolher outra cor"></label>`;
+    $(id).querySelectorAll('button').forEach(b => b.onclick = () => { cxEsc[chave] = b.dataset.c === padrao[0] ? null : b.dataset.c; desenhaCores(); });
+    $(id).querySelector('input').oninput = e => { cxEsc[chave] = e.target.value; desenhaCores(); };
+  };
+  bolas('#cxTrab', 'trab', PADRAO_TRAB); bolas('#cxFolga', 'folga', PADRAO_FOLGA);
+  const [tf, tt] = corTrabalho(cxEsc.trab), [ff, ft] = corFolga(cxEsc.folga), img = logoCache.img;
+  const cel = c => c === 'F' ? `<span class="c" style="background:${ff};color:${ft};font-weight:800">FOLGA</span>` : `<span class="c" style="background:${tf};color:${tt}">Trab.</span>`;
+  const linhas = [['Ana', 'TTFTT'], ['Bruno', 'FTTTT'], ['Carla', 'TTTFT']];
+  $('#cxPrev').innerHTML = `<div class="cx-topo" style="border-color:${cxEsc.trab || '#d5dce6'}">${img ? `<img src="${img.src}" alt="">` : `<span class="cx-marca" style="${cxEsc.trab ? `background:${escuroDe(cxEsc.trab)}` : ''}">Sua escala</span>`}<b>${esc(nomeVisao?.() || '')}</b></div>
+    <div class="cx-tab"><span></span>${['Seg', 'Ter', 'Qua', 'Qui', 'Sex'].map(d => `<span class="d">${d}</span>`).join('')}
+    ${linhas.map(([n, l]) => `<span class="n">${n}</span>${[...l].map(cel).join('')}`).join('')}</div>`;
+  const mudou = (cxEsc.trab || null) !== (conta?.cor_marca || null) || (cxEsc.folga || null) !== (conta?.cor_folga || null);
+  $('#cxSalvar').disabled = !mudou; $('#cxSalvar').textContent = mudou ? 'Salvar cores' : 'Cores salvas';
+  $('#cxPadrao').hidden = !cxEsc.trab && !cxEsc.folga;
+}
+async function salvaCor(cor, folga) {
+  try { const r = await api('/api/empresa/cor', {method: 'PUT', body: {cor, folga}}); conta.cor_marca = r.cor_marca; conta.cor_folga = r.cor_folga;
+    cxEsc.trab = r.cor_marca; cxEsc.folga = r.cor_folga; desenhaCores(); toast(cor || folga ? 'Cores salvas. A escala já sai com elas.' : 'Voltou às cores padrão.'); }
   catch (err) { $('#emLogoErro').textContent = err.message; }
 }
-$('#emCor').onchange = e => salvaCor(e.target.value);
-$('#emCorPadrao').onclick = () => salvaCor(null);
-$('#emCorLogo').onclick = async () => {
-  const img = await logoEmpresa(), c = img && corDaLogo(img);
-  if (!c) { $('#emLogoErro').textContent = 'Não achamos uma cor na logo. Escolha no quadradinho ao lado.'; return; }
-  salvaCor(c);
-};
+$('#cxSalvar').onclick = () => salvaCor(cxEsc.trab, cxEsc.folga);
+$('#cxPadrao').onclick = () => { cxEsc.trab = cxEsc.folga = null; desenhaCores(); };
 $('#emLogoArq').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; $('#emLogoErro').textContent = '';
   if (!f) return;
@@ -1485,8 +1510,7 @@ $('#emLogoArq').onchange = async e => {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.erro || 'Não foi possível salvar a logomarca.');
     conta.logo_em = j.logo_em; await pintaLogoEmpresa();
-    const sug = !conta.cor_marca && corDaLogo(await logoEmpresa());
-    if (sug) await salvaCor(sug); else toast('Logomarca salva. Ela já sai na impressão, no PDF e na imagem.');
+    toast('Logomarca salva. Escolha abaixo as cores da escala: as da sua logo já aparecem primeiro.');
   } catch (err) { $('#emLogoErro').textContent = err.message; }
 };
 $('#emLogoTirar').onclick = async () => {
