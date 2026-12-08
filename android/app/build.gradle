@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+// Chave de assinatura fica FORA do repositório: caminho em ANDROID_ASSINATURA (arquivo .properties com
+// storeFile, storePassword, keyAlias, keyPassword).
+def assin = new Properties()
+def arqAssin = System.getenv('ANDROID_ASSINATURA') ? file(System.getenv('ANDROID_ASSINATURA')) : null
+if (arqAssin?.exists()) arqAssin.withInputStream { assin.load(it) }
+
+android {
+    namespace 'com.suaescala5x2.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.suaescala5x2.app'
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        upload {
+            if (assin.storeFile) {
+                storeFile file(assin.storeFile); storePassword assin.storePassword
+                keyAlias assin.keyAlias; keyPassword assin.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; if (assin.storeFile) signingConfig signingConfigs.upload }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
