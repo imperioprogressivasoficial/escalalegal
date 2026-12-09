@@ -284,6 +284,20 @@
         }
       }
 
+      // folga fixa não atendida: registra em ajustes, sem mudar a grade.
+      // Um dia fixo só chega aqui como 'T' se foi filtrado (dia fechado/ausência)
+      // ou cortado pela cota de folgas — nos dois casos a pessoa trabalha no dia
+      // da folga fixa e isso não pode sumir em silêncio.
+      for (let f = 0; f < n; f++) {
+        if (e12(f)) continue;
+        for (const d of [...new Set(funcionarios[f].fixo || [])]) {
+          if (!abertos[d] || semana[f][d] !== 'T') continue;
+          if (ajustes.some(a => a.semana === s && a.funcionario === f && (a.no_lugar_de || []).includes(d))) continue;
+          ajustes.push({ semana: s, funcionario: f, nome: funcionarios[f].nome, dia: d,
+            texto: `Semana ${s + 1}: ${funcionarios[f].nome} trabalha em ${DIAS[d]}, dia da folga fixa, porque não coube outra folga nesta semana.` });
+        }
+      }
+
       for (let f = 0; f < n; f++) {
         if (e12(f)) { seguidos[f] = 0; domingosTrabalhados[f] = 0; continue; }
         let c = seguidos[f], pior = c;
