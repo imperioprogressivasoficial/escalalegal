@@ -242,6 +242,11 @@ alter table funcionarios add column if not exists saida text;
 alter table funcionarios add column if not exists intervalo_min int;
 alter table funcionarios add column if not exists folga_pref jsonb not null default '[]'::jsonb;
 alter table escalas add column if not exists ajustes jsonb not null default '[]'::jsonb;
+-- A1: o que muda a escala no snapshot (mínimo da função que não pode faltar e segmento da unidade)
+alter table escalas add column if not exists criticas jsonb;
+alter table escalas add column if not exists setor text;
+-- A3: trocas manuais de célula, para o refazer reaplicar em vez de apagar
+alter table escalas add column if not exists overrides jsonb not null default '[]'::jsonb;
 
 -- ---------- v9: materiais extras (order bumps do checkout: Kit RH, Calculadora, Plaquinhas) ----------
 -- um registro por e-mail e extra; reembolso/chargeback do extra muda só o status dele
