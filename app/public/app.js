@@ -851,6 +851,10 @@ async function telaEscala() {
   window.escalaRecemGerada = false;
   if (r.novos) aviso += `<div class="aviso azul">${plural(r.novos, 'pessoa nova entra', 'pessoas novas entram')} na escala a partir de ${br(soma(semData, 7))}. Esta semana fica como estava.</div>`;
   if (r.refazerAtual && podeEditar()) aviso += `<div class="aviso azul">Você mudou a equipe depois de gerar esta semana. <button type="button" class="btn sec" id="refazAtual">Refazer esta semana</button></div>`;
+  if (r.escala?.ajustes?.length) {
+    const aj = r.escala.ajustes.filter(a => a.semana === semana.semana);
+    if (aj.length) aviso += `<div class="aviso amarelo">${aj.slice(0, 3).map(a => esc(a.texto)).join('<br>')}</div>`;
+  }
   $('#escAviso').innerHTML = aviso;
   if ($('#refazAtual')) $('#refazAtual').onclick = async ev => {
     ev.target.disabled = true;
@@ -1134,6 +1138,7 @@ function folhaFunc(f) {
       if (setorNovo !== setorAntes) toast(`${nomeCurto(body.nome)} mudou de setor.`, async () => {
         await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorAntes}}); await carregaSetores(); semana = null; funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
       });
+      else if ([...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()) { semana = null; toast('Salvo. As próximas semanas vão ser refeitas com a folga nova. A semana em curso continua igual — use "Refazer esta semana" na tela da escala se quiser mudar ela também.'); }
       else toast('Salvo.');
     } catch (err) { if ($('#efErro')) $('#efErro').textContent = err.message; else toast(err.message); }
   };
