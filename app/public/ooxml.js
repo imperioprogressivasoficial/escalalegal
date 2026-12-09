@@ -1,6 +1,10 @@
 // Sua Escala 5x2 — Word (.docx) e PowerPoint (.pptx) da escala, montados à mão (sem biblioteca), no navegador e no Node.
 // Entrada (dados): { empresa, unidade, periodo, semanas: [{ titulo, dias: ['Seg 16/11', ...], feriados: [bool x7],
 //   linhas: [{ nome, cels: [{ txt, tipo }] }], total: ['4 (mín. 2)', ...] }] }  — tipo: 'T' trabalha, 'F' folga, 'A' ausência, 'X' fechado
+// arquivosDocxTexto(doc): documento Word genérico a partir de blocos
+//   { titulo, subtitulo, rodape?, blocos: [{t:'p'|'item'|'clausula'|'tabela'|'assinaturas'|'quebra'|'nota', ...}] }
+//   Usado pelas Plaquinhas/Kit RH personalizados: o texto vem dos dados da conta logada, nunca
+//   de um cliente específico embutido no código. Texto com **negrito** vira run em negrito.
 (function (root) {
   const esc = t => String(t ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   const COR = { T: ['E8F0FB', '1351B4'], F: ['FFCD07', '4A3A00'], A: ['ECE7FB', '4B2A9A'], X: ['F3F5F8', '9AA3B2'] };
@@ -8,13 +12,19 @@
   const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const RODAPE = 'Escala dentro da EC 141/2026 · Sua Escala 5x2';
 
+  // ---------------- Word: blocos básicos (usados por arquivosDocx e por arquivosDocxTexto) ----------------
+  const run = (txt, { b, cor, tam } = {}) => `<w:r><w:rPr>${b ? '<w:b/>' : ''}${cor ? `<w:color w:val="${cor}"/>` : ''}${tam ? `<w:sz w:val="${tam}"/>` : ''}<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr><w:t xml:space="preserve">${esc(txt)}</w:t></w:r>`;
+  // texto com **trechos em negrito** (o resto normal); quebras de linha viram <w:br/>
+  const runs = (txt, { cor, tam } = {}) => String(txt ?? '').split(/(\*\*[^*]+\*\*)/g).filter(Boolean).flatMap(p => {
+    if (p.startsWith('**') && p.endsWith('**') && p.length > 4) return [run(p.slice(2, -2), { b: true, cor, tam })];
+    return p.split('\n').flatMap((l, i) => (i ? ['<w:r><w:br/></w:r>', run(l, { cor, tam })] : [run(l, { cor, tam })]));
+  }).join('');
+  const par = (conteudo, { centro, antes = 0, depois = 80 } = {}) => `<w:p><w:pPr><w:spacing w:before="${antes}" w:after="${depois}"/>${centro ? '<w:jc w:val="center"/>' : ''}</w:pPr>${conteudo}</w:p>`;
+  const cel = (txt, larg, { fundo, cor, b, centro = true } = {}) => `<w:tc><w:tcPr><w:tcW w:w="${larg}" w:type="dxa"/>${fundo ? `<w:shd w:val="clear" w:color="auto" w:fill="${fundo}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${par(run(txt, { b, cor, tam: 18 }), { centro, depois: 0 })}</w:tc>`;
+  const borda = s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="DFE3EA"/>`;
+
   // ---------------- Word ----------------
   function arquivosDocx(d) {
-    const W = 'w';
-    const run = (txt, { b, cor, tam } = {}) => `<w:r><w:rPr>${b ? '<w:b/>' : ''}${cor ? `<w:color w:val="${cor}"/>` : ''}${tam ? `<w:sz w:val="${tam}"/>` : ''}<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr><w:t xml:space="preserve">${esc(txt)}</w:t></w:r>`;
-    const par = (conteudo, { centro, antes = 0, depois = 80 } = {}) => `<w:p><w:pPr><w:spacing w:before="${antes}" w:after="${depois}"/>${centro ? '<w:jc w:val="center"/>' : ''}</w:pPr>${conteudo}</w:p>`;
-    const cel = (txt, larg, { fundo, cor, b, centro = true } = {}) => `<w:tc><w:tcPr><w:tcW w:w="${larg}" w:type="dxa"/>${fundo ? `<w:shd w:val="clear" w:color="auto" w:fill="${fundo}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${par(run(txt, { b, cor, tam: 18 }), { centro, depois: 0 })}</w:tc>`;
-    const borda = s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="DFE3EA"/>`;
     const blocos = d.semanas.map((s, i) => {
       const larg = [2800, ...Array(7).fill(1750)];
       const cab = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cel('Colaborador', larg[0], { b: true, centro: false })}${s.dias.map((t, k) => cel(t + (s.feriados[k] ? ' · feriado' : ''), larg[k + 1], { b: true, cor: s.feriados[k] ? '8A5A00' : '0C1B33' })).join('')}</w:tr>`;
@@ -30,6 +40,48 @@
     const doc = `${XML}<w:document xmlns:w="${NS}/wordprocessingml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><w:body>${blocos}
       <w:sectPr><w:footerReference w:type="default" r:id="rId1"/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const rodape = `${XML}<w:ftr xmlns:w="${NS}/wordprocessingml/2006/main">${par(run(RODAPE, { tam: 16, cor: '566173' }), { centro: true, depois: 0 })}</w:ftr>`;
+    return [
+      { nome: '[Content_Types].xml', texto: `${XML}<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>` },
+      { nome: '_rels/.rels', texto: `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>` },
+      { nome: 'word/_rels/document.xml.rels', texto: `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>` },
+      { nome: 'word/document.xml', texto: doc },
+      { nome: 'word/footer1.xml', texto: rodape },
+    ];
+  }
+
+  // ---------------- Word genérico (Kit RH / documentos personalizados) ----------------
+  // Blocos: {t:'p', texto} · {t:'item', texto} · {t:'clausula', titulo, paras:[texto]} ·
+  // {t:'tabela', cab:[], linhas:[[]], larguras:[]} · {t:'assinaturas', pares:[[nome, papel]]} ·
+  // {t:'quebra'} · {t:'nota', texto}. Retrato A4 (o .docx da escala continua em paisagem).
+  function arquivosDocxTexto(d) {
+    const tabela = b => {
+      const larg = b.larguras || b.cab.map(() => Math.floor(9000 / b.cab.length));
+      const cab = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${b.cab.map((t, k) => cel(t, larg[k], { b: true, centro: false, fundo: '1351B4', cor: 'FFFFFF' })).join('')}</w:tr>`;
+      const corpo = (b.linhas || []).map((l, i) => `<w:tr>${l.map((t, k) => cel(t, larg[k], { centro: false, fundo: i % 2 ? 'F4F7FC' : undefined })).join('')}</w:tr>`).join('');
+      return `<w:tbl><w:tblPr><w:tblW w:w="${larg.reduce((a, x) => a + x, 0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(borda).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${larg.map(x => `<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${cab}${corpo}</w:tbl>`;
+    };
+    const assinaturas = b => b.pares.map(([nome, papel]) => [
+      par(run('______________________________________', { cor: '566173' }), { antes: 320, depois: 0 }),
+      par(runs(`**${nome}**`, { tam: 20 }), { depois: 0 }),
+      par(runs(papel, { cor: '566173', tam: 18 }), { depois: 120 }),
+    ].join('')).join('');
+    const corpo = (d.blocos || []).map(b => {
+      if (b.t === 'p') return par(runs(b.texto, { tam: 22 }), { depois: 140 });
+      if (b.t === 'item') return par(run('•  ', { cor: '1351B4', b: true }) + runs(b.texto, { tam: 22 }), { depois: 80 });
+      if (b.t === 'clausula') return par(runs(`**${b.titulo}**`, { tam: 22, cor: '0C1B33' }), { antes: 200, depois: 60 }) + (b.paras || []).map(p => par(runs(p, { tam: 22 }), { depois: 120 })).join('');
+      if (b.t === 'tabela') return tabela(b) + par('', { depois: 80 });
+      if (b.t === 'assinaturas') return assinaturas(b);
+      if (b.t === 'quebra') return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+      if (b.t === 'nota') return par(runs(b.texto, { tam: 18, cor: '566173' }), { antes: 120, depois: 120 });
+      return '';
+    }).join('');
+    const rodapeTxt = d.rodape || 'Modelo de referência. Confira com o seu contador ou advogado antes de assinar.';
+    const doc = `${XML}<w:document xmlns:w="${NS}/wordprocessingml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><w:body>`
+      + par(runs(`**${d.titulo}**`, { tam: 36, cor: '0C1B33' }), { depois: 40 })
+      + (d.subtitulo ? par(runs(d.subtitulo, { tam: 22, cor: '566173' }), { depois: 200 }) : '')
+      + corpo
+      + `<w:sectPr><w:footerReference w:type="default" r:id="rId1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const rodape = `${XML}<w:ftr xmlns:w="${NS}/wordprocessingml/2006/main">${par(run(rodapeTxt, { tam: 16, cor: '566173' }), { centro: true, depois: 0 })}</w:ftr>`;
     return [
       { nome: '[Content_Types].xml', texto: `${XML}<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>` },
       { nome: '_rels/.rels', texto: `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>` },
@@ -113,7 +165,7 @@
     return saida;
   }
 
-  const api = { arquivosDocx, arquivosPptx, zipBytes, crc32 };
+  const api = { arquivosDocx, arquivosDocxTexto, arquivosPptx, zipBytes, crc32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Ooxml = api;
 })(typeof window !== 'undefined' ? window : globalThis);
