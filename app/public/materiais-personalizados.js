@@ -1,13 +1,14 @@
 // Sua Escala 5x2 — Plaquinhas e Kit RH já personalizados, no navegador, sem biblioteca nova.
 // Geração 100% no aparelho, com os dados da CONTA LOGADA:
-//   GET /api/empresa (razão social, CNPJ, endereço, cidade, responsável...),
+//   GET /api/empresa (razão social, CNPJ, endereço, cidade, responsável, testemunhas...),
 //   GET /api/equipes (unidades, horários, dias abertos),
-//   GET /api/equipes/:id/funcionarios (nome, cargo, matrícula, admissão, entrada, saída, intervalo),
+//   GET /api/equipes/:id/funcionarios (nome, cargo, matrícula, admissão, entrada, saída, intervalo, CPF, salário),
 //   GET /api/equipes/:id/semana (a escala da semana em curso).
 // NENHUM nome, CNPJ, setor ou escala de cliente específico está embutido aqui: quando um
 // cliente novo compra a plaquinha ou o Kit RH, ele baixa os documentos com os dados que ELE
-// cadastrou na conta dele. O que o app não guarda (CPF e salário do funcionário, testemunhas)
-// aparece marcado como [PREENCHER: ...] no documento, nunca inventado.
+// cadastrou na conta dele. CPF, salário e testemunhas também têm campo no app (editáveis em
+// "Seus materiais" > "Conferir e editar os dados"); só aparece [PREENCHER: ...] no documento
+// quando o dado ainda não foi cadastrado — nunca inventado.
 // Reutiliza o que já existe: canvasDaEscala/desenhaBloco/pdfDeJpegs/jpgBlob (exportar.js),
 // Ooxml.arquivosDocxTexto (ooxml.js) e a logo/cores da empresa (logoEmpresa/corMarca).
 // Uso: window.MateriaisPersonalizados.baixarPlaquinha('quadro'|'folga'|'horario'|'clientes'|'todas')
@@ -33,6 +34,27 @@
   const segundaDa = iso => { const d = new Date(iso + 'T12:00:00Z'); return somaDias(iso, -((d.getUTCDay() + 6) % 7)); };
   const fmtHora = h => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '')); return m ? `${+m[1]}h${m[2] === '00' ? '' : m[2]}` : String(h || ''); };
   const mascaraCnpj = c => { const n = String(c || '').replace(/\D/g, ''); return n.length === 14 ? n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : String(c || ''); };
+  // CPF e salário agora têm campo no app (editáveis em "Seus materiais" > "Conferir e editar os dados"):
+  // o documento só marca [PREENCHER: ...] quando o dado ainda não foi cadastrado — nunca inventado.
+  const limpaCpf = v => String(v || '').replace(/\D/g, '');
+  const validaCpf = v => limpaCpf(v).length === 11;
+  const mascaraCpf = c => { const n = limpaCpf(c); return n.length === 11 ? n.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(c || ''); };
+  const parseSalario = v => { if (v == null || v === '') return null; let t = String(v).replace(/[^\d.,-]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Math.round(+t * 100) / 100; return Number.isFinite(n) && n > 0 && n <= 10000000 ? n : null; };
+  const formataSalario = v => { const n = parseSalario(v); return n == null ? '' : n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  // corpo do PUT /api/funcionarios/:fid a partir do cadastro atual + o que foi editado (puro, testável)
+  function corpoFuncionario(orig, ed) {
+    const o = orig || {}, e = ed || {};
+    const pega = k => (e[k] === undefined ? o[k] : e[k]);
+    return {
+      nome: pega('nome'), cargo: pega('cargo') || '', matricula: pega('matricula') || '', admissao: pega('admissao') || null,
+      telefone: pega('telefone') || '', sexo: pega('sexo') || null, entrada: pega('entrada') || null, saida: pega('saida') || null,
+      intervalo_min: pega('intervalo_min') == null || pega('intervalo_min') === '' ? null : +pega('intervalo_min'),
+      folga_fixa: Array.isArray(pega('folga_fixa')) ? pega('folga_fixa') : (o.folga_fixa || []),
+      folga_pref: Array.isArray(pega('folga_pref')) ? pega('folga_pref') : (o.folga_pref || []),
+      dias_semana: pega('dias_semana') || 5, regime: pega('regime') || '5x2', plantao_inicio: pega('plantao_inicio') || null,
+      cpf: limpaCpf(pega('cpf')) || null, salario_mensal: parseSalario(pega('salario_mensal')),
+    };
+  }
   const intervaloTxt = f => { const m = +f.intervalo_min || 0; return m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : '1 hora'; };
   const folgasTxt = f => { const dias = (f.folga_fixa || []).map(d => DIAS_LONGO[d]).filter(Boolean); return dias.length ? dias.join(' e ') : 'em escala de revezamento'; };
   const diaSemanaTxt = (inicio, d) => `${DIAS_CURTO[d]} ${dm(somaDias(inicio, d))}`;
@@ -64,6 +86,8 @@
         endereco: empresa.endereco || '', cidade: empresa.cidade || '', uf: empresa.uf || '', cep: empresa.cep || '',
         telefone: empresa.telefone || '', responsavel: empresa.responsavel || '', responsavelCargo: empresa.responsavel_cargo || '',
         segmento: empresa.segmento || '',
+        testemunha1Nome: empresa.testemunha1_nome || '', testemunha1Cpf: empresa.testemunha1_cpf || '',
+        testemunha2Nome: empresa.testemunha2_nome || '', testemunha2Cpf: empresa.testemunha2_cpf || '',
       },
       unidade: unidade ? { id: unidade.id, nome: unidade.nome || '', setor: unidade.setor || '', abertos: unidade.abertos || [], abre: unidade.abre || '', fecha: unidade.fecha || '', horasDia: +unidade.horas_dia || 8 } : null,
       semana, funcionarios,
@@ -83,12 +107,15 @@
     if (!tem(d.empresa.responsavelCargo)) f.push('Cargo do responsável — cadastrar em Dados da empresa');
     if (d.unidade && (!tem(d.unidade.abre) || !tem(d.unidade.fecha))) f.push('Horário de funcionamento — cadastrar em Funcionamento da unidade');
     const semMat = d.funcionarios.filter(x => !tem(x.matricula)).length;
-    if (semMat) f.push(`${semMat} ${semMat === 1 ? 'funcionário sem' : 'funcionários sem'} matrícula — cadastrar em Colaboradores`);
+    if (semMat) f.push(`${semMat} ${semMat === 1 ? 'funcionário sem' : 'funcionários sem'} matrícula — editar em "Conferir e editar os dados"`);
     const semAdm = d.funcionarios.filter(x => !tem(x.admissao)).length;
-    if (semAdm) f.push(`${semAdm} ${semAdm === 1 ? 'funcionário sem' : 'funcionários sem'} data de admissão — cadastrar em Colaboradores`);
-    f.push('CPF de cada funcionário — não há campo no app; complete no documento');
-    f.push('Salário mensal — não há campo no app; complete no documento');
-    f.push('Testemunhas (nome e CPF) — complete no documento');
+    if (semAdm) f.push(`${semAdm} ${semAdm === 1 ? 'funcionário sem' : 'funcionários sem'} data de admissão — editar em "Conferir e editar os dados"`);
+    const semCpf = d.funcionarios.filter(x => !tem(x.cpf)).length;
+    if (semCpf) f.push(`${semCpf} ${semCpf === 1 ? 'funcionário sem' : 'funcionários sem'} CPF — editar em "Conferir e editar os dados"`);
+    const semSal = d.funcionarios.filter(x => x.salario_mensal == null || +x.salario_mensal <= 0).length;
+    if (semSal) f.push(`${semSal} ${semSal === 1 ? 'funcionário sem' : 'funcionários sem'} salário mensal — editar em "Conferir e editar os dados"`);
+    const semTest = [!tem(d.empresa.testemunha1Nome) || !tem(d.empresa.testemunha1Cpf), !tem(d.empresa.testemunha2Nome) || !tem(d.empresa.testemunha2Cpf)].filter(Boolean).length;
+    if (semTest) f.push(`${semTest === 2 ? 'Testemunhas' : 'Uma testemunha'} sem nome ou CPF — editar em "Conferir e editar os dados"`);
     return f;
   }
   async function resumoFaltando() { try { return (await carregaDados()).faltando; } catch { return []; } }
@@ -260,7 +287,8 @@
     return {
       nome: f.nome || '', cargo: f.cargo || FALTA('cargo'), matricula: f.matricula || '',
       admissao: f.admissao ? br(f.admissao) : FALTA('data de admissão'),
-      cpf: FALTA('CPF'), salario: FALTA('salário mensal'),
+      cpf: f.cpf ? mascaraCpf(f.cpf) : FALTA('CPF'),
+      salario: f.salario_mensal ? formataSalario(f.salario_mensal) : FALTA('salário mensal'),
       entrada: entrada ? fmtHora(entrada) : FALTA('horário de entrada'), saida: saida ? fmtHora(saida) : FALTA('horário de saída'),
       intervalo: intervaloTxt(f), horasDia: dados.unidade ? dados.unidade.horasDia : 8,
       folgas: folgasTxt(f),
@@ -268,13 +296,24 @@
   }
   function cabecalhoEmpresa(dados) {
     const e = dados.empresa;
+    const test = (nome, cpf) => ({ nome: tem(nome) ? nome : FALTA('nome da testemunha'), cpf: tem(cpf) ? mascaraCpf(cpf) : FALTA('CPF') });
     return {
       razao: campo(e.razao, 'razão social'), cnpj: e.cnpj ? mascaraCnpj(e.cnpj) : FALTA('CNPJ'),
       endereco: campo(e.endereco, 'endereço completo'),
       cidade: campo(e.cidade, 'cidade'), uf: e.uf || FALTA('UF'),
       responsavel: campo(e.responsavel, 'nome do responsável'), cargoResp: campo(e.responsavelCargo, 'cargo do responsável'),
       telefone: e.telefone || FALTA('telefone'),
+      testemunha1: test(e.testemunha1Nome, e.testemunha1Cpf), testemunha2: test(e.testemunha2Nome, e.testemunha2Cpf),
     };
+  }
+  // resumo curto do que vai para o documento (mostrado na tela antes de baixar, para conferir sem baixar)
+  function resumoPreview(dados) {
+    if (!dados) return '';
+    const e = dados.empresa.fantasia || dados.empresa.razao || 'Sua empresa';
+    const u = dados.unidade ? `${dados.unidade.nome || 'Unidade'}${dados.unidade.abre && dados.unidade.fecha ? ` (${fmtHora(dados.unidade.abre)}–${fmtHora(dados.unidade.fecha)})` : ''}` : 'Sem unidade';
+    const n = dados.funcionarios.length;
+    const sem = dados.semana ? ` · semana de ${br(dados.semana.inicio)} a ${br(somaDias(dados.semana.inicio, 6))}` : '';
+    return `${e} · ${u} · ${n} ${n === 1 ? 'funcionário' : 'funcionários'}${sem}`;
   }
   function docTermoAditivo(dados, f) {
     const e = cabecalhoEmpresa(dados), p = dadosEmpregado(dados, f), inicio = br(dados.inicioJornada);
@@ -288,7 +327,7 @@
       { t: 'clausula', titulo: 'Cláusula 5ª - Horas extras e feriados', paras: ['O trabalho além da jornada prevista neste termo será pago como hora extra, com adicional mínimo de 50% (cinquenta por cento), ou compensado por banco de horas, quando houver acordo de compensação firmado na forma do art. 59 da CLT.', 'O trabalho em feriado será pago em dobro, salvo se a EMPREGADORA conceder outra folga (Lei 605/1949, art. 9º).'] },
       { t: 'clausula', titulo: 'Cláusula 6ª - Convenção coletiva', paras: ['Prevalecem as regras da convenção ou do acordo coletivo da categoria que sejam compatíveis com a Constituição Federal. Cláusulas que contrariem a Emenda Constitucional nº 141/2026 deixam de valer.'] },
       { t: 'clausula', titulo: 'Cláusula 7ª - Demais condições', paras: ['Todas as demais cláusulas e condições do contrato de trabalho continuam valendo, sem alteração. As partes declaram que leram e entenderam este termo e o assinam em 2 (duas) vias de igual teor, na presença das testemunhas abaixo.'] },
-      { t: 'assinaturas', pares: [[e.razao, 'EMPREGADORA'], [p.nome, 'EMPREGADO(A)'], [FALTA('nome da testemunha 1'), 'CPF: ' + FALTA('CPF')], [FALTA('nome da testemunha 2'), 'CPF: ' + FALTA('CPF')]] },
+      { t: 'assinaturas', pares: [[e.razao, 'EMPREGADORA'], [p.nome, 'EMPREGADO(A)'], [e.testemunha1.nome, 'CPF: ' + e.testemunha1.cpf], [e.testemunha2.nome, 'CPF: ' + e.testemunha2.cpf]] },
     ];
     return { titulo: 'Termo aditivo ao contrato de trabalho', subtitulo: `Alteração da jornada: da escala 6x1 para a escala 5x2 — ${p.nome}`, blocos };
   }
@@ -333,7 +372,7 @@
       { t: 'clausula', titulo: 'Cláusula 6ª - Controle e extrato', paras: ['As horas de crédito e de débito serão registradas no controle de ponto. Todo mês a EMPREGADORA entregará ao(à) EMPREGADO(A) o extrato do banco de horas, com o saldo do período, que poderá ser conferido e assinado.'] },
       { t: 'clausula', titulo: 'Cláusula 7ª - Fim do contrato', paras: ['Se o contrato de trabalho terminar antes da compensação de todas as horas, as horas a favor do(a) EMPREGADO(A) serão pagas como hora extra, calculadas sobre o salário da data da rescisão (CLT, art. 59, § 3º).'] },
       { t: 'clausula', titulo: 'Cláusula 8ª - Vigência', paras: [`Este acordo vale de ${inicio} a ${br(somaDias(dados.inicioJornada, 180))}, no prazo máximo de 6 (seis) meses, e pode ser renovado por escrito. Qualquer das partes pode encerrá-lo por escrito, com a compensação ou o pagamento do saldo existente.`] },
-      { t: 'assinaturas', pares: [[e.razao, 'EMPREGADORA'], [p.nome, 'EMPREGADO(A)'], [FALTA('nome da testemunha 1'), 'CPF: ' + FALTA('CPF')], [FALTA('nome da testemunha 2'), 'CPF: ' + FALTA('CPF')]] },
+      { t: 'assinaturas', pares: [[e.razao, 'EMPREGADORA'], [p.nome, 'EMPREGADO(A)'], [e.testemunha1.nome, 'CPF: ' + e.testemunha1.cpf], [e.testemunha2.nome, 'CPF: ' + e.testemunha2.cpf]] },
       { t: 'quebra' },
       { t: 'p', texto: '**EXTRATO MENSAL DO BANCO DE HORAS**' },
       { t: 'p', texto: `Empregado(a): ${p.nome}   ·   Mês de referência: [PREENCHER: mês/ano]` },
@@ -452,7 +491,7 @@
     avisoBaixado();
   }
 
-  const apiPublica = { carregaDados, listaFaltando, resumoFaltando, baixarPlaquinha, baixarKitRh, docTermoAditivo, docComunicado, docBancoHoras, docAvisoEmpregados, canvasFolhaPonto, folguistasDeHoje, FALTA, campo };
+  const apiPublica = { carregaDados, listaFaltando, resumoFaltando, resumoPreview, baixarPlaquinha, baixarKitRh, docTermoAditivo, docComunicado, docBancoHoras, docAvisoEmpregados, canvasFolhaPonto, folguistasDeHoje, FALTA, campo, limpaCpf, mascaraCpf, validaCpf, parseSalario, formataSalario, corpoFuncionario };
   if (typeof module !== 'undefined' && module.exports) module.exports = apiPublica;
   else root.MateriaisPersonalizados = apiPublica;
 })(typeof window !== 'undefined' ? window : globalThis);
