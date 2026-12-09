@@ -112,6 +112,9 @@ create index if not exists emails_pendentes_idx on emails (proxima_em) where env
 alter table funcionarios add column if not exists matricula text;
 alter table funcionarios add column if not exists admissao date;
 alter table funcionarios add column if not exists telefone text;
+-- v11: CPF e salário do funcionário (para o Kit RH sair preenchido; editável dentro do app, em "Seus materiais")
+alter table funcionarios add column if not exists cpf text;
+alter table funcionarios add column if not exists salario_mensal numeric(12,2);
 
 -- pessoas com acesso à empresa (conta) de outro usuário: gestor (edita) ou contador (consulta e relatórios)
 create table if not exists membros (
@@ -219,6 +222,11 @@ alter table empresa_config add column if not exists responsavel_cargo text;
 alter table empresa_config add column if not exists cep text;
 alter table empresa_config add column if not exists endereco text;
 alter table empresa_config add column if not exists sem_cnpj boolean not null default false;
+-- v11: testemunhas dos documentos do Kit RH (editáveis dentro do app, em "Seus materiais")
+alter table empresa_config add column if not exists testemunha1_nome text;
+alter table empresa_config add column if not exists testemunha1_cpf text;
+alter table empresa_config add column if not exists testemunha2_nome text;
+alter table empresa_config add column if not exists testemunha2_cpf text;
 alter table empresa_config add column if not exists funcionarios_qtd int;
 alter table empresa_config add column if not exists unidades_qtd int;
 alter table empresa_config add column if not exists como_conheceu text;
