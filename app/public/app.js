@@ -829,6 +829,12 @@ function tituloSemana(seg, dias = 6) {
   const fim = soma(seg, dias), a = new Date(seg + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
   return a.getMonth() === b.getMonth() ? `${a.getDate()} a ${b.getDate()} de ${MES[b.getMonth()]}` : `${a.getDate()} de ${MES[a.getMonth()].slice(0, 3)} a ${b.getDate()} de ${MES[b.getMonth()].slice(0, 3)}`;
 }
+// M6: mostra os ajustes (folga fixa não atendida, lei do domingo) — os 3 primeiros à vista
+// e o resto dentro de "e mais N ajustes", para nenhum aviso sumir.
+function htmlAjustes(aj, max = 3) {
+  const vis = aj.slice(0, max), resto = aj.slice(max);
+  return `<div class="aviso amarelo">${vis.map(a => esc(a.texto)).join('<br>')}${resto.length ? `<details><summary>e mais ${resto.length} ${resto.length === 1 ? 'ajuste' : 'ajustes'}</summary>${resto.map(a => esc(a.texto)).join('<br>')}</details>` : ''}</div>`;
+}
 async function telaEscala() {
   if (!atual) {
     $('#escAviso').innerHTML = ''; $('.sem-nav').classList.add('hide');
@@ -851,14 +857,17 @@ async function telaEscala() {
   window.escalaRecemGerada = false;
   if (r.novos) aviso += `<div class="aviso azul">${plural(r.novos, 'pessoa nova entra', 'pessoas novas entram')} na escala a partir de ${br(soma(semData, 7))}. Esta semana fica como estava.</div>`;
   if (r.refazerAtual && podeEditar()) aviso += `<div class="aviso azul">Você mudou a equipe depois de gerar esta semana. <button type="button" class="btn sec" id="refazAtual">Refazer esta semana</button></div>`;
+  // M1: semana futura desatualizada que não foi refeita sozinha também oferece o botão
+  if (r.refazerFuturo && podeEditar()) aviso += `<div class="aviso azul">Você mudou a equipe depois de gerar esta semana. <button type="button" class="btn sec" id="refazAtual">Refazer esta semana</button></div>`;
+  if (r.avisoRefazer) aviso += `<div class="aviso amarelo">Não consegui refazer esta semana sozinho: ${esc(r.avisoRefazer)}</div>`;
   if (r.escala?.ajustes?.length) {
     const aj = r.escala.ajustes.filter(a => a.semana === semana.semana);
-    if (aj.length) aviso += `<div class="aviso amarelo">${aj.slice(0, 3).map(a => esc(a.texto)).join('<br>')}</div>`;
+    if (aj.length) aviso += htmlAjustes(aj);
   }
   $('#escAviso').innerHTML = aviso;
   if ($('#refazAtual')) $('#refazAtual').onclick = async ev => {
     ev.target.disabled = true;
-    try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, atual: true}}); toast(x.refeito ? 'Semana refeita.' : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }
+    try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, atual: true}}); toast(x.refeito ? 'Semana refeita.' + (x.overrides ? ` ${plural(x.overrides, 'ajuste manual foi mantido', 'ajustes manuais foram mantidos')}.` : '') : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }
     catch (err) { toast(err.message); ev.target.disabled = false; }
   };
   if (!r.escala) {
@@ -893,7 +902,7 @@ async function desenhaMes() {
   const sems = await carregaPeriodo();
   if (!sems.length) { $('#escCorpo').innerHTML = '<div class="vazio"><h2>Ainda não há escala neste período</h2></div>'; return; }
   $('#escCorpo').innerHTML = `${chipsSetor()}${LEG_SEM}${sems.map(w => `<h3 class="mes-sem">Semana de ${dm(w.inicio)} a ${dm(fimSemana(w))}</h3>${gradeSemana(w, false)}`).join('')}
-    <div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">Publicar escala</button></div>${htmlPrejuizo(resumoPeriodo(sems))}`;
+    <div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">Publicar escala</button></div>${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   $('#btnExportar').onclick = () => folhaExportar();
   ligaChipsSetor(desenhaMes);
 }
@@ -966,13 +975,13 @@ function folhaAnalise() {
 }
 async function trocaCelulas(pares, msg, desfazendo) {
   const eid = semana.escala.id, sem = semana.semana;
-  const troca = async () => { let dados; for (const [f, d] of pares) dados = (await api(`/api/escalas/${eid}`, {method: 'PATCH', body: {semana: sem, funcionario: f, dia: d}})).dados; return dados; };
+  const troca = async () => { let r; for (const [f, d] of pares) r = (await api(`/api/escalas/${eid}`, {method: 'PATCH', body: {semana: sem, funcionario: f, dia: d}})); return r; };
   try {
-    const dados = await troca();
-    if (semana?.escala?.id === eid) { semana.escala.dados = dados; $('#escAviso').innerHTML = ''; }
+    const r = await troca();
+    if (semana?.escala?.id === eid) { semana.escala.dados = r.dados; if (Array.isArray(r.ajustes)) semana.escala.ajustes = r.ajustes; $('#escAviso').innerHTML = ''; }
     fechaFolha(); if (location.hash.startsWith('#escala')) desenhaSemana();
     // a troca é o próprio inverso: trocar de novo as mesmas células volta como estava
-    if (!desfazendo) toast(msg, async () => { const d = await troca(); if (semana?.escala?.id === eid) { semana.escala.dados = d; desenhaSemana(); } });
+    if (!desfazendo) toast(msg, async () => { const d = await troca(); if (semana?.escala?.id === eid) { semana.escala.dados = d.dados; if (Array.isArray(d.ajustes)) semana.escala.ajustes = d.ajustes; desenhaSemana(); } });
   } catch (err) { toast(err.message); }
 }
 function folhaPessoaDia(f, d) {
@@ -1049,7 +1058,8 @@ async function salvaOcorrencia(body, msg, elErro) {
     const oc = await api('/api/ocorrencias', {method: 'POST', body});
     const r = await refazPorOcorrencia(body);
     fechaFolha(); toast(msg + (r.refeito ? ' A escala das próximas semanas foi refeita.' : ''), async () => {
-      await api(`/api/ocorrencias/${oc.id}`, {method: 'DELETE'}); await refazPorOcorrencia(body); recarregaOcorrencia();
+      // M5: o servidor já regenera ao apagar a ocorrência; o front só refaz se ele não conseguiu.
+      const del = await api(`/api/ocorrencias/${oc.id}`, {method: 'DELETE'}); if (!del.refeito) await refazPorOcorrencia(body); if (del.aviso) toast(del.aviso); recarregaOcorrencia();
     });
     recarregaOcorrencia();
   } catch (err) { if (elErro) elErro.textContent = err.message; else toast(err.message); }
@@ -1061,7 +1071,7 @@ function telaPessoas() {
   const fs = seg(atual.setor).funcoes;
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, f.regime === '12x36' ? '12x36' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, f.regime === '12x36' ? '12x36' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -1075,7 +1085,7 @@ $('#formAdd').onsubmit = async e => {
   try {
     const [novo] = await api(`/api/equipes/${atual.id}/funcionarios`, {method: 'POST', body: [{nome, cargo: ''}]});
     $('#addNome').value = ''; funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
-    toast(`${nomeCurto(nome)} entrou na equipe. Aparece na escala a partir de ${br(soma(segundaDe(hojeIso()), 7))}.`, async () => {
+    toast(`${nomeCurto(nome)} entrou na equipe. Aparece na escala a partir de ${br(soma(segundaDe(hojeIso()), 7))}. Para incluir já nesta semana, abra a escala e toque em "Refazer esta semana".`, async () => {
       await api(`/api/funcionarios/${novo.id}`, {method: 'DELETE'}); funcs = funcs.filter(x => x.id !== novo.id); semana = null; telaPessoas();
     });
   } catch (err) { toast(err.message); }
@@ -1095,6 +1105,9 @@ function folhaFunc(f) {
     <label for="efAlm">Almoço (intervalo)</label><select id="efAlm">${opcoesAlmoco(f.intervalo_min)}</select>
     <p class="dica" id="efJornada" style="margin-top:4px" aria-live="polite"></p>
     <div id="efFixaBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
+    <div id="efPrefBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido)</label><div class="dias-chip" id="efPref"></div>
+      <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
+    <div id="efDiasBox" ${f.regime === '12x36' ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
       <label for="efMat">Matrícula</label><input id="efMat" value="${esc(f.matricula || '')}">
       <div class="lado"><div><label for="efAdm">Admissão</label><input id="efAdm" type="date" value="${f.admissao ? String(f.admissao).slice(0, 10) : ''}"></div><div><label for="efTel">WhatsApp</label><input id="efTel" inputmode="tel" value="${esc(f.telefone || '')}"></div></div>
@@ -1102,9 +1115,14 @@ function folhaFunc(f) {
     <p class="erro" id="efErro"></p>
     <button class="btn cheio" id="efSalvar">Salvar</button>
     <button class="btn cheio perigo" id="efTirar" style="margin-top:8px">Tirar ${esc(nomeCurto(f.nome))} da equipe</button>`);
+  const pref = [...(f.folga_pref || [])];
   const chips = () => {
-    $('#efFixa').innerHTML = DIAS.map((d, i) => `<button type="button" data-d="${i}" class="${fixa.includes(i) ? 'on' : ''}">${d}</button>`).join('');
-    $$('#efFixa button').forEach(b => b.onclick = () => { const d = +b.dataset.d, i = fixa.indexOf(d); if (i >= 0) fixa.splice(i, 1); else { if (fixa.length >= 2) fixa.shift(); fixa.push(d); } chips(); });
+    // B5: dia em que a unidade fecha não pode ser folga fixa nem preferida — a pessoa já folga ali
+    const btn = (d, i, on) => `<button type="button" data-d="${i}" class="${on ? 'on' : ''}" ${atual.abertos[i] ? '' : 'disabled title="A unidade fecha neste dia"'}>${d}</button>`;
+    $('#efFixa').innerHTML = DIAS.map((d, i) => btn(d, i, fixa.includes(i))).join('');
+    $$('#efFixa button').forEach(b => b.onclick = () => { const d = +b.dataset.d, i = fixa.indexOf(d); if (i >= 0) fixa.splice(i, 1); else { if (fixa.length >= 2) fixa.shift(); fixa.push(d); const pi = pref.indexOf(d); if (pi >= 0) pref.splice(pi, 1); } chips(); });
+    $('#efPref').innerHTML = DIAS.map((d, i) => btn(d, i, pref.includes(i))).join('');
+    $$('#efPref button').forEach(b => b.onclick = () => { const d = +b.dataset.d, i = pref.indexOf(d); if (i >= 0) pref.splice(i, 1); else { const fi = fixa.indexOf(d); if (fi >= 0) fixa.splice(fi, 1); pref.push(d); } chips(); });
   };
   chips();
   // quem já está no 12x36 nos mesmos dias: dois plantonistas no mesmo dia deixam o outro dia descoberto
@@ -1121,13 +1139,15 @@ function folhaFunc(f) {
     $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia · ${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
   };
   ['#efEnt', '#efSai', '#efAlm'].forEach(k => { $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); contaJornada();
-  $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; parPlantao(); };
+  $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const body = {regime, plantao_inicio: regime === '12x36' ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: regime === '12x36' ? [] : fixa,
+      folga_pref: regime === '12x36' ? [] : pref, dias_semana: regime === '12x36' ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
       sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
     const mudou = (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
+      || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana
       || (f.regime || '5x2') !== regime || (regime === '12x36' && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;
     const setorNovo = $('#efSetor') ? +$('#efSetor').value || null : f.setor_id ?? null, setorAntes = f.setor_id ?? null;
@@ -1135,10 +1155,17 @@ function folhaFunc(f) {
       await api(`/api/funcionarios/${f.id}`, {method: 'PUT', body});
       if (setorNovo !== setorAntes) { await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorNovo}}); await carregaSetores(); semana = null; }
       fechaFolha(); funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
-      if (setorNovo !== setorAntes) toast(`${nomeCurto(body.nome)} mudou de setor.`, async () => {
+      // M4: setor e folga podem mudar no mesmo salvar — os dois avisos aparecem, num só toast.
+      // E o refazer das próximas semanas só acontece quando cada semana for aberta, não na hora.
+      const avisos = [];
+      if (setorNovo !== setorAntes) avisos.push(`${nomeCurto(body.nome)} mudou de setor.`);
+      if ([...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join() || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana) {
+        semana = null;
+        avisos.push('As próximas semanas vão ser refeitas com a folga nova quando você abrir cada uma. A semana em curso continua igual — use "Refazer esta semana" na tela da escala se quiser mudar ela também.');
+      }
+      if (avisos.length) toast(avisos.join(' '), setorNovo !== setorAntes ? async () => {
         await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorAntes}}); await carregaSetores(); semana = null; funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
-      });
-      else if ([...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()) { semana = null; toast('Salvo. As próximas semanas vão ser refeitas com a folga nova. A semana em curso continua igual — use "Refazer esta semana" na tela da escala se quiser mudar ela também.'); }
+      } : undefined);
       else toast('Salvo.');
     } catch (err) { if ($('#efErro')) $('#efErro').textContent = err.message; else toast(err.message); }
   };
@@ -1297,7 +1324,8 @@ async function telaOcorrencias() {
   $$('[data-del-oc]').forEach(b => b.onclick = async () => {
     const o = lista.find(x => String(x.id) === b.dataset.delOc);
     try {
-      await api(`/api/ocorrencias/${o.id}`, {method: 'DELETE'}); await refazPorOcorrencia(o); telaOcorrencias();
+      // M5: o servidor já regenera as semanas ao apagar; o front só refaz se ele não conseguiu.
+      const del = await api(`/api/ocorrencias/${o.id}`, {method: 'DELETE'}); if (!del.refeito) await refazPorOcorrencia(o); if (del.aviso) toast(del.aviso); telaOcorrencias();
       const volta = {funcionario_id: o.funcionario_id, equipe_id: o.equipe_id, tipo: o.tipo, inicio: String(o.inicio).slice(0, 10), fim: String(o.fim).slice(0, 10), horas: o.horas ?? undefined, obs: o.obs || undefined};
       toast(`${ROTULO[o.tipo]} de ${nomeCurto(o.funcionario)} apagad${['falta', 'ferias'].includes(o.tipo) ? 'a' : 'o'}.`, async () => { await api('/api/ocorrencias', {method: 'POST', body: volta}); await refazPorOcorrencia(volta); telaOcorrencias(); });
     } catch (err) { toast(err.message); }
