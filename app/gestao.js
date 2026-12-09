@@ -202,12 +202,16 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const fixos = v => [...new Set((Array.isArray(v) ? v : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d < 7))].slice(0, 2);
   const sexoValido = v => (['F', 'M'].includes(String(v || '').toUpperCase()) ? String(v).toUpperCase() : null);
   const horaFunc = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
+  // CPF: só os 11 números; salário: número com 2 casas (vem do campo editável em "Seus materiais")
+  const cpfLimpo = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? d : null; };
+  const salarioNum = v => { if (v == null || v === '') return null; let t = String(v).replace(/[^\d.,-]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Math.round(+t * 100) / 100; return Number.isFinite(n) && n > 0 && n <= 10000000 ? n : null; };
   const dadosFunc = f => ({
     nome: limpa(f.nome, 60), cargo: limpa(f.cargo, 60), folga_fixa: fixos(f.folga_fixa),
     // folga preferida ("prefiro folgar"): dias de preferência, nunca os mesmos da folga fixa
     folga_pref: fixosDias(f.folga_pref).filter(d => !fixos(f.folga_fixa).includes(d)),
     dias_semana: Math.max(1, Math.min(5, Math.round(+f.dias_semana) || 5)),
     matricula: limpa(f.matricula, 30) || null, admissao: dataValida(f.admissao), telefone: limpa(f.telefone, 20).replace(/\D/g, '') || null,
+    cpf: cpfLimpo(f.cpf), salario_mensal: salarioNum(f.salario_mensal),
     sexo: sexoValido(f.sexo), entrada: horaFunc(f.entrada), saida: horaFunc(f.saida),
     intervalo_min: f.intervalo_min == null || f.intervalo_min === '' ? null : Math.max(0, Math.min(240, Math.round(+f.intervalo_min) || 0)),
     regime: f.regime === '12x36' ? '12x36' : '5x2', plantao_inicio: f.regime === '12x36' ? dataValida(f.plantao_inicio) || hojeBR() : null,
@@ -226,9 +230,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (!lista.length) return res.status(400).json({ erro: 'Informe o nome do funcionário.' });
     const { rows: n } = await q('select count(*)::int c from funcionarios where equipe_id=$1 and ativo', [req.equipe.id]);
     if (n[0].c + lista.length > 200) return res.status(400).json({ erro: 'Limite de 200 funcionários por equipe.' });
-    const { rows } = await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, matricula, admissao, telefone, sexo)
-      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.matricula, x.admissao, x.telefone, x.sexo
-      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, matricula text, admissao date, telefone text, sexo text) returning *`,
+    const { rows } = await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, matricula, admissao, telefone, sexo, cpf, salario_mensal)
+      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.matricula, x.admissao, x.telefone, x.sexo, x.cpf, x.salario_mensal
+      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, matricula text, admissao date, telefone text, sexo text, cpf text, salario_mensal numeric) returning *`,
     [req.equipe.id, JSON.stringify(lista.map(dadosFunc))]);
     auditar(req, `Cadastrou ${rows.length === 1 ? rows[0].nome : rows.length + ' funcionários'} em ${req.equipe.nome}`);
     res.json(rows);
@@ -236,6 +240,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   app.put('/api/funcionarios/:fid', LE, erro(async (req, res) => {
     const b = req.body || {};
     if (!limpa(b.nome)) return res.status(400).json({ erro: 'Informe o nome do funcionário.' });
+    if (b.cpf && String(b.cpf).replace(/\D/g, '').length !== 11) return res.status(400).json({ erro: 'O CPF precisa ter 11 números.' });
+    if (b.salario_mensal !== undefined && b.salario_mensal !== '' && b.salario_mensal !== null && !(+b.salario_mensal > 0 && +b.salario_mensal <= 10000000)) return res.status(400).json({ erro: 'O salário mensal precisa ser um valor maior que zero.' });
     const f = dadosFunc(b);
     // folga fixa e folga preferida nunca dividem o mesmo dia: ao mudar uma, limpa o dia na outra.
     // Se o pedido só traz uma delas, usa o valor atual da outra (lido do banco) para filtrar.
@@ -251,11 +257,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       sexo=case when $9 then $10 else f.sexo end, entrada=case when $11 then $12 else f.entrada end, saida=case when $11 then $13 else f.saida end,
       regime=case when $14 then $15 else f.regime end, plantao_inicio=case when $14 then $16::date else f.plantao_inicio end,
       intervalo_min=case when $17 then $18::int else f.intervalo_min end,
-      folga_pref=case when $19 then $20::jsonb else f.folga_pref end, dias_semana=case when $21 then $22::int else f.dias_semana end
+      folga_pref=case when $19 then $20::jsonb else f.folga_pref end, dias_semana=case when $21 then $22::int else f.dias_semana end,
+      cpf=case when $23 then $24 else f.cpf end, salario_mensal=case when $25 then $26::numeric else f.salario_mensal end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
-      'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana]);
+      'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
+      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     auditar(req, `Editou o cadastro de ${f.nome}`);
     res.json(rows[0]);
@@ -699,13 +707,17 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       feriados_locais: c.feriados_locais || [], portes: PORTES, ufs: UFS,
       sem_cnpj: !!c.sem_cnpj, telefone: c.telefone || '', responsavel: c.responsavel || '', responsavel_cargo: c.responsavel_cargo || '',
       cep: c.cep || '', endereco: c.endereco || '', segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || null, unidades_qtd: c.unidades_qtd || null,
-      como_conheceu: c.como_conheceu || '', como_conheceu_outro: c.como_conheceu_outro || '', cadastro_em: c.cadastro_em || null });
+      como_conheceu: c.como_conheceu || '', como_conheceu_outro: c.como_conheceu_outro || '', cadastro_em: c.cadastro_em || null,
+      testemunha1_nome: c.testemunha1_nome || '', testemunha1_cpf: c.testemunha1_cpf || '', testemunha2_nome: c.testemunha2_nome || '', testemunha2_cpf: c.testemunha2_cpf || '' });
   }));
   const validaEmpresa = (b, atual = {}) => {
     const cnpj = Cadastro.soCnpj(b.cnpj ?? atual.cnpj);
     if (cnpj && cnpj.length !== 14) return { erro: 'CNPJ precisa ter 14 caracteres.' };
     if (cnpj && !Cadastro.cnpjValido(cnpj)) return { erro: 'Esse CNPJ não confere. Veja se algum número ficou trocado.' };
     const txt = (k, max) => (b[k] === undefined ? atual[k] : limpa(b[k], max)) || null;
+    const cpfT = k => { const d = String(b[k] === undefined ? atual[k] || '' : b[k] || '').replace(/\D/g, ''); return d.length === 11 ? d : null; };
+    const cpfBruto = k => String(b[k] || '').replace(/\D/g, '');
+    if ((cpfBruto('testemunha1_cpf') && !cpfT('testemunha1_cpf')) || (cpfBruto('testemunha2_cpf') && !cpfT('testemunha2_cpf'))) return { erro: 'O CPF da testemunha precisa ter 11 números.' };
     const num = (k, max) => { const v = b[k] === undefined ? atual[k] : Math.round(+b[k]); return v >= 1 && v <= max ? v : null; };
     const locais = [...new Set((Array.isArray(b.feriados_locais) ? b.feriados_locais : String(b.feriados_locais || '').split(/[\s,;]+/))
       .map(x => { const m = /^(\d{1,2})\/(\d{1,2})$/.exec(String(x).trim()) || /^(\d{2})-(\d{2})$/.exec(String(x).trim()); if (!m) return null;
@@ -722,10 +734,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       funcionarios_qtd: num('funcionarios_qtd', 100000), unidades_qtd: num('unidades_qtd', 1000),
       como_conheceu: Cadastro.ORIGENS[b.como_conheceu] ? b.como_conheceu : (atual.como_conheceu || null), como_conheceu_outro: txt('como_conheceu_outro', 80),
       sem_cnpj: b.sem_cnpj === undefined ? !!atual.sem_cnpj : !!b.sem_cnpj && !cnpj,
+      testemunha1_nome: txt('testemunha1_nome', 80), testemunha1_cpf: cpfT('testemunha1_cpf'),
+      testemunha2_nome: txt('testemunha2_nome', 80), testemunha2_cpf: cpfT('testemunha2_cpf'),
     };
   };
   const CAMPOS = ['razao_social', 'cnpj', 'porte', 'uf', 'cidade', 'feriados_locais', 'telefone', 'responsavel', 'responsavel_cargo', 'cep', 'endereco',
-    'segmento', 'funcionarios_qtd', 'unidades_qtd', 'como_conheceu', 'como_conheceu_outro', 'sem_cnpj'];
+    'segmento', 'funcionarios_qtd', 'unidades_qtd', 'como_conheceu', 'como_conheceu_outro', 'sem_cnpj',
+    'testemunha1_nome', 'testemunha1_cpf', 'testemunha2_nome', 'testemunha2_cpf'];
   async function salvaEmpresa(contaId, v, concluir = false) {
     await q(`insert into empresa_config (conta_id, ${CAMPOS.join(', ')}, cadastro_em) values ($1, ${CAMPOS.map((_, i) => '$' + (i + 2)).join(', ')}, ${concluir ? 'now()' : 'null'})
       on conflict (conta_id) do update set ${CAMPOS.map(k => `${k}=excluded.${k}`).join(', ')}, atualizado_em=now()
