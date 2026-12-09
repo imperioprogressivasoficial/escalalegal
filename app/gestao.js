@@ -104,6 +104,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const fid = escala.funcionarios[f]?.id, data = somaDias(escala.inicio, s * 7 + d);
       const oc = fid && mapa.get(fid + '|' + data);
       if (oc && escala.abertos[d]) return oc;
+      // ocorrência apagada: o certo é regenerar (o DELETE /api/ocorrencias já regenera no
+      // servidor). Este 'T' só vale como último recurso, quando a regeneração não foi possível
+      // (ex.: mês fechado) — nesse caso o dia volta a aparecer como trabalho até reabrir.
       return COD_AUSENCIA.has(c) ? 'T' : c; // ocorrência apagada: volta a trabalhar
     })));
     return { ...escala, dados };
@@ -177,15 +180,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const e = validaEquipe(req.body || {});
     const { rows: n } = await q('select count(*)::int c from equipes where usuario_id=$1', [req.conta.id]);
     if (n[0].c >= 300) return res.status(400).json({ erro: 'Limite de 300 unidades por empresa. Crie outra empresa em Mais.' });
-    const { rows } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, feriados_config) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *',
-      [req.conta.id, e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config)]);
+    const { rows } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, feriados_config, funcoes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *',
+      [req.conta.id, e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes)]);
     auditar(req, `Criou a unidade ${e.nome}`);
     res.json(rows[0]);
   }));
   app.put('/api/equipes/:id', LE, minhaEquipe, erro(async (req, res) => {
     const e = validaEquipe({ ...req.equipe, ...req.body });
-    const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9 where id=$10 returning *',
-      [e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), req.equipe.id]);
+    const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9, funcoes=$10 where id=$11 returning *',
+      [e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes), req.equipe.id]);
     auditar(req, `Alterou o funcionamento da unidade ${e.nome}`);
     res.json(rows[0]);
   }));
@@ -201,6 +204,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const horaFunc = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
   const dadosFunc = f => ({
     nome: limpa(f.nome, 60), cargo: limpa(f.cargo, 60), folga_fixa: fixos(f.folga_fixa),
+    // folga preferida ("prefiro folgar"): dias de preferência, nunca os mesmos da folga fixa
+    folga_pref: fixosDias(f.folga_pref).filter(d => !fixos(f.folga_fixa).includes(d)),
+    dias_semana: Math.max(1, Math.min(5, Math.round(+f.dias_semana) || 5)),
     matricula: limpa(f.matricula, 30) || null, admissao: dataValida(f.admissao), telefone: limpa(f.telefone, 20).replace(/\D/g, '') || null,
     sexo: sexoValido(f.sexo), entrada: horaFunc(f.entrada), saida: horaFunc(f.saida),
     intervalo_min: f.intervalo_min == null || f.intervalo_min === '' ? null : Math.max(0, Math.min(240, Math.round(+f.intervalo_min) || 0)),
@@ -220,9 +226,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (!lista.length) return res.status(400).json({ erro: 'Informe o nome do funcionário.' });
     const { rows: n } = await q('select count(*)::int c from funcionarios where equipe_id=$1 and ativo', [req.equipe.id]);
     if (n[0].c + lista.length > 200) return res.status(400).json({ erro: 'Limite de 200 funcionários por equipe.' });
-    const { rows } = await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, matricula, admissao, telefone, sexo)
-      select $1, x.nome, x.cargo, x.folga_fixa, x.matricula, x.admissao, x.telefone, x.sexo
-      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, matricula text, admissao date, telefone text, sexo text) returning *`,
+    const { rows } = await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, matricula, admissao, telefone, sexo)
+      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.matricula, x.admissao, x.telefone, x.sexo
+      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, matricula text, admissao date, telefone text, sexo text) returning *`,
     [req.equipe.id, JSON.stringify(lista.map(dadosFunc))]);
     auditar(req, `Cadastrou ${rows.length === 1 ? rows[0].nome : rows.length + ' funcionários'} em ${req.equipe.nome}`);
     res.json(rows);
@@ -231,14 +237,25 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const b = req.body || {};
     if (!limpa(b.nome)) return res.status(400).json({ erro: 'Informe o nome do funcionário.' });
     const f = dadosFunc(b);
+    // folga fixa e folga preferida nunca dividem o mesmo dia: ao mudar uma, limpa o dia na outra.
+    // Se o pedido só traz uma delas, usa o valor atual da outra (lido do banco) para filtrar.
+    const { rows: atuais } = await q(`select folga_fixa, folga_pref from funcionarios f join equipes e on e.id=f.equipe_id
+      where f.id=$1 and e.usuario_id=$2`, [+req.params.fid || 0, req.conta.id]);
+    if (!atuais[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    const fixaAtual = fixos(atuais[0].folga_fixa), prefAtual = fixosDias(atuais[0].folga_pref);
+    if ('folga_fixa' in b) f.folga_pref = ('folga_pref' in b ? f.folga_pref : prefAtual).filter(d => !f.folga_fixa.includes(d));
+    else if ('folga_pref' in b) f.folga_pref = f.folga_pref.filter(d => !fixaAtual.includes(d));
+    else f.folga_pref = prefAtual.filter(d => !fixaAtual.includes(d));
     // sexo e horário só mudam quando vêm no pedido (quem não manda, não apaga)
     const { rows } = await q(`update funcionarios f set nome=$1, cargo=$2, folga_fixa=$3, matricula=$4, admissao=$5, telefone=$6,
       sexo=case when $9 then $10 else f.sexo end, entrada=case when $11 then $12 else f.entrada end, saida=case when $11 then $13 else f.saida end,
       regime=case when $14 then $15 else f.regime end, plantao_inicio=case when $14 then $16::date else f.plantao_inicio end,
-      intervalo_min=case when $17 then $18::int else f.intervalo_min end
+      intervalo_min=case when $17 then $18::int else f.intervalo_min end,
+      folga_pref=case when $19 then $20::jsonb else f.folga_pref end, dias_semana=case when $21 then $22::int else f.dias_semana end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
-      'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min]);
+      'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
+      'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     auditar(req, `Editou o cadastro de ${f.nome}`);
     res.json(rows[0]);
@@ -279,15 +296,38 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
     const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
       grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio });
-    const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
+    // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
+    // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
+    // quando a pessoa ainda está na equipe, o dia ainda é T/F e não tem ocorrência nele.
+    // Overrides de antes desta correção não foram registrados e não dá para recuperar.
+    const { rows: velhas } = await q(`select overrides from escalas where equipe_id=$1 and inicio <= $2::date
+      and inicio + semanas * 7 > $2::date order by criado_em desc limit 1`, [equipe.id, inicio]);
+    const fim = somaDias(inicio, semanas * 7 - 1);
+    const overrides = (Array.isArray(velhas[0]?.overrides) ? velhas[0].overrides : [])
+      .map(o => ({ fid: +o.fid || 0, data: dataValida(o.data), valor: o.valor === 'F' ? 'F' : 'T' }))
+      .filter(o => o.fid && o.data && o.data >= inicio && o.data <= fim);
+    let reaplicados = 0;
+    for (const o of overrides) {
+      const f = fs.findIndex(x => x.id === o.fid), s = Math.floor(diasEntre(inicio, o.data) / 7), d = diasEntre(inicio, o.data) % 7;
+      if (f < 0 || s < 0 || s >= semanas || !['T', 'F'].includes(r.escala[s][f][d])) continue;
+      if (mapa.get(o.fid + '|' + o.data)) continue; // dia com ocorrência: a ocorrência manda
+      if (r.escala[s][f][d] === o.valor) continue;
+      r.escala[s][f][d] = o.valor; reaplicados++;
+      // o ajuste que dizia que a pessoa trabalha no dia da folga fixa não vale mais se ela agora folga
+      if (o.valor === 'F' && Array.isArray(r.ajustes)) r.ajustes = r.ajustes.filter(a => !(a.semana === s && a.funcionario === f && a.dia === d));
+    }
+    const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados, criticas, setor, overrides)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *`,
     [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(f.regime === '12x36' && { regime: '12x36', plantao: f.plantao }) }))),
       JSON.stringify(equipe.abertos), JSON.stringify(equipe.minimo), JSON.stringify(r.escala), JSON.stringify(r.alertas), JSON.stringify(r.ajustes || []),
-      JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i)))]);
-    auditar(req, `Gerou escala de ${semanas} semana(s) para ${equipe.nome} a partir de ${inicio.split('-').reverse().join('/')}`);
+      JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i))),
+      JSON.stringify(equipe.criticas || []), equipe.setor || null, JSON.stringify(overrides)]);
+    auditar(req, `Gerou escala de ${semanas} semana(s) para ${equipe.nome} a partir de ${inicio.split('-').reverse().join('/')}${reaplicados ? `, mantendo ${reaplicados} ${reaplicados === 1 ? 'ajuste manual' : 'ajustes manuais'}` : ''}`);
     await notificar(req.conta.id, { tipo: 'escala', titulo: `Escala de ${equipe.nome} gerada`, texto: `${semanas} ${semanas === 1 ? 'semana' : 'semanas'} a partir de ${br(inicio)}, dentro da lei.`,
       link: 'escala', chave: `escala:${equipe.id}:${hojeBR()}` });
-    return (await escalasComOcorrencias(rows))[0];
+    const nova = (await escalasComOcorrencias(rows))[0];
+    nova.overrides_aplicados = reaplicados;
+    return nova;
   }
   // feriados em que a unidade fecha no período (dias contados a partir do início)
   async function feriadosFechadosDe(contaId, equipe, inicio, semanas) {
@@ -319,23 +359,28 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
     const ferEsperado = escala ? (await feriadosFechadosDe(req.conta.id, eq, escala.inicio, escala.semanas)).map(i => somaDias(escala.inicio, i)) : [];
     const desatualizada = escala && (
-      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5]).sort((a, b) => a[0] - b[0]),
-        fs.map(f => [f.id, f.setor_id ?? null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5]).sort((a, b) => a[0] - b[0]))
+      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5]).sort((a, b) => a[0] - b[0]),
+        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5]).sort((a, b) => a[0] - b[0]))
       || !igual(escala.feriados || [], ferEsperado)
       || !igual(escala.setores || [], Setores.assinatura(sets))
-      || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo));
-    let montada = false;
+      || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo)
+      // A1: o que muda a escala também é o mínimo da função que não pode faltar e o segmento.
+      // Escalas antigas não têm esses campos no snapshot: comparam como vazio e disparam o refazer uma vez.
+      || !igual(escala.criticas || [], eq.criticas || []) || (escala.setor ?? null) !== (eq.setor ?? null));
+    let montada = false, avisoRefazer = null;
     // monta: semana sem escala (da atual em diante) ou semana futura desatualizada. A semana em curso nunca é refeita sozinha.
     if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && seg > hoje)) && seg <= somaDias(hoje, 26 * 7)) {
       try { escala = await gerarParaEquipe(req, eq, seg, 4); montada = true; }
-      catch (e) { if (!e.status) throw e; }
+      catch (e) { if (!e.status) throw e; avisoRefazer = e.message; }
     }
     if (escala && !montada) escala = (await escalasComOcorrencias([escala]))[0];
     const semana = escala ? diasEntre(escala.inicio, seg) / 7 : null;
     const motivo = escala ? null : !fs.length ? 'sem_pessoas' : !req.conta.liberado ? 'nao_pago' : seg < segundaDe(hoje) ? 'passado' : 'sem_escala';
     // semana em curso com equipe diferente (regime 12x36, setor, sexo...): não refaz sozinha, mas oferece
     const refazerAtual = !!(escala && !montada && desatualizada && podeMontar && seg <= hoje && seg === segundaDe(hoje));
-    res.json({ inicio: seg, escala, semana, montada, motivo, refazerAtual, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, ...avisoPlano(req) });
+    // M1: semana futura desatualizada que não foi refeita sozinha (mês fechado, por exemplo) também oferece o botão
+    const refazerFuturo = !!(escala && !montada && desatualizada && podeMontar && seg > hoje);
+    res.json({ inicio: seg, escala, semana, montada, motivo, refazerAtual, refazerFuturo, avisoRefazer, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, ...avisoPlano(req) });
   }));
   // refaz as semanas a partir de uma data (depois de lançar férias ou afastamento). Nunca mexe na semana em curso.
   app.post('/api/equipes/:id/refazer', LE, pago, minhaEquipe, limite(30), erro(async (req, res) => {
@@ -345,7 +390,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (seg <= hoje && !req.body?.atual) seg = somaDias(seg, 7);
     if (ate < seg) return res.json({ ok: true, refeito: false });
     const semanas = Math.max(4, Math.min(8, Math.ceil((diasEntre(seg, ate) + 1) / 7)));
-    try { await gerarParaEquipe(req, req.equipe, seg, semanas); res.json({ ok: true, refeito: true, de: seg }); }
+    try { const nova = await gerarParaEquipe(req, req.equipe, seg, semanas); res.json({ ok: true, refeito: true, de: seg, overrides: nova.overrides_aplicados || 0 }); }
     catch (e) { if (e.status) return res.json({ ok: true, refeito: false, aviso: e.message }); throw e; }
   }));
   // ajuste manual de uma célula (trabalha <-> folga)
@@ -371,12 +416,22 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       }
       const novo = d[semana][funcionario][dia] === 'F' ? 'T' : 'F';
       d[semana][funcionario][dia] = novo;
-      await client.query('update escalas set dados=$1 where id=$2', [JSON.stringify(d), esc.id]);
+      // M2: o aviso da folga fixa não pode ficar obsoleto — se a pessoa agora folga no dia,
+      // o ajuste que dizia que ela trabalha ali some junto com a troca.
+      let ajustes = Array.isArray(esc.ajustes) ? esc.ajustes : [];
+      if (novo === 'F') ajustes = ajustes.filter(a => !(a.semana === semana && a.funcionario === funcionario && a.dia === dia));
+      // A3: registra a troca manual para o próximo refazer reaplicá-la em vez de apagá-la.
+      const overrides = (Array.isArray(esc.overrides) ? esc.overrides : [])
+        .filter(o => !(+o.fid === fid && o.data === data));
+      if (fid) overrides.push({ fid, data, valor: novo });
+      await client.query('update escalas set dados=$1, ajustes=$2, overrides=$3 where id=$4',
+        [JSON.stringify(d), JSON.stringify(ajustes), JSON.stringify(overrides), esc.id]);
       await client.query('commit');
       auditar(req, `Ajustou a escala de ${esc.equipe}: ${esc.funcionarios[funcionario]?.nome} ${novo === 'F' ? 'folga' : 'trabalha'} em ${data.split('-').reverse().join('/')}`);
       if (req.conta.papel === 'gestor') await notificar(req.conta.id, { tipo: 'troca', papel: 'dono', titulo: `${req.u.nome} trocou uma folga`,
         texto: `${esc.funcionarios[funcionario]?.nome} ${novo === 'F' ? 'folga' : 'trabalha'} em ${br(data)} (${esc.equipe}).`, link: 'escala' });
-      res.json({ ok: true, dados: (await escalasComOcorrencias([{ ...esc, dados: d }]))[0].dados });
+      const depois = (await escalasComOcorrencias([{ ...esc, dados: d, ajustes }]))[0];
+      res.json({ ok: true, dados: depois.dados, ajustes: depois.ajustes });
     } catch (e) { await client.query('rollback').catch(() => {}); throw e; } finally { client.release(); }
   }));
 
@@ -424,7 +479,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json(rows[0]);
   }));
   app.delete('/api/ocorrencias/:oid', LE, erro(async (req, res) => {
-    const { rows: o } = await q(`select o.inicio, o.fim from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
+    const { rows: o } = await q(`select o.inicio, o.fim, o.tipo, f.id funcionario_id, f.equipe_id from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
       where o.id=$1 and e.usuario_id=$2`, [+req.params.oid || 0, req.conta.id]);
     const travado = o[0] && await mesFechadoEntre(req.conta.id, o[0].inicio, o[0].fim);
     if (travado) return res.status(409).json({ erro: erroFechado(travado) });
@@ -432,7 +487,19 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       where o.id=$1 and f.id=o.funcionario_id and e.id=f.equipe_id and e.usuario_id=$2 returning o.tipo, o.inicio, f.nome`, [+req.params.oid || 0, req.conta.id]);
     if (!rows[0]) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
     auditar(req, `Apagou ${OCORRENCIAS[rows[0].tipo]?.nome.toLowerCase()} de ${rows[0].nome} (${rows[0].inicio.split('-').reverse().join('/')})`);
-    res.json({ ok: true });
+    // M5: apagar férias/atestado não pode "adivinhar" que a pessoa volta a trabalhar naquele dia
+    // (o sobrepor() chutava 'T'). Regenera as semanas afetadas no servidor, como ao lançar.
+    // Se não der para regenerar (mês fechado, por exemplo), avisa — o front tenta de novo.
+    let refeito = false, aviso = null;
+    if (o[0] && o[0].tipo !== 'banco_horas') {
+      const { rows: eqs } = await q('select * from equipes where id=$1 and usuario_id=$2', [o[0].equipe_id, req.conta.id]);
+      if (eqs[0]) {
+        const seg = segundaDe(o[0].inicio), semanas = Math.max(4, Math.min(8, Math.ceil((diasEntre(seg, o[0].fim) + 1) / 7)));
+        try { await gerarParaEquipe(req, eqs[0], seg, semanas); refeito = true; }
+        catch (e) { aviso = e.status ? e.message : null; if (!e.status) throw e; }
+      }
+    }
+    res.json({ ok: true, refeito, aviso });
   }));
 
   // ---------- visão geral (hoje e próximos 7 dias) ----------
