@@ -42,7 +42,32 @@
 .mat-pers-botao:disabled{opacity:.6;cursor:wait}
 .mat-pers-branco{margin:10px 0 0;font-size:.82rem;color:var(--mut,#566173)}
 .mat-faltando{margin:10px 0 0;font-size:.82rem;color:var(--mut,#566173)}
-.mat-faltando b{color:var(--vermelho,#c4161c)}`;
+.mat-faltando b{color:var(--vermelho,#c4161c)}
+.mat-editar{display:inline-block;margin-top:10px;border:0;background:var(--azul,#1351b4);color:#fff;font-weight:800;font-size:.92rem;padding:11px 16px;border-radius:10px;cursor:pointer}
+.mat-editar.sec{background:#fff;color:var(--azul,#1351b4);border:1px solid var(--azul,#1351b4)}
+.mat-resumo{margin:10px 0 0;font-size:.88rem;color:var(--texto,#3d4a5c);background:#fff;border:1px dashed var(--linha,#dfe3ea);border-radius:10px;padding:10px 12px;line-height:1.45}
+.mat-resumo b{color:var(--azul,#1351b4)}
+.mat-calc-nota{margin:0;padding:12px 18px;border-top:1px solid var(--linha,#dfe3ea);background:var(--cinza,#f3f5f8);font-size:.88rem;color:var(--texto,#3d4a5c);line-height:1.5}
+.ed{display:grid;gap:16px}
+.ed h1{margin:0 0 4px;font:800 1.6rem/1.15 var(--display,"Archivo",Arial,sans-serif);color:var(--tinta,#0c1b33)}
+.ed-sec{background:var(--sup,#fff);border:1px solid var(--linha,#dfe3ea);border-radius:14px;padding:16px 18px}
+.ed-sec h3{margin:0 0 4px;font:800 1.1rem/1.2 var(--display,"Archivo",Arial,sans-serif);color:var(--tinta,#0c1b33)}
+.ed-sec p{margin:0 0 12px;color:var(--mut,#566173);font-size:.88rem}
+.ed-grade{display:grid;gap:10px}@media (min-width:640px){.ed-grade{grid-template-columns:1fr 1fr}}
+.ed label{display:block;font-size:.82rem;font-weight:700;color:var(--mut,#566173)}
+.ed input,.ed select{width:100%;padding:10px 12px;border:1px solid var(--linha,#dfe3ea);border-radius:10px;font:inherit;margin-top:4px;box-sizing:border-box;background:#fff;color:var(--tinta,#0c1b33)}
+.ed-func{border-top:1px solid var(--linha,#dfe3ea);padding-top:14px;margin-top:14px}
+.ed-func:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.ed-func b{font-size:1rem;color:var(--tinta,#0c1b33)}
+.ed-dias{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ed-dias button{border:1px solid var(--linha,#dfe3ea);background:#fff;border-radius:99px;padding:7px 11px;font-weight:700;cursor:pointer;color:var(--texto,#3d4a5c)}
+.ed-dias button.on{background:var(--azul,#1351b4);color:#fff;border-color:var(--azul,#1351b4)}
+.ed-dias button:disabled{opacity:.45;cursor:not-allowed}
+.ed-acoes{display:flex;gap:10px;flex-wrap:wrap}
+.ed-erro{color:var(--vermelho,#c4161c);font-weight:700}
+.ed-check{display:flex;gap:8px;flex-wrap:wrap}
+.ed-check label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--texto,#3d4a5c)}
+.ed-check input{width:auto;margin:0}`;
   const QUERO = { kit_rh: 'Quero o Kit RH', calculadora: 'Quero a Calculadora', plaquinhas: 'Quero as Plaquinhas' };
   const CAPA = { kit_rh: 'Kit RH', calculadora: 'Calcu&shy;ladora', plaquinhas: 'Plaqui&shy;nhas' };
   const CAPA_IMG = { kit_rh: 'mat-kit', calculadora: 'mat-calc', plaquinhas: 'mat-placas' };
@@ -54,6 +79,17 @@
   const kb = b => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
   const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
   const contaId = () => { try { return typeof conta !== 'undefined' && conta && conta.id ? conta.id : null; } catch { return null; } };
+  const podeEditarMat = () => { try { return typeof conta === 'undefined' || !conta || conta.papel !== 'contador'; } catch { return true; } };
+  const apiMat = () => (typeof api === 'function' ? api : null);
+  const toastMat = msg => { if (typeof toast === 'function') toast(msg); };
+  // dados da conta (empresa, unidade, funcionários, semana) carregados uma vez por visita à tela
+  let containerMat = null, dadosMatPromise = null;
+  const carregaDadosMat = () => {
+    const MP = window.MateriaisPersonalizados;
+    if (!MP || typeof MP.carregaDados !== 'function') return Promise.reject(new Error('Atualize o app para conferir os dados.'));
+    if (!dadosMatPromise) dadosMatPromise = MP.carregaDados();
+    return dadosMatPromise;
+  };
 
   // ---------- versão já personalizada (dados da conta logada, sem digitar nada) ----------
   // Gera no navegador, na hora do download. Sem o módulo (app desatualizado), só aparece o
@@ -66,10 +102,23 @@
     const p = PERS[extra];
     if (!p || typeof window === 'undefined' || !window.MateriaisPersonalizados) return '';
     const botoes = p.botoes.map(([tipo, rot]) => `<button type="button" class="mat-pers-botao" onclick="baixarPers('${p.grupo}','${tipo}',this)">${rot}</button>`).join('');
+    // Conferir e editar dentro do app: o dado corrigido aqui já sai certo no próximo download.
+    // Nada de baixar para editar no Word/Excel/PowerPoint fora do app.
+    const editar = podeEditarMat() ? `<button type="button" class="mat-editar" onclick="abrirEditorMateriais('${extra}')">Conferir e editar os dados</button>` : '';
     return `<div class="mat-pers"><div class="mat-pers-titulo">Já vem com os dados da sua empresa</div>
       <p class="mat-pers-txt">${p.txt}</p><div class="mat-pers-botoes">${botoes}</div>
+      <p class="mat-resumo" data-resumo="${extra}">Carregando o que vai sair no documento…</p>
+      ${editar}
       <p class="mat-faltando" data-faltando="${extra}"></p>
       <p class="mat-pers-branco">Prefere o modelo em branco? Os arquivos abaixo continuam disponíveis.</p></div>`;
+  }
+  // resumo do que vai para o documento (para conferir sem precisar baixar)
+  async function preencherResumo() {
+    const MP = window.MateriaisPersonalizados;
+    if (!MP || typeof MP.resumoPreview !== 'function') return;
+    let dados;
+    try { dados = await carregaDadosMat(); } catch { return; }
+    document.querySelectorAll('[data-resumo]').forEach(el => { el.innerHTML = `<b>Vai sair assim:</b> ${esc(MP.resumoPreview(dados))}`; });
   }
   window.baixarPers = async function (grupo, tipo, btn) {
     const MP = window.MateriaisPersonalizados;
@@ -87,13 +136,148 @@
     const MP = window.MateriaisPersonalizados;
     if (!MP || typeof MP.resumoFaltando !== 'function') return;
     let faltando;
-    try { faltando = await MP.resumoFaltando(); } catch { return; }
-    const cadastraveis = (faltando || []).filter(x => !x.includes('não há campo no app'));
+    try { faltando = (await carregaDadosMat()).faltando || []; } catch { return; }
     document.querySelectorAll('[data-faltando]').forEach(el => {
-      if (cadastraveis.length) el.innerHTML = `<b>Para ficar completo, falta cadastrar:</b> ${esc(cadastraveis.slice(0, 3).join(' · '))}${cadastraveis.length > 3 ? ' · …' : ''}`;
-      else el.textContent = 'CPF, salário e testemunhas ficam marcados para preencher no documento.';
+      if (faltando.length) el.innerHTML = `<b>Para ficar completo, falta cadastrar:</b> ${esc(faltando.slice(0, 3).join(' · '))}${faltando.length > 3 ? ' · …' : ''}`;
+      else el.textContent = 'Tudo preenchido. O download já sai completo.';
     });
   }
+
+
+  // ---------- editor dos dados dos documentos, DENTRO do app ----------
+  // O usuário confere e corrige aqui: empresa, unidade, funcionários (CPF, salário,
+  // matrícula, admissão, horários, folga fixa) e testemunhas. Depois de salvar, o
+  // próximo download personalizado já sai com o dado corrigido. Nada de baixar para
+  // editar no Word, Excel ou PowerPoint fora do app.
+  const UFS_ED = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+  const DIAS_ED = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+  const DIAS_CURTO_ED = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  let fixasEd = {};
+  const valEd = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  window.edMascaraCpf = function (el) {
+    const d = String(el.value || '').replace(/\D/g, '').slice(0, 11);
+    el.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
+  };
+  window.edTrocaFolga = function (fid, dia, btn) {
+    const lista = fixasEd[fid] || [];
+    const i = lista.indexOf(dia);
+    if (i >= 0) lista.splice(i, 1);
+    else { if (lista.length >= 2) lista.shift(); lista.push(dia); }
+    fixasEd[fid] = lista;
+    btn.closest('.ed-dias').querySelectorAll('button').forEach(b => b.classList.toggle('on', lista.includes(+b.dataset.dia)));
+  };
+  window.abrirEditorMateriais = async function (extra, foco) {
+    const MP = window.MateriaisPersonalizados, apiFn = apiMat();
+    if (!MP || !apiFn || !containerMat) { alert('Atualize o app para editar os dados.'); return; }
+    containerMat.innerHTML = '<div class="mat"><p class="mat-nota">Carregando os dados…</p></div>';
+    let dados;
+    try { dados = await carregaDadosMat(); } catch (e) { containerMat.innerHTML = '<div class="mat"><div class="mat-erro">' + esc(e.message || 'Não deu para carregar os dados.') + '</div></div>'; return; }
+    const e = dados.empresa, u = dados.unidade || {};
+    fixasEd = {};
+    (dados.funcionarios || []).forEach(f => { fixasEd[f.id] = [...(f.folga_fixa || [])]; });
+    const campo = (id, rot, valor, tipo, extra) => `<div><label for="${id}">${rot}</label><input id="${id}" type="${tipo || 'text'}" value="${esc(valor ?? '')}" ${extra || ''}></div>`;
+    const funcBloco = f => {
+      const sal = f.salario_mensal ? MP.formataSalario(f.salario_mensal) : '';
+      const chips = DIAS_CURTO_ED.map((d, i) => `<button type="button" data-dia="${i}" class="${(f.folga_fixa || []).includes(i) ? 'on' : ''}" ${u.abertos && !u.abertos[i] ? 'disabled title="A unidade fecha neste dia"' : ''} onclick="edTrocaFolga(${f.id},${i},this)">${d}</button>`).join('');
+      return `<div class="ed-func" data-fid="${f.id}"><b>${esc(f.nome || 'Sem nome')}</b>
+        <div class="ed-grade" style="margin-top:10px">
+          ${campo('f-' + f.id + '-nome', 'Nome', f.nome)}
+          ${campo('f-' + f.id + '-cargo', 'Cargo / função', f.cargo)}
+          ${campo('f-' + f.id + '-mat', 'Matrícula', f.matricula)}
+          ${campo('f-' + f.id + '-adm', 'Admissão', f.admissao ? String(f.admissao).slice(0, 10) : '', 'date')}
+          ${campo('f-' + f.id + '-ent', 'Entrada', f.entrada || '', 'time')}
+          ${campo('f-' + f.id + '-sai', 'Saída', f.saida || '', 'time')}
+          <div><label for="f-${f.id}-alm">Almoço (intervalo)</label><select id="f-${f.id}-alm">${[[0, 'Sem intervalo'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora'], [90, '1 hora e 30'], [120, '2 horas']].map(([v, r]) => `<option value="${v}" ${(+f.intervalo_min || 0) === v ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+          ${campo('f-' + f.id + '-cpf', 'CPF', f.cpf ? MP.mascaraCpf(f.cpf) : '', 'text', 'data-cpf oninput="edMascaraCpf(this)" inputmode="numeric" placeholder="000.000.000-00"')}
+          ${campo('f-' + f.id + '-sal', 'Salário mensal (R$)', sal, 'text', 'inputmode="decimal" placeholder="Ex.: 2.500,00"')}
+        </div>
+        <label style="margin-top:10px">Folga fixa (só se vocês combinaram — no máximo 2 dias)</label>
+        <div class="ed-dias">${chips}</div>
+        <p class="mat-nota" style="margin-top:8px">Dias de preferência e jornada: edite em Colaboradores, na tela da equipe.</p>
+      </div>`;
+    };
+    containerMat.innerHTML = `<div class="ed">
+      <div><h1>Conferir e editar os dados</h1><p class="mat-nota">O que você mudar aqui já vai certo no próximo download — plaquinha ou Kit RH. Nada sai do app, não precisa baixar para editar no Word ou no Excel.</p></div>
+      <section class="ed-sec"><h3>Empresa</h3><p>Vai no cabeçalho dos documentos e no quadro da escala.</p><div class="ed-grade">
+        ${campo('ed-nome', 'Nome da empresa (como aparece)', e.fantasia)}
+        ${campo('ed-razao', 'Razão social', e.razao)}
+        ${campo('ed-cnpj', 'CNPJ', e.cnpj ? String(e.cnpj).replace(/\D/g, '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : '', 'text', 'inputmode="numeric" placeholder="00.000.000/0000-00"')}
+        ${campo('ed-end', 'Endereço', e.endereco)}
+        ${campo('ed-cidade', 'Cidade', e.cidade)}
+        <div><label for="ed-uf">Estado</label><select id="ed-uf"><option value="">—</option>${UFS_ED.map(x => `<option ${e.uf === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        ${campo('ed-cep', 'CEP', e.cep, 'text', 'inputmode="numeric"')}
+        ${campo('ed-tel', 'Telefone / WhatsApp', e.telefone, 'tel')}
+        ${campo('ed-resp', 'Responsável', e.responsavel)}
+        ${campo('ed-cargoresp', 'Cargo do responsável', e.responsavelCargo)}
+      </div></section>
+      <section class="ed-sec"><h3>Unidade — ${esc(u.nome || 'sem unidade')}</h3><p>Horário e dias que aparecem na plaquinha de funcionamento e no quadro da semana.</p><div class="ed-grade">
+        ${campo('ed-unome', 'Nome da unidade', u.nome)}
+        ${campo('ed-abre', 'Abre às', u.abre || '', 'time')}
+        ${campo('ed-fecha', 'Fecha às', u.fecha || '', 'time')}
+        ${campo('ed-horas', 'Horas por dia', u.horasDia || 8, 'number', 'min="1" max="12"')}
+      </div>
+      <label style="margin-top:10px">Dias em que abre</label>
+      <div class="ed-check">${DIAS_ED.map((d, i) => `<label><input type="checkbox" id="ed-dia-${i}" ${u.abertos && u.abertos[i] ? 'checked' : ''}> ${d}</label>`).join('')}</div></section>
+      <section class="ed-sec" id="ed-sec-func"><h3>Funcionários (${(dados.funcionarios || []).length})</h3><p>Nome, cargo, matrícula, admissão, horários, CPF e salário — é o que vai no termo, no banco de horas e na folha de ponto.</p>
+        ${(dados.funcionarios || []).length ? dados.funcionarios.map(funcBloco).join('') : '<p class="mat-nota">Nenhum funcionário nesta unidade ainda. Cadastre na tela de Colaboradores.</p>'}</section>
+      <section class="ed-sec"><h3>Testemunhas</h3><p>Assinam o termo aditivo e o acordo de banco de horas, junto com a empresa e o funcionário.</p><div class="ed-grade">
+        ${campo('ed-t1-nome', 'Testemunha 1 — nome', e.testemunha1Nome)}
+        ${campo('ed-t1-cpf', 'Testemunha 1 — CPF', e.testemunha1Cpf ? MP.mascaraCpf(e.testemunha1Cpf) : '', 'text', 'data-cpf oninput="edMascaraCpf(this)" inputmode="numeric" placeholder="000.000.000-00"')}
+        ${campo('ed-t2-nome', 'Testemunha 2 — nome', e.testemunha2Nome)}
+        ${campo('ed-t2-cpf', 'Testemunha 2 — CPF', e.testemunha2Cpf ? MP.mascaraCpf(e.testemunha2Cpf) : '', 'text', 'data-cpf oninput="edMascaraCpf(this)" inputmode="numeric" placeholder="000.000.000-00"')}
+      </div></section>
+      <p class="ed-erro" id="ed-erro"></p>
+      <div class="ed-acoes">
+        <button type="button" class="mat-editar" id="ed-salvar" onclick="salvarEditorMateriais()">Salvar e voltar para Seus materiais</button>
+        <button type="button" class="mat-editar sec" onclick="voltarMateriais()">Voltar sem salvar</button>
+      </div>
+      <p class="mat-nota">Depois de salvar, baixe de novo: o documento já sai com os dados corrigidos.</p>
+    </div>`;
+    if (foco === 'funcionarios') { const s = document.getElementById('ed-sec-func'); if (s) s.scrollIntoView(); }
+    window._dadosEditor = dados;
+  };
+  window.voltarMateriais = function () { dadosMatPromise = null; if (containerMat) renderizarMateriais(containerMat); };
+  window.salvarEditorMateriais = async function () {
+    const MP = window.MateriaisPersonalizados, apiFn = apiMat(), dados = window._dadosEditor;
+    const erroEl = document.getElementById('ed-erro');
+    const falha = msg => { if (erroEl) erroEl.textContent = msg; const b = document.getElementById('ed-salvar'); if (b) { b.disabled = false; b.textContent = 'Salvar e voltar para Seus materiais'; } };
+    const b = document.getElementById('ed-salvar'); if (b) { b.disabled = true; b.textContent = 'Salvando…'; }
+    if (!MP || !apiFn || !dados) return falha('Não deu para salvar. Abra de novo.');
+    // valida CPF e salário antes de mandar (o servidor valida de novo)
+    const cpfs = [['ed-t1-cpf', 'da testemunha 1'], ['ed-t2-cpf', 'da testemunha 2']];
+    for (const [id, quem] of cpfs) { const v = valEd(id); if (v && !MP.validaCpf(v)) return falha('O CPF ' + quem + ' precisa ter 11 números.'); }
+    for (const f of dados.funcionarios || []) {
+      const cpf = valEd('f-' + f.id + '-cpf'), sal = valEd('f-' + f.id + '-sal');
+      if (cpf && !MP.validaCpf(cpf)) return falha('O CPF de ' + (f.nome || 'um funcionário') + ' precisa ter 11 números.');
+      if (sal && MP.parseSalario(sal) == null) return falha('O salário de ' + (f.nome || 'um funcionário') + ' precisa ser um valor maior que zero.');
+    }
+    const erros = [];
+    const cnpj = valEd('ed-cnpj').replace(/\D/g, '');
+    try {
+      await apiFn('/api/empresa', { method: 'PUT', body: { nome: valEd('ed-nome'), razao_social: valEd('ed-razao'), cnpj, endereco: valEd('ed-end'), cidade: valEd('ed-cidade'), uf: valEd('ed-uf'), cep: valEd('ed-cep'), telefone: valEd('ed-tel'), responsavel: valEd('ed-resp'), responsavel_cargo: valEd('ed-cargoresp'), sem_cnpj: !cnpj, testemunha1_nome: valEd('ed-t1-nome'), testemunha1_cpf: valEd('ed-t1-cpf'), testemunha2_nome: valEd('ed-t2-nome'), testemunha2_cpf: valEd('ed-t2-cpf') } });
+    } catch (e) { erros.push('Empresa: ' + (e.message || 'não salvou')); }
+    const u = dados.unidade;
+    if (u) {
+      try {
+        await apiFn('/api/equipes/' + u.id, { method: 'PUT', body: { nome: valEd('ed-unome'), abre: valEd('ed-abre'), fecha: valEd('ed-fecha'), horas_dia: +valEd('ed-horas') || 8, abertos: DIAS_ED.map((_, i) => { const el = document.getElementById('ed-dia-' + i); return el && el.checked ? 1 : 0; }) } });
+      } catch (e) { erros.push('Unidade: ' + (e.message || 'não salvou')); }
+    }
+    for (const f of dados.funcionarios || []) {
+      const corpo = MP.corpoFuncionario(f, {
+        nome: valEd('f-' + f.id + '-nome'), cargo: valEd('f-' + f.id + '-cargo'), matricula: valEd('f-' + f.id + '-mat'),
+        admissao: valEd('f-' + f.id + '-adm'), entrada: valEd('f-' + f.id + '-ent'), saida: valEd('f-' + f.id + '-sai'),
+        intervalo_min: valEd('f-' + f.id + '-alm') === '' ? null : +valEd('f-' + f.id + '-alm'),
+        cpf: valEd('f-' + f.id + '-cpf'), salario_mensal: valEd('f-' + f.id + '-sal'),
+        folga_fixa: fixasEd[f.id] || [],
+      });
+      try { await apiFn('/api/funcionarios/' + f.id, { method: 'PUT', body: corpo }); }
+      catch (e) { erros.push((f.nome || 'Funcionário') + ': ' + (e.message || 'não salvou')); }
+    }
+    if (erros.length) return falha('Não salvou tudo: ' + erros.join(' '));
+    dadosMatPromise = null; window._dadosEditor = null;
+    toastMat('Dados salvos. O próximo download já sai com os dados novos.');
+    await renderizarMateriais(containerMat);
+  };
 
   function estilo() {
     if (document.getElementById('mat-css')) return;
@@ -110,7 +294,11 @@
         <img class="mat-logo" src="/img/formatos/${LOGO[a.tipo] || 'zip'}.svg?v=1" alt="" width="30" height="30" loading="lazy"><span class="mat-tipo ${esc(a.tipo)}">${esc(a.tipo.toUpperCase())}</span>
         <span class="mat-nome">${esc(a.titulo)}${a.bytes ? `<small>${kb(a.bytes)}</small>` : ''}</span>
         <span class="mat-baixar">Baixar</span></a></li>`).join('');
-      return `<article class="mat-card">${cab}${secaoPersonalizada(x.extra)}<ul class="mat-lista">${itens}</ul></article>`;
+      // Calculadora: é uma planilha para baixar, mas o salário e os horários que ela usa
+      // também se editam aqui dentro do app (não só na planilha).
+      const calcNota = x.extra === 'calculadora' && podeEditarMat()
+        ? `<p class="mat-calc-nota">A calculadora usa o salário e os horários do cadastro. Para mudar esses dados, edite aqui dentro do app: <button type="button" class="mat-editar sec" onclick="abrirEditorMateriais('calculadora','funcionarios')">Editar salários e horários</button></p>` : '';
+      return `<article class="mat-card">${cab}${secaoPersonalizada(x.extra)}<ul class="mat-lista">${itens}</ul>${calcNota}</article>`;
     }
     if (window.APP_ANDROID) return ''; // no app da Play Store não há compra
     return `<article class="mat-card">${cab}<div class="mat-oferta"><div class="mat-preco">${reais(x.preco)}<small>acesso na hora</small></div>
@@ -119,6 +307,7 @@
 
   async function renderizarMateriais(container) {
     if (!container) return;
+    containerMat = container; dadosMatPromise = null;
     estilo();
     container.innerHTML = '<div class="mat"><p class="mat-nota">Carregando seus materiais...</p></div>';
     const cid = contaId();
@@ -140,7 +329,7 @@
       ${falta.map(x => cartao(x, cid)).join('')}
       <p class="mat-nota">Os modelos são de referência. Confira com o seu contador ou advogado antes de assinar.</p>
     </div>`;
-    preencherFaltando();
+    await Promise.all([preencherResumo(), preencherFaltando()]);
     return lista;
   }
 
