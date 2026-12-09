@@ -607,7 +607,7 @@ function htmlComoMontada(e, si) {
   const domingo = ab[6] ? `<div class="cartao" style="margin-top:12px"><b>Domingo em rodízio</b><p style="margin-top:4px">${ds === 3 ? 'No comércio, cada colaborador folga pelo menos 1 a cada 3 domingos (Lei 10.101).' : `Cada colaborador folga pelo menos 1 a cada ${ds} domingos (Portaria MTE 2.041/2026).`}
     Nas próximas ${e.dados.length} semanas: ${e.dados.map((w, s) => `${ddmm(Escala.somaDias(e.inicio, s * 7 + 6))}, ${plural(w.filter(x => x[6] === 'F').length, 'folga', 'folgas')}`).join(' · ')}.</p></div>` : '';
   const ajustes = (e.ajustes || []).length ? `<div class="cartao" style="margin-top:12px"><b>Ajustes da lei do domingo</b><p class="dica" style="margin:4px 0 6px">Nessas semanas a folga escolhida deu lugar ao domingo, como determina a lei.</p>
-    <ul class="res-folgas">${e.ajustes.slice(0, 5).map(a => `<li>${esc(a.texto)}</li>`).join('')}${e.ajustes.length > 5 ? `<li>e mais ${e.ajustes.length - 5}</li>` : ''}</ul></div>` : '';
+    <ul class="res-folgas">${e.ajustes.slice(0, 5).map(a => `<li>${esc(a.texto)}</li>`).join('')}</ul>${e.ajustes.length > 5 ? `<details><summary>e mais ${e.ajustes.length - 5} ${e.ajustes.length - 5 === 1 ? 'ajuste' : 'ajustes'}</summary><ul class="res-folgas">${e.ajustes.slice(5).map(a => `<li>${esc(a.texto)}</li>`).join('')}</ul></details>` : ''}</div>` : '';
   return `<details class="como"><summary>Como a escala foi montada</summary><div class="res-funcs">${cards}</div>${domingo}${ajustes}</details>`;
 }
 
