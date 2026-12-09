@@ -11,12 +11,88 @@ async function carregaPeriodo(n = 4) {
     const e = r.escala;
     // com um setor escolhido na Escala, publica só o setor (e o mínimo dele)
     const idx = e.funcionarios.map((_, i) => i).filter(i => typeof naVisao !== 'function' || naVisao(e.funcionarios[i]));
-    sems.push({inicio: d, funcionarios: idx.map(i => e.funcionarios[i]), abertos: e.abertos, minimo: typeof minVisto === 'function' ? minVisto(e.minimo) : e.minimo, linhas: idx.map(i => e.dados[r.semana][i])});
+    sems.push({inicio: d, funcionarios: idx.map(i => e.funcionarios[i]), abertos: e.abertos, minimo: typeof minVisto === 'function' ? minVisto(e.minimo) : e.minimo, linhas: idx.map(i => e.dados[r.semana][i]), ajustes: e.ajustes || []});
   }
   return sems;
 }
 const rotuloCel = (c, aberto) => !aberto ? 'Fechado' : c === 'T' ? 'Trabalha' : c === 'F' ? 'FOLGA' : (COD[c] || '');
 const fimSemana = w => soma(w.inicio, 6);
+
+// ---------- todas as unidades numa imagem só ----------
+// Uma semana (a semana aberta) de cada unidade da conta, empilhadas num único JPG/PDF.
+// 4 semanas de todas as unidades ficariam altas demais para ler no celular, por isso é só
+// a semana em curso. Abrir a semana de cada unidade pode refazer semanas futuras desatualizadas,
+// igual a abrir a escala de cada unidade uma por uma.
+async function carregaTodasEquipes(n = 1) {
+  const lista = await api('/api/equipes');
+  const blocos = [];
+  for (const eq of lista) {
+    const sems = [];
+    for (let k = 0; k < n; k++) {
+      const d = soma(semData, 7 * k);
+      const r = await api(`/api/equipes/${eq.id}/semana?data=${d}`);
+      if (!r.escala) break;
+      const e = r.escala;
+      sems.push({inicio: d, funcionarios: e.funcionarios, abertos: e.abertos, minimo: e.minimo, linhas: e.dados[r.semana], ajustes: e.ajustes || []});
+    }
+    if (sems.length) blocos.push({nome: eq.nome, sems});
+  }
+  return blocos;
+}
+async function canvasTodasEquipes(blocos) {
+  try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
+  const W = 1240, M = 40, esc2 = 2;
+  const altBloco = w => 48 + 48 + w.linhas.length * 46 + 40 + 30;
+  const altEq = b => 54 + b.sems.reduce((a, w) => a + altBloco(w), 0);
+  const H = 90 + blocos.reduce((a, b) => a + altEq(b) + 20, 0) + 50;
+  const cv = document.createElement('canvas'); cv.width = W * esc2; cv.height = H * esc2;
+  const ctx = cv.getContext('2d'); ctx.scale(esc2, esc2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const logo = await logoEmpresa();
+  ctx.textBaseline = 'middle';
+  const titulo = conta?.empresa || 'Todas as unidades';
+  if (logo) {
+    const k = Math.min(260 / logo.naturalWidth, 54 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
+    ctx.drawImage(logo, M, 35 - lh / 2, lw, lh);
+    ctx.fillStyle = corMarca() || '#d5dce6'; ctx.fillRect(M, 68, W - 2 * M, corMarca() ? 3 : 1);
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(titulo, W - M, 35);
+  } else {
+    ctx.fillStyle = corMarca() ? escuroDe(corMarca()) : '#071d41'; ctx.fillRect(0, 0, W, 70);
+    ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
+    ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(titulo, W - M, 35);
+  }
+  let y = 90;
+  for (const b of blocos) {
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'left'; ctx.font = '800 24px Archivo, Arial, sans-serif';
+    ctx.fillText(b.nome, M, y + 16); y += 54;
+    for (const w of b.sems) { desenhaBloco(ctx, M, y, W - 2 * M, w); y += altBloco(w); }
+    y += 20;
+  }
+  ctx.textAlign = 'center'; ctx.fillStyle = '#6b778a'; ctx.font = '500 14px "Public Sans", Arial, sans-serif';
+  ctx.fillText(`Feita em ${br(hojeIso())} na Sua Escala 5x2 · suaescala5x2.com`, W / 2, H - 22);
+  return cv;
+}
+async function jpgTodasEquipes(blocos) { return jpgBlob(await canvasTodasEquipes(blocos)); }
+async function pdfTodasEquipes(blocos) {
+  const paginas = [];
+  for (const b of blocos) paginas.push(await canvasTodasEquipes([b]));
+  const imgs = [];
+  for (const cv of paginas) imgs.push({bytes: new Uint8Array(await (await jpgBlob(cv)).arrayBuffer()), w: cv.width, h: cv.height});
+  return pdfDeJpegs(imgs);
+}
+async function exportarTodasEquipes(tipo, b) {
+  const sm = b.querySelector('small'), antes = sm?.textContent; b.disabled = true; if (sm) sm.textContent = 'Preparando…';
+  try {
+    const blocos = await carregaTodasEquipes();
+    if (!blocos.length) throw new Error('Ainda não tem escala para baixar.');
+    const nome = `escalas-todas-${semData}`;
+    if (tipo === 'todas-jpg') baixar(await jpgTodasEquipes(blocos), nome + '.jpg');
+    else baixar(await pdfTodasEquipes(blocos), nome + '.pdf');
+    toast('Baixado. Confira a pasta de downloads.');
+  } catch (err) { toast(err.message); }
+  b.disabled = false; if (sm) sm.textContent = antes;
+}
 
 // ---------- a lei e o prejuízo: o que o dono precisa saber ----------
 function resumoPeriodo(sems) {
@@ -87,7 +163,11 @@ function botoesExportar() {
 function folhaExportar() {
   folha(`<h2>Publicar e compartilhar</h2><p style="margin-top:4px" class="dica">4 semanas a partir de ${dm(semData)}, com o resumo da lei.</p>
     <button class="previa" data-ir="escala/mes"><img id="previaImg" alt="Prévia da escala"><span>Ver as 4 semanas ›</span></button>
-    ${botoesExportar()}`);
+    ${botoesExportar()}
+    <p class="saida-tit">Todas as unidades juntas</p><div class="tiles">
+      <button class="tile" data-x="todas-jpg"><img class="logo" src="/img/formatos/jpg.svg?v=20261115b" alt=""><span><b>Todas em uma imagem</b><small>As escalas de todas as unidades num JPG só</small></span></button>
+      <button class="tile" data-x="todas-pdf"><img class="logo" src="/img/formatos/pdf.svg?v=20261115b" alt=""><span><b>Todas em PDF</b><small>Uma página por unidade</small></span></button>
+    </div>`);
   ligaExportar(null);
   // prévia: a primeira semana como imagem, para a pessoa ver o que vai mandar
   carregaPeriodo(1).then(s => s.length && canvasDaEscala(s, false)).then(cv => { if (cv && $('#previaImg')) $('#previaImg').src = cv.toDataURL('image/jpeg', .7); }).catch(() => {});
@@ -113,6 +193,7 @@ function ligaExportar(semsProntas) {
     window.marcaEnviada?.(); // conta como escala enviada no progresso da tela inicial
     if (tipo === 'link') return folhaLink();
     if (tipo === 'sheets') { try { return await folhaSheets(); } catch (err) { return toast(err.message); } }
+    if (tipo === 'todas-jpg' || tipo === 'todas-pdf') return exportarTodasEquipes(tipo, b);
     const sm = b.querySelector('small'), antes = sm?.textContent; b.disabled = true; if (sm) sm.textContent = 'Preparando…';
     try {
       const sems = semsProntas || await carregaPeriodo();
