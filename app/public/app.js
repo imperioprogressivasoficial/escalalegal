@@ -1140,7 +1140,7 @@ function folhaDatas(fid, nome, tipo, data) {
     <div class="lado"><div><label for="odIni">${banco ? 'Dia' : 'De'}</label><input id="odIni" type="date" value="${data}"></div>
     ${banco ? '<div><label for="odHoras">Horas</label><input id="odHoras" inputmode="decimal" placeholder="2 ou -1,5"></div>' : `<div><label for="odFim">Até</label><input id="odFim" type="date" value="${data}"></div>`}</div>
     ${banco ? '<p class="dica" style="margin-top:6px">Positivo = fez hora extra. Negativo = saiu mais cedo.</p>' : ''}
-    ${tipo === 'ferias' || tipo === 'afastamento' ? '<p class="dica" style="margin-top:8px">A escala das próximas semanas se refaz sozinha para cobrir.</p>' : ''}
+    ${tipo === 'ferias' || tipo === 'afastamento' || tipo === 'atestado' ? '<p class="dica" style="margin-top:8px">A escala das próximas semanas se refaz sozinha para cobrir. Se algum dia desta semana ficar com menos gente, o app avisa quem está de folga.</p>' : ''}
     <p class="erro" id="odErro"></p>
     <button class="btn cheio" id="odSalvar">Salvar</button>`);
   if (!banco) $('#odIni').onchange = () => { if ($('#odFim').value < $('#odIni').value) $('#odFim').value = $('#odIni').value; };
@@ -1149,16 +1149,38 @@ function folhaDatas(fid, nome, tipo, data) {
 }
 // férias e afastamento mudam as próximas semanas: refaz (também ao desfazer)
 async function refazPorOcorrencia(o) {
-  if (!['ferias', 'afastamento'].includes(o.tipo)) return {};
+  if (!['ferias', 'afastamento', 'atestado'].includes(o.tipo)) return {};
   const f = funcs.find(x => x.id === o.funcionario_id), eqId = o.equipe_id || f?.equipe_id || atual.id;
   return api(`/api/equipes/${eqId}/refazer`, {method: 'POST', body: {de: o.inicio, ate: o.fim}}).catch(() => ({}));
 }
 const recarregaOcorrencia = () => { semana = null; if (location.hash.startsWith('#colaboradores/ausencias')) telaOcorrencias(); else if (location.hash.startsWith('#escala') || !location.hash) telaEscala(); };
+// depois de lançar ausência: dias de hoje em diante que ficaram abaixo do mínimo, e quem está de folga para chamar
+async function avisoCobertura(o) {
+  if (!['atestado', 'falta', 'ferias', 'afastamento'].includes(o.tipo) || !o.inicio) return '';
+  const f = funcs.find(x => x.id === o.funcionario_id), eqId = o.equipe_id || f?.equipe_id || atual.id, hoje = hojeIso(), fim = o.fim || o.inicio, out = [];
+  try {
+    for (let seg = segundaDe(o.inicio > hoje ? o.inicio : hoje), n = 0; seg <= fim && n < 2; seg = soma(seg, 7), n++) {
+      const r = await api(`/api/equipes/${eqId}/semana?data=${seg}`), e = r?.escala, dados = e?.dados?.[r.semana];
+      if (!dados) continue;
+      for (let d = 0; d < 7; d++) {
+        const data = soma(seg, d);
+        if (data < hoje || data < o.inicio || data > fim || !e.abertos[d] || (e.minimo?.[d] || 0) <= 0) continue;
+        if (typeof ctxU === 'function' && Escala.feriadoFechado?.(data, ctxU())) continue;
+        const p = dados.filter(x => x[d] === 'T').length;
+        if (p >= e.minimo[d]) continue;
+        const livres = e.funcionarios.filter((_, i) => dados[i]?.[d] === 'F').map(x => nomeCurto(x.nome));
+        out.push(`${DIA_LONGO[d].toLowerCase()} ${data.slice(8)}/${data.slice(5, 7)} fica com ${p} de ${e.minimo[d]}${livres.length ? ` (de folga: ${livres.slice(0, 3).join(', ')})` : ''}`);
+      }
+    }
+  } catch { return ''; }
+  return out.length ? ` Atenção: ${out.slice(0, 3).join('; ')}. Na Escala, toque no nome de quem está de folga para chamar.` : '';
+}
 async function salvaOcorrencia(body, msg, elErro) {
   try {
     const oc = await api('/api/ocorrencias', {method: 'POST', body});
     const r = await refazPorOcorrencia(body);
-    fechaFolha(); toast(msg + (r.refeito ? ' A escala das próximas semanas foi refeita.' : ''), async () => {
+    const cob = await avisoCobertura(body);
+    fechaFolha(); toast(msg + (r.refeito ? ' A escala das próximas semanas foi refeita.' : '') + cob, async () => {
       // M5: o servidor já regenera ao apagar a ocorrência; o front só refaz se ele não conseguiu.
       const del = await api(`/api/ocorrencias/${oc.id}`, {method: 'DELETE'}); if (!del.refeito) await refazPorOcorrencia(body); if (del.aviso) toast(del.aviso); recarregaOcorrencia();
     });
