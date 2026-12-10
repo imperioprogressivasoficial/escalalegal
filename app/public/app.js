@@ -1260,6 +1260,16 @@ function folhaFunc(f) {
       // E o refazer das próximas semanas só acontece quando cada semana for aberta, não na hora.
       const avisos = [];
       if (setorNovo !== setorAntes) avisos.push(`${nomeCurto(body.nome)} mudou de setor.`);
+      // 12x36: o plantão é dia sim, dia não a partir da data do cadastro. Mudou a jornada ou o dia do plantão?
+      // Refaz já a partir da semana em curso, senão a escala aberta continua no desenho antigo.
+      const mudou12 = (f.regime || '5x2') !== regime || (regime === '12x36' && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
+      if (mudou12) {
+        try {
+          const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 34), atual: true}});
+          semana = null; semsMes = null;
+          avisos.push(r.refeito ? `A escala de ${nomeCurto(body.nome)} foi refeita a partir desta semana.` : (r.aviso || 'Salvo.'));
+        } catch (e) { avisos.push(e.message); }
+      }
       if ([...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join() || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana) {
         semana = null;
         avisos.push('As próximas semanas vão ser refeitas com a folga nova quando você abrir cada uma. A semana em curso continua igual — use "Refazer esta semana" na tela da escala se quiser mudar ela também.');
