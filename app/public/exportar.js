@@ -18,6 +18,52 @@ async function carregaPeriodo(n = 4) {
 const rotuloCel = (c, aberto) => !aberto ? 'Fechado' : c === 'T' ? 'Trabalha' : c === 'F' ? 'FOLGA' : (COD[c] || '');
 const fimSemana = w => soma(w.inicio, 6);
 
+// ---------- quadro do mês: uma grade só, dia 1..31 (como o print) ----------
+// sems: semanas já carregadas (mesmo formato de carregaPeriodo). Não mexe na escala:
+// só reorganiza o que veio do servidor. Por pessoa e por dia do mês: o código da
+// escala ('T', 'F', ...), 'X' no dia em que a unidade fecha e null no dia sem
+// escala carregada (antes da primeira ou depois da última semana carregada).
+// Quem entra ou sai no meio do mês aparece na grade: os dias de fora ficam em branco.
+function quadroMes(sems, ano, mes) {
+  const ndias = new Date(ano, mes, 0).getDate(); // mes 1..12
+  const funcs = [];
+  const pos = new Map();
+  for (const w of sems) for (const f of w.funcionarios) if (!pos.has(f.id)) { pos.set(f.id, funcs.length); funcs.push(f); }
+  const dias = [];
+  for (let d = 1; d <= ndias; d++) {
+    const data = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const w = sems.find(x => data >= x.inicio && data <= fimSemana(x)) || null;
+    let dia = -1;
+    if (w) for (let k = 0; k < 7; k++) if (soma(w.inicio, k) === data) { dia = k; break; }
+    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctxU()) || null, minimo: w ? (w.minimo[dia] || 0) : 0});
+  }
+  const linhas = funcs.map(() => dias.map(() => null));
+  for (const w of sems) w.funcionarios.forEach((f, fi) => {
+    const r = pos.get(f.id);
+    dias.forEach((dd, i) => { if (dd.semana === w) linhas[r][i] = dd.aberto ? w.linhas[fi][dd.dia] : 'X'; });
+  });
+  // folgas: só os 'F' em dia aberto (mesma conta do resumo "Cada colaborador no período");
+  // dia fechado (ex.: domingo) aparece como '–' e não entra na conta.
+  const folgas = linhas.map(l => l.filter(c => c === 'F').length);
+  const trabalhando = dias.map((dd, i) => dd.aberto ? linhas.filter(l => l[i] === 'T').length : 0);
+  return {ano, mes, ndias, funcs, dias, linhas, folgas, trabalhando};
+}
+
+// Conferência do mês (o "Tudo certo" do print): folgas, domingos e cobertura.
+// Reaproveita o diagnóstico da lei do resumo do período (folgas por semana, rodízio
+// de domingo, funções que não podem faltar) e soma os furos de cobertura dia a dia
+// e os dias do mês sem escala carregada. A cobertura do diagnóstico da lei fica de
+// fora para não listar o mesmo dia duas vezes.
+function conferenciaMes(q, sems) {
+  const problemas = [];
+  const semDados = q.dias.filter(d => !d.semana);
+  if (semDados.length) problemas.push(`${plural(semDados.length, 'dia sem', 'dias sem')} escala carregada (${semDados.map(d => d.data.slice(8)).join(', ')})`);
+  q.dias.forEach((d, i) => { if (d.aberto && q.trabalhando[i] < d.minimo) problemas.push(`${dm(d.data)}: ${q.trabalhando[i]} trabalhando, mínimo ${d.minimo}`); });
+  const r = resumoPeriodo(sems);
+  r.problemas.filter(p => !/abaixo do mínimo/.test(p.titulo)).forEach(p => problemas.push(`${p.titulo}: ${p.texto}`));
+  return {ok: !problemas.length, problemas};
+}
+
 // ---------- todas as unidades numa imagem só ----------
 // Uma semana (a semana aberta) de cada unidade da conta, empilhadas num único JPG/PDF.
 // 4 semanas de todas as unidades ficariam altas demais para ler no celular, por isso é só
@@ -161,8 +207,8 @@ function botoesExportar() {
     <p class="saida-tit">Arquivos e contabilidade</p><div class="tiles">${['pdf', 'docx', 'xlsx', 'pptx', ...(ed ? ['sheets'] : []), 'jpg', 'imprimir', 'csv'].map(tile).join('')}</div>`;
 }
 function folhaExportar() {
-  folha(`<h2>Publicar e compartilhar</h2><p style="margin-top:4px" class="dica">4 semanas a partir de ${dm(semData)}, com o resumo da lei.</p>
-    <button class="previa" data-ir="escala/mes"><img id="previaImg" alt="Prévia da escala"><span>Ver as 4 semanas ›</span></button>
+  folha(`<h2>Publicar e compartilhar</h2><p style="margin-top:4px" class="dica">${modoEsc === 'mes' ? 'O mês inteiro numa página só, com o resumo da lei.' : `4 semanas a partir de ${dm(semData)}, com o resumo da lei.`}</p>
+    <button class="previa" data-ir="escala/mes"><img id="previaImg" alt="Prévia da escala"><span>Ver o mês ›</span></button>
     ${botoesExportar()}
     <p class="saida-tit">Todas as unidades juntas</p><div class="tiles">
       <button class="tile" data-x="todas-jpg"><img class="logo" src="/img/formatos/jpg.svg?v=20261115b" alt=""><span><b>Todas em uma imagem</b><small>As escalas de todas as unidades num JPG só</small></span></button>
@@ -336,6 +382,69 @@ function desenhaBloco(ctx, x0, y0, W, w) {
   });
   return y + 40 - y0;
 }
+// ---------- quadro do mês em imagem (PDF do mês): a mesma grade da tela ----------
+async function canvasQuadroMes(q, sems) {
+  try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
+  const W = 1240, M = 40, esc2 = 2;
+  const nomeW = 250, folW = 64, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = 42;
+  const conf = conferenciaMes(q, sems);
+  const confLinhas = conf.ok ? ['✓ Tudo certo: folgas, domingos e cobertura'] : ['Conferência: ' + plural(conf.problemas.length, 'ponto precisa', 'pontos precisam') + ' de atenção', ...conf.problemas.slice(0, 3)];
+  const medir = document.createElement('canvas').getContext('2d'); medir.font = '500 16px "Public Sans", Arial, sans-serif';
+  const confQuebra = confLinhas.flatMap(t => quebra(medir, t, W - 2 * M));
+  const H = 90 + 40 + 48 + q.funcs.length * linH + 12 + (24 + confQuebra.length * 24) + 50;
+  const cv = document.createElement('canvas'); cv.width = W * esc2; cv.height = H * esc2;
+  const ctx = cv.getContext('2d'); ctx.scale(esc2, esc2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const logo = await logoEmpresa();
+  ctx.textBaseline = 'middle';
+  if (logo) {
+    const k = Math.min(260 / logo.naturalWidth, 54 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
+    ctx.drawImage(logo, M, 35 - lh / 2, lw, lh);
+    ctx.fillStyle = corMarca() || '#d5dce6'; ctx.fillRect(M, 68, W - 2 * M, corMarca() ? 3 : 1);
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+  } else {
+    ctx.fillStyle = corMarca() ? escuroDe(corMarca()) : '#071d41'; ctx.fillRect(0, 0, W, 70);
+    ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
+    ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+  }
+  let y = 90;
+  const mesNome = MES[q.mes - 1][0].toUpperCase() + MES[q.mes - 1].slice(1);
+  ctx.fillStyle = '#0c1b33'; ctx.font = '800 26px Archivo, Arial, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`Quadro de folgas — ${mesNome} de ${q.ano}`, M, y + 16); y += 40;
+  ctx.font = '700 15px "Public Sans", Arial, sans-serif'; ctx.textAlign = 'center';
+  q.dias.forEach((d, i) => {
+    const cx = M + nomeW + colW * i + colW / 2;
+    ctx.fillStyle = d.feriado ? '#8a5a00' : '#3d4a5c'; ctx.fillText(d.data.slice(8), cx, y + 12);
+    ctx.font = '500 12px "Public Sans", Arial, sans-serif'; ctx.fillText(DIA_LONGO[(new Date(d.data + 'T12:00:00').getDay() + 6) % 7].slice(0, 1).toLowerCase(), cx, y + 30); ctx.font = '700 15px "Public Sans", Arial, sans-serif';
+  });
+  ctx.fillStyle = '#3d4a5c'; ctx.fillText('Folgas', M + nomeW + colW * q.ndias + folW / 2, y + 12);
+  y += 48;
+  q.funcs.forEach((f, fi) => {
+    ctx.fillStyle = fi % 2 ? '#ffffff' : '#fafbfc'; ctx.fillRect(M, y, W - 2 * M, linH);
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'left'; ctx.font = '700 17px "Public Sans", Arial, sans-serif';
+    let nome = f.nome; while (ctx.measureText(nome).width > nomeW - 16 && nome.length > 3) nome = nome.slice(0, -2) + '…';
+    ctx.fillText(nome, M + 8, y + linH / 2);
+    q.linhas[fi].forEach((c, i) => {
+      const cx = M + nomeW + colW * i;
+      if (c === null || c === 'X') { ctx.fillStyle = '#f3f5f8'; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6); ctx.fillStyle = '#9aa3b2'; ctx.textAlign = 'center'; ctx.font = '600 15px "Public Sans", Arial, sans-serif'; ctx.fillText('–', cx + colW / 2, y + linH / 2); return; }
+      const k = COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
+      ctx.fillStyle = fundo; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6);
+      ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 15px "Public Sans", Arial, sans-serif`;
+      ctx.fillText(CURTO[c] || '', cx + colW / 2, y + linH / 2);
+    });
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'center'; ctx.font = '800 17px "Public Sans", Arial, sans-serif';
+    ctx.fillText(String(q.folgas[fi]), M + nomeW + colW * q.ndias + folW / 2, y + linH / 2);
+    y += linH;
+  });
+  y += 12;
+  ctx.fillStyle = conf.ok ? '#e3f5e1' : '#fff5c2'; arred(ctx, M - 10, y, W - 2 * M + 20, 24 + confQuebra.length * 24, 14);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#0c1b33'; ctx.font = '700 17px "Public Sans", Arial, sans-serif';
+  confQuebra.forEach(l => { ctx.fillText(l, M, y + 22); y += 24; });
+  ctx.textAlign = 'center'; ctx.fillStyle = '#6b778a'; ctx.font = '500 14px "Public Sans", Arial, sans-serif';
+  ctx.fillText(`Feita em ${br(hojeIso())} na Sua Escala 5x2 · suaescala5x2.com`, W / 2, H - 22);
+  return cv;
+}
 function arred(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.fill(); }
 function quebra(ctx, texto, larg) { const palavras = texto.split(' '), linhas = []; let l = ''; for (const p of palavras) { const t = l ? l + ' ' + p : p; if (ctx.measureText(t).width > larg && l) { linhas.push(l); l = p; } else l = t; } if (l) linhas.push(l); return linhas; }
 async function canvasDaEscala(sems, comLei = true) {
@@ -379,10 +488,18 @@ const jpgBlob = cv => new Promise(res => cv.toBlob(res, 'image/jpeg', 0.9));
 async function jpgDaEscala(sems) { return jpgBlob(await canvasDaEscala(sems)); }
 
 // ---------- PDF: uma página por semana + a página da lei (feito à mão, sem biblioteca) ----------
+// No modo Mês, o PDF é a grade do mês (a mesma da tela, com as mesmas semanas) + a
+// página da lei — em vez de uma página por semana. Fora do mês, continua como antes.
 async function pdfDaEscala(sems) {
   const paginas = [];
-  for (const w of sems) paginas.push(await canvasDaEscala([w], false));
-  paginas.push(await canvasLei(sems));
+  const emMes = typeof modoEsc !== 'undefined' && modoEsc === 'mes' && typeof semsMes !== 'undefined' && semsMes && semsMes.length && typeof quadroMesAtual !== 'undefined' && quadroMesAtual;
+  if (emMes) {
+    paginas.push(await canvasQuadroMes(quadroMesAtual, semsMes));
+    paginas.push(await canvasLei(semsMes));
+  } else {
+    for (const w of sems) paginas.push(await canvasDaEscala([w], false));
+    paginas.push(await canvasLei(sems));
+  }
   const imgs = [];
   for (const cv of paginas) imgs.push({bytes: new Uint8Array(await (await jpgBlob(cv)).arrayBuffer()), w: cv.width, h: cv.height});
   return pdfDeJpegs(imgs);
