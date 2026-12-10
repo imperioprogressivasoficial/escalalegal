@@ -35,7 +35,7 @@ function quadroMes(sems, ano, mes) {
     const w = sems.find(x => data >= x.inicio && data <= fimSemana(x)) || null;
     let dia = -1;
     if (w) for (let k = 0; k < 7; k++) if (soma(w.inicio, k) === data) { dia = k; break; }
-    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctxU()) || null, minimo: w ? (w.minimo[dia] || 0) : 0});
+    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctxU()) || null, ferFechado: Escala.feriadoFechado(data, ctxU()), minimo: w ? (w.minimo[dia] || 0) : 0});
   }
   const linhas = funcs.map(() => dias.map(() => null));
   for (const w of sems) w.funcionarios.forEach((f, fi) => {
@@ -56,9 +56,11 @@ function quadroMes(sems, ano, mes) {
 // fora para não listar o mesmo dia duas vezes.
 function conferenciaMes(q, sems) {
   const problemas = [];
-  const semDados = q.dias.filter(d => !d.semana);
+  // dia que já passou sem escala (a conta começou no meio do mês) não é problema: só os de hoje em diante
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const semDados = q.dias.filter(d => !d.semana && d.data >= hoje);
   if (semDados.length) problemas.push(`${plural(semDados.length, 'dia sem', 'dias sem')} escala carregada (${semDados.map(d => d.data.slice(8)).join(', ')})`);
-  q.dias.forEach((d, i) => { if (d.aberto && q.trabalhando[i] < d.minimo) problemas.push(`${dm(d.data)}: ${q.trabalhando[i]} trabalhando, mínimo ${d.minimo}`); });
+  q.dias.forEach((d, i) => { if (d.aberto && !d.ferFechado && q.trabalhando[i] < d.minimo) problemas.push(`${dm(d.data)}: ${q.trabalhando[i]} trabalhando, mínimo ${d.minimo}`); });
   const r = resumoPeriodo(sems);
   r.problemas.filter(p => !/abaixo do mínimo/.test(p.titulo)).forEach(p => problemas.push(`${p.titulo}: ${p.texto}`));
   return {ok: !problemas.length, problemas};

@@ -940,14 +940,18 @@ async function desenhaMes() {
   $('#semTit').textContent = `${nomeMes} de ${ano}`;
   $('#semSub').textContent = 'Quadro de folgas do mês';
   const diaSem = data => DIA_LONGO[(new Date(data + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
+  // cores sólidas do quadro (as da empresa, se escolheu; senão azul e verde)
+  const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
   $('#escCorpo').innerHTML = `${chipsSetor()}
-    <div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas de ${nomeMes.toLowerCase()} de ${ano}"><table class="tabela-escala tab-mes">
+    <div class="cartao tab-sem cores-mes" style="--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}"><div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas de ${nomeMes.toLowerCase()} de ${ano}"><table class="tabela-escala tab-mes">
     <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
     <tbody>${q.funcs.map((f, fi) => `<tr><td>${esc(f.nome)}</td>${q.linhas[fi].map(c => {
       if (c === null) return '<td class="sem">–</td>';
       if (c === 'X') return '<td class="fc">–</td>';
       return `<td class="${COD[c] ? 'A' : c}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${CURTO[c] || ''}</span></td>`;
-    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody></table></div></div>
+    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? '<td>–</td>' : d.ferFechado ? '<td title="Feriado: unidade fechada">–</td>'
+      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div></div>
     ${LEG_SEM}${htmlConferencia(conferenciaMes(q, sems))}
     <div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">Publicar escala</button></div>${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   $('#btnExportar').onclick = () => folhaExportar();
