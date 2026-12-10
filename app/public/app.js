@@ -20,6 +20,7 @@ const SEG_ORDEM = ['mercado', 'farmacia', 'varejo', 'restaurante', 'padaria', 's
 const seg = k => SETORES[k] || SETORES.outro;
 
 let eu = null, conta = null, equipes = [], atual = null, funcs = [], semana = null, semData = null, diaSel = null, modoEsc = 'dia', recem = false, modo = 'login', tipoCadastro = '';
+let semsMes = null, quadroMesAtual = null; // mês: as semanas que o quadro carregou (o PDF do mês usa as mesmas)
 const hojeIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const segundaDe = d => soma(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
 const mesAtual = () => hojeIso().slice(0, 7);
@@ -897,11 +898,57 @@ function gradeSemana(w, comToque = true) {
     <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
     </tbody></table></div></div>`;
 }
+// Mês: o mês com mais dias no período de 4 semanas a partir da semana aberta.
+// (Ex.: a semana de 30/11 cobre dezembro quase todo, então o quadro é dezembro.)
+function mesDoPeriodo() {
+  const cont = {};
+  for (let k = 0; k < 28; k++) { const c = soma(semData, k).slice(0, 7); cont[c] = (cont[c] || 0) + 1; }
+  const [ano, mes] = Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0].split('-').map(Number);
+  return {ano, mes};
+}
+// Semanas que cobrem o mês inteiro (até 6): da segunda da semana do dia 1 até o fim do mês.
+// Igual a carregaPeriodo, mas sem parar na primeira semana sem escala: uma semana
+// antiga sem escala não apaga o resto do mês.
+async function carregaMes(ano, mes) {
+  const sems = [];
+  const primeiro = `${ano}-${String(mes).padStart(2, '0')}-01`;
+  const ultimo = `${ano}-${String(mes).padStart(2, '0')}-${new Date(ano, mes, 0).getDate()}`;
+  let d = segundaDe(primeiro);
+  for (let k = 0; k < 6 && d <= ultimo; k++, d = soma(d, 7)) {
+    const r = semana?.inicio === d ? semana : await api(`/api/equipes/${atual.id}/semana?data=${d}`);
+    if (!r.escala) continue;
+    const e = r.escala;
+    const idx = e.funcionarios.map((_, i) => i).filter(i => typeof naVisao !== 'function' || naVisao(e.funcionarios[i]));
+    sems.push({inicio: d, funcionarios: idx.map(i => e.funcionarios[i]), abertos: e.abertos, minimo: typeof minVisto === 'function' ? minVisto(e.minimo) : e.minimo, linhas: idx.map(i => e.dados[r.semana][i]), ajustes: e.ajustes || []});
+  }
+  return sems;
+}
+// Conferência do mês, no mesmo cartão do resumo da lei.
+function htmlConferencia(conf) {
+  if (conf.ok) return `<div class="cartao prejuizo"><div class="diag-topo ok"><img src="/img/mascote.svg?v=20261115b" alt=""><div><b>Tudo certo: folgas, domingos e cobertura</b>Todo mundo com as 2 folgas da semana, o rodízio de domingo em dia e nenhum dia abaixo do mínimo.</div></div></div>`;
+  return `<div class="cartao prejuizo"><div class="diag-topo ruim"><img src="/img/mascote.svg?v=20261115b" alt=""><div><b>Conferência: ${plural(conf.problemas.length, 'ponto precisa', 'pontos precisam')} de atenção</b>Confira os dias abaixo antes de publicar.</div></div>
+    <ul class="diag">${conf.problemas.slice(0, 5).map(p => `<li><span class="ic ruim">!</span><div><span>${esc(p)}</span></div></li>`).join('')}</ul>${conf.problemas.length > 5 ? `<p class="dica" style="margin-top:8px">e mais ${conf.problemas.length - 5} ${conf.problemas.length - 5 === 1 ? 'ponto' : 'pontos'} no resumo abaixo.</p>` : ''}</div>`;
+}
 async function desenhaMes() {
   $('#escCorpo').innerHTML = esqueletoSemana();
-  const sems = await carregaPeriodo();
-  if (!sems.length) { $('#escCorpo').innerHTML = '<div class="vazio"><h2>Ainda não há escala neste período</h2></div>'; return; }
-  $('#escCorpo').innerHTML = `${chipsSetor()}${LEG_SEM}${sems.map(w => `<h3 class="mes-sem">Semana de ${dm(w.inicio)} a ${dm(fimSemana(w))}</h3>${gradeSemana(w, false)}`).join('')}
+  const {ano, mes} = mesDoPeriodo();
+  const sems = await carregaMes(ano, mes);
+  if (!sems.length) { $('#escCorpo').innerHTML = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>'; return; }
+  const q = quadroMes(sems, ano, mes);
+  semsMes = sems; quadroMesAtual = q; // o PDF do mês usa as mesmas semanas da tela
+  const nomeMes = MES[mes - 1][0].toUpperCase() + MES[mes - 1].slice(1);
+  $('#semTit').textContent = `${nomeMes} de ${ano}`;
+  $('#semSub').textContent = 'Quadro de folgas do mês';
+  const diaSem = data => DIA_LONGO[(new Date(data + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
+  $('#escCorpo').innerHTML = `${chipsSetor()}
+    <div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas de ${nomeMes.toLowerCase()} de ${ano}"><table class="tabela-escala tab-mes">
+    <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
+    <tbody>${q.funcs.map((f, fi) => `<tr><td>${esc(f.nome)}</td>${q.linhas[fi].map(c => {
+      if (c === null) return '<td class="sem">–</td>';
+      if (c === 'X') return '<td class="fc">–</td>';
+      return `<td class="${COD[c] ? 'A' : c}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${CURTO[c] || ''}</span></td>`;
+    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody></table></div></div>
+    ${LEG_SEM}${htmlConferencia(conferenciaMes(q, sems))}
     <div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">Publicar escala</button></div>${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   $('#btnExportar').onclick = () => folhaExportar();
   ligaChipsSetor(desenhaMes);
