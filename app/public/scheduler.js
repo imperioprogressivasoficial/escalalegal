@@ -369,7 +369,7 @@
       const membros = e.funcionarios.map((f, i) => daFuncao(f, c) ? i : -1).filter(i => i >= 0);
       if (!membros.length) { itens.push({ ok: false, titulo: `Ninguém marcado como ${c.nome}`, texto: `${c.explica || ''} Em Pessoas, edite e coloque a função ${c.nome} em quem faz esse trabalho.`.trim() }); continue; }
       const faltas = [];
-      e.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (e.abertos[d] && (c.minimo?.[d] || 0) > 0) { const p = membros.filter(i => sem[i]?.[d] === 'T').length; if (p < c.minimo[d]) faltas.push(`${somaDias(e.inicio, s * 7 + d).slice(8)}/${somaDias(e.inicio, s * 7 + d).slice(5, 7)}: ${p} de ${c.minimo[d]}`); } });
+      e.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (e.abertos[d] && (c.minimo?.[d] || 0) > 0 && !feriadoFechado(somaDias(e.inicio, s * 7 + d), opts.ctx)) { const p = membros.filter(i => sem[i]?.[d] === 'T').length; if (p < c.minimo[d]) faltas.push(`${somaDias(e.inicio, s * 7 + d).slice(8)}/${somaDias(e.inicio, s * 7 + d).slice(5, 7)}: ${p} de ${c.minimo[d]}`); } });
       itens.push(faltas.length
         ? { ok: false, titulo: `${c.nome}: falta em ${pl(faltas.length, 'dia', 'dias')}`, texto: `${faltas.slice(0, 4).join(' · ')}${faltas.length > 4 ? ' · …' : ''}. ${pess(membros.length)} com essa função. ${c.explica || ''}` }
         : { ok: true, titulo: `${c.nome} em todos os dias`, texto: `${pess(membros.length)} com essa função, cobrindo o mínimo de cada dia. ${c.explica || ''}` });
