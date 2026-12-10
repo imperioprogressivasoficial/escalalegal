@@ -1246,6 +1246,26 @@ table.tabela-escala.tab-mes{min-width:980px}
 .tab-mes tfoot td{text-align:center;font-weight:800;color:var(--tx2,#4b5563);border-top:2px solid var(--borda,#e3e8ef);padding:8px 2px}
 .tab-mes tfoot td:first-child{text-align:left;font-weight:700}
 .tab-mes tfoot td.baixo{color:#c4161c;background:#fdecec}
+.tab-mes th.hoje{color:var(--azul,#1351b4)}
+.tab-mes th.hoje small{color:var(--azul,#1351b4);font-weight:800}
+.mes-uni{margin:4px 6px 10px;font:800 1rem Archivo,sans-serif}
+.conf-mes{margin:10px 6px 2px;font-size:.8125rem;line-height:1.4;font-weight:600}
+.conf-mes.ok{color:#168821}.conf-mes.ruim{color:#9a5b00}
+/* aviso com ação: frase curta e botão pequeno ao lado (não um botão grande quebrando a frase) */
+.aviso.aviso-acao{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;font-size:.875rem;line-height:1.35}
+.aviso.aviso-acao>span{flex:1;min-width:0}
+.btn-mini{flex:none;border:1px solid currentColor;background:#fff;color:var(--azul,#1351b4);font:700 .8125rem 'Public Sans',sans-serif;padding:7px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.btn-mini:hover{background:var(--azul,#1351b4);color:#fff}
+.btn-mini:disabled{opacity:.6;cursor:default}
+/* celular: o quadro do mês com nome parado e estreito, células legíveis, abre em hoje */
+@media(max-width:700px){
+  table.tabela-escala.tab-mes{min-width:0!important;width:max-content}
+  .tab-mes th,.tab-mes td{min-width:30px}
+  .tab-mes th:first-child,.tab-mes td:first-child{position:sticky;left:0;z-index:2;background:var(--sup,#fff);min-width:92px;max-width:104px;width:104px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75rem;padding-left:6px}
+  .tab-mes thead th:first-child{font-size:0}
+  .tab-mes tfoot td:first-child{font-size:.6875rem}
+  .tab-mes th.tot-folgas,.tab-mes td.tot-folgas{min-width:44px}
+}
 .cores-mes .tab-mes tbody td.T .cel-l,.cores-mes .tab-mes tbody td.F .cel-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:700px){
   table.tabela-escala.tab-mes{table-layout:auto;min-width:980px}
@@ -1730,13 +1750,13 @@ body:not(.modo-foco) #telaApp .lateral{background:#071d41;border-right:0}
 <script src="/scheduler.js?v=40"></script>
 <script src="/cadastro.js?v=36"></script>
 <script src="/ooxml.js?v=37"></script>
-<script src="/exportar.js?v=46"></script>
+<script src="/exportar.js?v=47"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=37"></script>
 <script src="/inicio.js?v=101"></script>
 <script src="/materiais-personalizados.js?v=2"></script>
 <script src="/extras-materiais.js?v=40"></script>
-<script src="/app.js?v=61"></script>
+<script src="/app.js?v=64"></script>
 <script src="/suporte.js?v=6" defer></script>
 </body>
 </html>

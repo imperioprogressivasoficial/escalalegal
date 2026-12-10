@@ -54,13 +54,15 @@ function quadroMes(sems, ano, mes) {
 // de domingo, funções que não podem faltar) e soma os furos de cobertura dia a dia
 // e os dias do mês sem escala carregada. A cobertura do diagnóstico da lei fica de
 // fora para não listar o mesmo dia duas vezes.
-function conferenciaMes(q, sems) {
+function conferenciaMes(q, sems, soCobertura = false) {
   const problemas = [];
   // dia que já passou sem escala (a conta começou no meio do mês) não é problema: só os de hoje em diante
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const semDados = q.dias.filter(d => !d.semana && d.data >= hoje);
   if (semDados.length) problemas.push(`${plural(semDados.length, 'dia sem', 'dias sem')} escala carregada (${semDados.map(d => d.data.slice(8)).join(', ')})`);
   q.dias.forEach((d, i) => { if (d.aberto && !d.ferFechado && q.trabalhando[i] < d.minimo) problemas.push(`${dm(d.data)}: ${q.trabalhando[i]} trabalhando, mínimo ${d.minimo}`); });
+  // outra unidade (quadro de todas): só cobertura e dias sem escala; a análise da lei usa a unidade aberta
+  if (soCobertura) return {ok: !problemas.length, problemas};
   const r = resumoPeriodo(sems);
   r.problemas.filter(p => !/abaixo do mínimo/.test(p.titulo)).forEach(p => problemas.push(`${p.titulo}: ${p.texto}`));
   return {ok: !problemas.length, problemas};
@@ -385,11 +387,11 @@ function desenhaBloco(ctx, x0, y0, W, w) {
   return y + 40 - y0;
 }
 // ---------- quadro do mês em imagem (PDF do mês): a mesma grade da tela ----------
-async function canvasQuadroMes(q, sems) {
+async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = false) {
   try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
   const W = 1240, M = 40, esc2 = 2;
   const nomeW = 250, folW = 64, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = 42;
-  const conf = conferenciaMes(q, sems);
+  const conf = conferenciaMes(q, sems, soCobertura);
   const confLinhas = conf.ok ? ['✓ Tudo certo: folgas, domingos e cobertura'] : ['Conferência: ' + plural(conf.problemas.length, 'ponto precisa', 'pontos precisam') + ' de atenção', ...conf.problemas.slice(0, 3)];
   const medir = document.createElement('canvas').getContext('2d'); medir.font = '500 16px "Public Sans", Arial, sans-serif';
   const confQuebra = confLinhas.flatMap(t => quebra(medir, t, W - 2 * M));
@@ -403,12 +405,12 @@ async function canvasQuadroMes(q, sems) {
     const k = Math.min(260 / logo.naturalWidth, 54 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
     ctx.drawImage(logo, M, 35 - lh / 2, lw, lh);
     ctx.fillStyle = corMarca() || '#d5dce6'; ctx.fillRect(M, 68, W - 2 * M, corMarca() ? 3 : 1);
-    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(titulo, W - M, 35);
   } else {
     ctx.fillStyle = corMarca() ? escuroDe(corMarca()) : '#071d41'; ctx.fillRect(0, 0, W, 70);
     ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
     ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(titulo, W - M, 35);
   }
   let y = 90;
   const mesNome = MES[q.mes - 1][0].toUpperCase() + MES[q.mes - 1].slice(1);
@@ -495,7 +497,11 @@ async function jpgDaEscala(sems) { return jpgBlob(await canvasDaEscala(sems)); }
 async function pdfDaEscala(sems) {
   const paginas = [];
   const emMes = typeof modoEsc !== 'undefined' && modoEsc === 'mes' && typeof semsMes !== 'undefined' && semsMes && semsMes.length && typeof quadroMesAtual !== 'undefined' && quadroMesAtual;
-  if (emMes) {
+  if (emMes && typeof mesTodasDados !== 'undefined' && mesTodasDados && mesTodasDados.length) {
+    // todas as unidades: uma página por unidade
+    for (const u of mesTodasDados) paginas.push(await canvasQuadroMes(u.q, u.sems, u.nome, u.id !== atual.id));
+    paginas.push(await canvasLei(semsMes));
+  } else if (emMes) {
     paginas.push(await canvasQuadroMes(quadroMesAtual, semsMes));
     paginas.push(await canvasLei(semsMes));
   } else {

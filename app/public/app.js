@@ -20,7 +20,7 @@ const SEG_ORDEM = ['mercado', 'farmacia', 'varejo', 'restaurante', 'padaria', 's
 const seg = k => SETORES[k] || SETORES.outro;
 
 let eu = null, conta = null, equipes = [], atual = null, funcs = [], semana = null, semData = null, diaSel = null, modoEsc = 'dia', recem = false, modo = 'login', tipoCadastro = '';
-let semsMes = null, quadroMesAtual = null; // mês: as semanas que o quadro carregou (o PDF do mês usa as mesmas)
+let semsMes = null, quadroMesAtual = null, mesTodasDados = null; // mês: as semanas que o quadro carregou (o PDF do mês usa as mesmas)
 const hojeIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const segundaDe = d => soma(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
 const mesAtual = () => hojeIso().slice(0, 7);
@@ -857,9 +857,9 @@ async function telaEscala() {
   if (window.escalaRecemGerada && r.escala) aviso = `<div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Escala gerada, dentro da lei.</b><span>Toque em um nome para trocar a folga. Quando estiver certa, publique para a equipe.</span></div></div>`;
   window.escalaRecemGerada = false;
   if (r.novos) aviso += `<div class="aviso azul">${plural(r.novos, 'pessoa nova entra', 'pessoas novas entram')} na escala a partir de ${br(soma(semData, 7))}. Esta semana fica como estava.</div>`;
-  if (r.refazerAtual && podeEditar()) aviso += `<div class="aviso azul">Você mudou a equipe depois de gerar esta semana. <button type="button" class="btn sec" id="refazAtual">Refazer esta semana</button></div>`;
+  if (r.refazerAtual && podeEditar()) aviso += `<div class="aviso azul aviso-acao"><span>A equipe mudou depois que esta semana foi gerada.</span><button type="button" class="btn-mini" id="refazAtual">Refazer semana</button></div>`;
   // M1: semana futura desatualizada que não foi refeita sozinha também oferece o botão
-  if (r.refazerFuturo && podeEditar()) aviso += `<div class="aviso azul">Você mudou a equipe depois de gerar esta semana. <button type="button" class="btn sec" id="refazAtual">Refazer esta semana</button></div>`;
+  if (r.refazerFuturo && podeEditar()) aviso += `<div class="aviso azul aviso-acao"><span>A equipe mudou depois que esta semana foi gerada.</span><button type="button" class="btn-mini" id="refazAtual">Refazer semana</button></div>`;
   if (r.avisoRefazer) aviso += `<div class="aviso amarelo">Não consegui refazer esta semana sozinho: ${esc(r.avisoRefazer)}</div>`;
   if (r.escala?.ajustes?.length) {
     const aj = r.escala.ajustes.filter(a => a.semana === semana.semana);
@@ -909,17 +909,18 @@ function mesDoPeriodo() {
 // Semanas que cobrem o mês inteiro (até 6): da segunda da semana do dia 1 até o fim do mês.
 // Igual a carregaPeriodo, mas sem parar na primeira semana sem escala: uma semana
 // antiga sem escala não apaga o resto do mês.
-async function carregaMes(ano, mes) {
+async function carregaMes(ano, mes, eqId = atual.id) {
+  const daAberta = eqId === atual.id;
   const sems = [];
   const primeiro = `${ano}-${String(mes).padStart(2, '0')}-01`;
   const ultimo = `${ano}-${String(mes).padStart(2, '0')}-${new Date(ano, mes, 0).getDate()}`;
   let d = segundaDe(primeiro);
   for (let k = 0; k < 6 && d <= ultimo; k++, d = soma(d, 7)) {
-    const r = semana?.inicio === d ? semana : await api(`/api/equipes/${atual.id}/semana?data=${d}`);
+    const r = daAberta && semana?.inicio === d ? semana : await api(`/api/equipes/${eqId}/semana?data=${d}`);
     if (!r.escala) continue;
     const e = r.escala;
-    const idx = e.funcionarios.map((_, i) => i).filter(i => typeof naVisao !== 'function' || naVisao(e.funcionarios[i]));
-    sems.push({inicio: d, funcionarios: idx.map(i => e.funcionarios[i]), abertos: e.abertos, minimo: typeof minVisto === 'function' ? minVisto(e.minimo) : e.minimo, linhas: idx.map(i => e.dados[r.semana][i]), ajustes: e.ajustes || []});
+    const idx = e.funcionarios.map((_, i) => i).filter(i => !daAberta || typeof naVisao !== 'function' || naVisao(e.funcionarios[i]));
+    sems.push({inicio: d, funcionarios: idx.map(i => e.funcionarios[i]), abertos: e.abertos, minimo: daAberta && typeof minVisto === 'function' ? minVisto(e.minimo) : e.minimo, linhas: idx.map(i => e.dados[r.semana][i]), ajustes: e.ajustes || []});
   }
   return sems;
 }
@@ -929,33 +930,82 @@ function htmlConferencia(conf) {
   return `<div class="cartao prejuizo"><div class="diag-topo ruim"><img src="/img/mascote.svg?v=20261115b" alt=""><div><b>Conferência: ${plural(conf.problemas.length, 'ponto precisa', 'pontos precisam')} de atenção</b>Confira os dias abaixo antes de publicar.</div></div>
     <ul class="diag">${conf.problemas.slice(0, 5).map(p => `<li><span class="ic ruim">!</span><div><span>${esc(p)}</span></div></li>`).join('')}</ul>${conf.problemas.length > 5 ? `<p class="dica" style="margin-top:8px">e mais ${conf.problemas.length - 5} ${conf.problemas.length - 5 === 1 ? 'ponto' : 'pontos'} no resumo abaixo.</p>` : ''}</div>`;
 }
-async function desenhaMes() {
-  $('#escCorpo').innerHTML = esqueletoSemana();
-  const {ano, mes} = mesDoPeriodo();
-  const sems = await carregaMes(ano, mes);
-  if (!sems.length) { $('#escCorpo').innerHTML = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>'; return; }
-  const q = quadroMes(sems, ano, mes);
-  semsMes = sems; quadroMesAtual = q; // o PDF do mês usa as mesmas semanas da tela
-  const nomeMes = MES[mes - 1][0].toUpperCase() + MES[mes - 1].slice(1);
-  $('#semTit').textContent = `${nomeMes} de ${ano}`;
-  $('#semSub').textContent = 'Quadro de folgas do mês';
+// Mês: uma unidade ou todas (quem tem várias unidades/lojas vê o mês de todas na mesma tela e no mesmo PDF).
+let mesTodas = ler('mes:todas') === '1';
+function htmlQuadroMes(q, soCobertura) {
   const diaSem = data => DIA_LONGO[(new Date(data + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
-  // cores sólidas do quadro (as da empresa, se escolheu; senão azul e verde)
-  const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
-  $('#escCorpo').innerHTML = `${chipsSetor()}
-    <div class="cartao tab-sem cores-mes" style="--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}"><div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas de ${nomeMes.toLowerCase()} de ${ano}"><table class="tabela-escala tab-mes">
-    <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
+  const conf = soCobertura ? conferenciaMes(q, null, true) : null;
+  return `<div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas"><table class="tabela-escala tab-mes">
+    <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
     <tbody>${q.funcs.map((f, fi) => `<tr><td>${esc(f.nome)}</td>${q.linhas[fi].map(c => {
       if (c === null) return '<td class="sem">–</td>';
       if (c === 'X') return '<td class="fc">–</td>';
       return `<td class="${COD[c] ? 'A' : c}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${CURTO[c] || ''}</span></td>`;
     }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? '<td>–</td>' : d.ferFechado ? '<td title="Feriado: unidade fechada">–</td>'
-      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div></div>
-    ${LEG_SEM}${htmlConferencia(conferenciaMes(q, sems))}
-    <div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">Publicar escala</button></div>${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
-  $('#btnExportar').onclick = () => folhaExportar();
-  ligaChipsSetor(desenhaMes);
+      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div>
+    ${conf ? `<p class="conf-mes ${conf.ok ? 'ok' : 'ruim'}">${conf.ok ? '✓ Tudo certo na cobertura' : esc(conf.problemas.slice(0, 3).join(' · ')) + (conf.problemas.length > 3 ? ` e mais ${conf.problemas.length - 3}` : '')}</p>` : ''}`;
+}
+async function desenhaMes() {
+  $('#escCorpo').innerHTML = esqueletoSemana();
+  const {ano, mes} = mesDoPeriodo();
+  const lista = await api('/api/equipes').catch(() => []);
+  const varias = lista.length > 1, todas = varias && mesTodas;
+  const sems = await carregaMes(ano, mes);
+  const q = sems.length ? quadroMes(sems, ano, mes) : null;
+  semsMes = sems; quadroMesAtual = q; mesTodasDados = null; // o PDF do mês usa as mesmas semanas da tela
+  const nomeMes = MES[mes - 1][0].toUpperCase() + MES[mes - 1].slice(1);
+  $('#semTit').textContent = `${nomeMes} de ${ano}`;
+  $('#semSub').textContent = todas ? 'Quadro de todas as unidades' : 'Quadro de folgas do mês';
+  // cores sólidas do quadro (as da empresa, se escolheu; senão azul e verde)
+  const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
+  const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
+  const LEG_MES = LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`);
+  const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
+  const ed = podeEditar();
+  const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Publicar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
+  let corpo;
+  if (todas) {
+    const unidades = [];
+    for (const u of [atual, ...lista.filter(x => x.id !== atual.id)]) {
+      const ss = u.id === atual.id ? sems : await carregaMes(ano, mes, u.id);
+      unidades.push({id: u.id, nome: u.nome, sems: ss, q: !ss.length ? null : u.id === atual.id ? q : quadroMes(ss, ano, mes)});
+    }
+    mesTodasDados = unidades.filter(u => u.q);
+    corpo = unidades.map(u => `<div class="cartao tab-sem cores-mes" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
+  } else if (!q) {
+    corpo = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>' + (ed ? botoes : '');
+  } else {
+    corpo = `${chipsSetor()}<div class="cartao tab-sem cores-mes" style="${cores}">${htmlQuadroMes(q, false)}</div>
+    ${LEG_MES}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
+  }
+  $('#escCorpo').innerHTML = troca + corpo;
+  $$('#escCorpo .tab-mes').forEach(t => {
+    const r = t.closest('.rolagem'), alvo = t.querySelector('th.hoje') || t.querySelector('th.com');
+    if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 4);
+  });
+  $$('[data-mes-todas]').forEach(b => b.onclick = () => { mesTodas = b.dataset.mesTodas === '1'; gravar('mes:todas', mesTodas ? '1' : ''); desenhaMes(); });
+  const bx = $('#btnExportar');
+  if (bx) bx.onclick = async () => {
+    if (!todas) return folhaExportar();
+    bx.disabled = true; bx.textContent = 'Montando o PDF…';
+    try { baixar(await pdfDaEscala(semsMes), `escalas-${nomeMes.toLowerCase()}-${ano}.pdf`); } catch { toast('Não foi possível montar o PDF.'); }
+    bx.disabled = false; bx.textContent = 'Baixar PDF de todas';
+  };
+  const br2 = $('#btnRefazerMes');
+  if (br2) br2.onclick = async () => {
+    const mm = String(mes).padStart(2, '0'), ult = `${ano}-${mm}-${new Date(ano, mes, 0).getDate()}`;
+    if (!confirm(`Refazer as próximas semanas de ${nomeMes.toLowerCase()}${todas ? ' em todas as unidades' : ''}?\n\nA semana em curso fica como está e as trocas feitas à mão são mantidas.`)) return;
+    br2.disabled = true; br2.textContent = 'Refazendo…';
+    let ok = 0, aviso = '';
+    for (const u of todas ? lista : [atual]) {
+      const x = await api(`/api/equipes/${u.id}/refazer`, {method: 'POST', body: {de: `${ano}-${mm}-01`, ate: ult}}).catch(e => ({aviso: e.message}));
+      if (x.refeito) ok++; else if (x.aviso) aviso = x.aviso;
+    }
+    toast(ok ? (todas ? `Mês refeito em ${plural(ok, 'unidade', 'unidades')}.` : 'Mês refeito.') : aviso || 'Não há semanas futuras neste mês para refazer.');
+    semana = null; telaEscala();
+  };
+  if (!todas) ligaChipsSetor(desenhaMes);
 }
 function semanaDados() { const e = semana.escala; return e.dados[semana.semana]; }
 function desenhaSemana() {
