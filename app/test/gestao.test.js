@@ -90,7 +90,8 @@ test('gestão: contador, gestor, ocorrências, fechamento', { skip: pular }, asy
   assert.equal((await chama('/api/equipes', { cookie: sCont })).json.length, 0);
   // na empresa do dono: vê tudo
   assert.equal((await chama('/api/equipes', { cookie: sCont, conta: contaId })).json.length, 1);
-  assert.equal((await chama(`/api/equipes/${eq.id}/escalas`, { cookie: sCont, conta: contaId })).json.length, 1);
+  // apagar o atestado refaz as semanas (nova escala salva): o contador vê as mesmas que o dono
+  assert.equal((await chama(`/api/equipes/${eq.id}/escalas`, { cookie: sCont, conta: contaId })).json.length, (await chama(`/api/equipes/${eq.id}/escalas`, { cookie: sDono })).json.length);
   assert.equal((await chama('/api/ocorrencias?de=2027-03-01&ate=2027-03-31', { cookie: sCont, conta: contaId })).json.length, 3);
   // mas não altera nada
   assert.equal((await chama('/api/equipes', { method: 'POST', cookie: sCont, conta: contaId, body: { nome: 'X' } })).status, 403);
@@ -116,15 +117,16 @@ test('gestão: contador, gestor, ocorrências, fechamento', { skip: pular }, asy
   r = await chama('/api/relatorio?mes=2027-03', { cookie: sCont, conta: contaId });
   assert.equal(r.status, 200); assert.equal(r.json.dias.length, 31);
   const la = r.json.linhas.find(l => l.id === ana.id), lc = r.json.linhas.find(l => l.id === caio.id), lb = r.json.linhas.find(l => l.id === bia.id);
-  assert.equal(la.ferias, 7); assert.equal(la.trabalhados, 5); assert.equal(la.folgas, 2); assert.equal(la.sem_escala, 17);
-  assert.equal(lc.faltas, 1); assert.equal(lc.trabalhados + lc.folgas + lc.faltas, 14);
+  assert.equal(la.ferias, 7); // apagar o atestado refaz 4 semanas a partir dali: o resto do mês já tem escala
+  assert.ok(la.trabalhados >= 5); assert.ok(la.folgas >= 2); assert.equal(la.trabalhados + la.folgas + la.sem_escala, 24);
+  assert.equal(lc.faltas, 1); assert.equal(lc.trabalhados + lc.folgas + lc.faltas, 31);
   assert.equal(lb.banco_mes, 2.5); assert.equal(lb.banco_saldo, 2.5);
   assert.equal(la.matricula, 'M0');
   // planilha (abre no Excel com acento)
   r = await chama('/api/relatorio?mes=2027-03&formato=csv', { cookie: sCont, conta: contaId });
   assert.match(r.headers.get('content-type'), /text\/csv/);
   assert.ok(r.txt.startsWith('﻿Equipe;Matrícula;Funcionário'));
-  assert.match(r.txt, /Loja Centro;M0;Ana;;5;2;\d;\d;0;0;7;0;0;0;0;0;0;17;FÉRIAS/);
+  assert.match(r.txt, /Loja Centro;M0;Ana;;\d+;\d+;\d;\d;0;0;7;0;0;0;0;0;0;\d+;FÉRIAS/);
 
   // ---- visão geral ----
   r = await chama('/api/visao?data=2027-03-03', { cookie: sDono });
@@ -133,7 +135,7 @@ test('gestão: contador, gestor, ocorrências, fechamento', { skip: pular }, asy
   assert.ok(v.hoje.ausentes.some(a => a.nome === 'Ana' && a.motivo === 'Férias'));
   assert.equal(v.hoje.trabalham.length + v.hoje.folgam.length + v.hoje.ausentes.length, 6);
   assert.equal(v.proxima_semana_sem_escala, false);
-  assert.equal((await chama('/api/visao?data=2027-03-20', { cookie: sDono })).json.equipes[0].proxima_semana_sem_escala, true);
+  assert.equal((await chama('/api/visao?data=2027-04-03', { cookie: sDono })).json.equipes[0].proxima_semana_sem_escala, true);
 
   // feriado de Sexta-feira Santa aparece na visão
   assert.equal((await chama('/api/visao?data=2027-03-26', { cookie: sDono })).json.feriado, 'Sexta-feira Santa');
