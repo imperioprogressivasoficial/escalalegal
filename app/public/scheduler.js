@@ -186,13 +186,25 @@
   // Fim de semana revezado (fds 0|1): toda semana a pessoa folga em um dia do fim de semana e trabalha no outro,
   //   alternando sábado e domingo. fds 0 = folga no sábado nas semanas pares (contadas de 01/01/2024), 1 = no domingo.
   //   Domingo de folga a cada 2 semanas já cumpre a lei (inclusive o art. 386 da CLT). Precisa de `inicio`.
+  // Jornadas em ciclo (contadas do dia de um plantão/primeiro dia de trabalho): trabalha `trab` dias a cada `ciclo`.
+  // Ficam fora do rodízio de folgas e do domingo e contam na cobertura do dia.
+  const CICLOS = {
+    '12x36': { ciclo: 2, trab: 1, nome: '12x36 (plantão: um dia sim, um dia não)', curto: '12x36', horasDia: 12 },
+    '24x48': { ciclo: 3, trab: 1, nome: '24x48 (24h de plantão, 2 dias de folga)', curto: '24x48', horasDia: 24 },
+    '24x72': { ciclo: 4, trab: 1, nome: '24x72 (24h de plantão, 3 dias de folga)', curto: '24x72', horasDia: 24 },
+    '4x2': { ciclo: 6, trab: 4, nome: '4x2 (4 dias de trabalho, 2 de folga)', curto: '4x2' },
+  };
+  const ehCiclo = r => !!CICLOS[r];
   function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores, inicio }) {
     const n = funcionarios.length;
-    const plantao = funcionarios.map(f => f.regime === '12x36' ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
+    const plantao = funcionarios.map(f => ehCiclo(f.regime) ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
     const e12 = f => plantao[f] !== null;
-    const deServico = (f, s, d) => (((plantao[f] + s * 7 + d) % 2) + 2) % 2 === 0;
+    const cic = funcionarios.map(f => CICLOS[f.regime] || null);
+    const deServico = (f, s, d) => (((plantao[f] + s * 7 + d) % cic[f].ciclo) + cic[f].ciclo) % cic[f].ciclo < cic[f].trab;
     const semAbs = inicio ? Math.floor(diasEntreIso('2024-01-01', inicio) / 7) : 0;
-    const fdsDe = f => (inicio && abertos[5] && abertos[6] && !e12(f) && (funcionarios[f].fds === 0 || funcionarios[f].fds === 1)) ? funcionarios[f].fds : null;
+    // fora: dias em que o setor da pessoa não abre (ex.: laboratório de segunda a sábado). Ela folga ali, e isso conta como folga.
+    const foraDe = f => (funcionarios[f].fora || []).filter(d => d >= 0 && d < 7 && abertos[d]);
+    const fdsDe = f => (inicio && abertos[5] && abertos[6] && !e12(f) && !foraDe(f).some(d => d >= 5) && (funcionarios[f].fds === 0 || funcionarios[f].fds === 1)) ? funcionarios[f].fds : null;
     // dia do fim de semana em que f folga na semana s (5 sábado, 6 domingo), ou null
     const folgaFds = (f, s) => fdsDe(f) === null ? null : (((semAbs + s + fdsDe(f)) % 2) + 2) % 2 === 0 ? 5 : 6;
     const alertas = [], ajustes = [];
@@ -231,6 +243,12 @@
         for (let f = 0; f < n; f++) if (folgasRestantes[f] > 0 && semana[f][d] === 'T') { folgaEm(f, d); folgasRestantes[f]--; }
         for (let f = 0; f < n; f++) if (e12(f) && semana[f][d] === 'T') semana[f][d] = 'F'; // unidade fechada: não tem plantão
         presentes[d] = 0;
+      });
+      // setor fechado no dia: a pessoa folga (conta como folga; passou de 2, é folga extra)
+      for (let f = 0; f < n; f++) foraDe(f).forEach(d => {
+        if (semana[f][d] !== 'T') return;
+        if (e12(f)) { semana[f][d] = 'F'; presentes[d]--; gruposDe[f].forEach(gi => presG[gi][d]--); return; }
+        folgaEm(f, d); if (folgasRestantes[f] > 0) folgasRestantes[f]--;
       });
       // se fecha mais de 2 dias, o resto já é folga extra
       if (fechados.length > 2) for (let f = 0; f < n; f++) fechados.forEach(d => { if (semana[f][d] === 'T') semana[f][d] = 'F'; });
@@ -327,7 +345,7 @@
 
     const total = minimo.reduce((a, m, d) => a + (abertos[d] ? m : 0), 0);
     const necessarios = Math.ceil(total / 5);
-    const capacidade = funcionarios.reduce((a, _, f) => a + (e12(f) ? 3.5 : 7 - folgasDe(f)), 0);
+    const capacidade = funcionarios.reduce((a, _, f) => a + (e12(f) ? 7 * cic[f].trab / cic[f].ciclo : 7 - folgasDe(f)), 0);
     if (n < necessarios || capacidade < total) alertas.unshift(`Equipe pequena: para essa cobertura você precisa de pelo menos ${necessarios} pessoas trabalhando 5x2.`);
     return { escala, alertas, necessarios, ajustes };
   }
@@ -490,7 +508,7 @@
   const semanaAbs = segunda => Math.floor(diasEntreIso('2024-01-01', segunda) / 7);
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
-  const api = { fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

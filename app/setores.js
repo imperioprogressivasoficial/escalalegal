@@ -4,7 +4,7 @@
 // GET    /api/equipes/:id/setores          lista (com quantos colaboradores em cada)
 // POST   /api/equipes/:id/setores          { nome, minimo? } ou { setores: [{ nome, minimo?, cargo? }] }
 // (o quiz manda os setores junto no /api/onboarding: um por função, já com quem tem o cargo)
-// PUT    /api/setores/:sid                 { nome?, minimo?, ordem? }
+// PUT    /api/setores/:sid                 { nome?, minimo?, ordem?, funcionamento?: [7] 1/0 (dias que o setor abre) }
 // DELETE /api/setores/:sid                 os colaboradores ficam sem setor
 // PUT    /api/funcionarios/:fid/setor      { setor_id | null }
 const fs = require('fs');
@@ -20,14 +20,23 @@ function minimoValido(m) {
   return arr.map(x => Math.max(0, Math.min(50, Math.round(+x) || 0)));
 }
 // setores -> grupos do motor (gerarEscala): quem está no setor e o mínimo dele em cada dia
+// dias que o setor abre: [7] 1/0, ou null = os mesmos da unidade
+function funcionamentoValido(m) {
+  if (m === undefined || m === null || m === '') return null;
+  if (!Array.isArray(m) || m.length !== 7) return null;
+  const v = m.map(x => (x ? 1 : 0));
+  return v.every(x => x === 1) ? null : v;
+}
+// dias em que o setor fecha (índices 0 = segunda)
+const foraDoSetor = s => Array.isArray(s?.funcionamento) ? s.funcionamento.map((a, d) => a ? -1 : d).filter(d => d >= 0) : [];
 function gruposDosSetores(funcionarios, setores) {
   return (setores || []).filter(s => (s.minimo || []).some(x => x > 0)).map(s => ({
-    nome: s.nome, setor_id: s.id, minimo: s.minimo,
+    nome: s.nome, setor_id: s.id, minimo: s.minimo.map((m, d) => foraDoSetor(s).includes(d) ? 0 : m),
     membros: funcionarios.map((f, i) => f.setor_id === s.id ? i : -1).filter(i => i >= 0),
   }));
 }
 // o que, nos setores, muda a escala (para refazer as semanas futuras quando muda)
-const assinatura = setores => [...(setores || [])].sort((a, b) => a.id - b.id).map(s => [s.id, s.minimo || null]);
+const assinatura = setores => [...(setores || [])].sort((a, b) => a.id - b.id).map(s => [s.id, s.minimo || null, ...(s.funcionamento ? [s.funcionamento] : [])]);
 
 module.exports = function setores({ app, q, erro, L, LE, minhaEquipe, auditar }) {
   let pronto = null;
@@ -74,7 +83,9 @@ module.exports = function setores({ app, q, erro, L, LE, minhaEquipe, auditar })
     if (!nome) return res.status(400).json({ erro: 'Dê um nome ao setor.' });
     const minimo = b.minimo === undefined ? s.minimo : minimoValido(b.minimo);
     const ordem = Number.isInteger(b.ordem) ? b.ordem : s.ordem;
-    const { rows: [n] } = await q('update setores set nome=$1, minimo=$2, ordem=$3 where id=$4 returning *', [nome, minimo && JSON.stringify(minimo), ordem, s.id]);
+    const func = b.funcionamento === undefined ? s.funcionamento : funcionamentoValido(b.funcionamento);
+    if (func && !func.some(x => x)) return res.status(400).json({ erro: 'O setor precisa abrir pelo menos um dia.' });
+    const { rows: [n] } = await q('update setores set nome=$1, minimo=$2, ordem=$3, funcionamento=$4 where id=$5 returning *', [nome, minimo && JSON.stringify(minimo), ordem, func && JSON.stringify(func), s.id]);
     auditar(req, `Alterou o setor ${nome} (${s.equipe})`);
     res.json(n);
   }));
@@ -101,3 +112,4 @@ module.exports = function setores({ app, q, erro, L, LE, minhaEquipe, auditar })
 module.exports.gruposDosSetores = gruposDosSetores;
 module.exports.assinatura = assinatura;
 module.exports.minimoValido = minimoValido;
+module.exports.foraDoSetor = foraDoSetor;

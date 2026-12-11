@@ -4,7 +4,7 @@
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha } = require('./public/scheduler.js');
+const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha, ehCiclo } = require('./public/scheduler.js');
 
 const Cadastro = require('./public/cadastro.js');
 const TIPOS = Object.keys(OCORRENCIAS);
@@ -214,8 +214,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     cpf: cpfLimpo(f.cpf), salario_mensal: salarioNum(f.salario_mensal),
     sexo: sexoValido(f.sexo), entrada: horaFunc(f.entrada), saida: horaFunc(f.saida),
     intervalo_min: f.intervalo_min == null || f.intervalo_min === '' ? null : Math.max(0, Math.min(240, Math.round(+f.intervalo_min) || 0)),
-    regime: f.regime === '12x36' ? '12x36' : '5x2', plantao_inicio: f.regime === '12x36' ? dataValida(f.plantao_inicio) || hojeBR() : null,
-    fds_alterna: f.regime !== '12x36' && (f.fds_alterna === 0 || f.fds_alterna === 1 || f.fds_alterna === '0' || f.fds_alterna === '1') ? +f.fds_alterna : null,
+    regime: ehCiclo(f.regime) ? f.regime : '5x2', plantao_inicio: ehCiclo(f.regime) ? dataValida(f.plantao_inicio) || hojeBR() : null,
+    fds_alterna: !ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1 || f.fds_alterna === '0' || f.fds_alterna === '1') ? +f.fds_alterna : null,
   });
   app.get('/api/equipes/:id/funcionarios', L, minhaEquipe, erro(async (req, res) => {
     const { rows } = await q('select * from funcionarios where equipe_id=$1 and ativo order by nome', [req.equipe.id]);
@@ -260,7 +260,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       intervalo_min=case when $17 then $18::int else f.intervalo_min end,
       folga_pref=case when $19 then $20::jsonb else f.folga_pref end, dias_semana=case when $21 then $22::int else f.dias_semana end,
       cpf=case when $23 then $24 else f.cpf end, salario_mensal=case when $25 then $26::numeric else f.salario_mensal end,
-      fds_alterna=case when $27 then $28::smallint when $14 and $15 = '12x36' then null else f.fds_alterna end
+      fds_alterna=case when $27 then $28::smallint when $14 and $15 <> '5x2' then null else f.fds_alterna end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
@@ -304,7 +304,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       order by criado_em desc limit 10`, [equipe.id, inicio]);
     const ant = antes.find(e => diasEntre(e.inicio, inicio) % 7 === 0);
     const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
-    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
+    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna, fora: Setores.foraDoSetor(sets.find(x => x.id === f.setor_id)) })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
       grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio });
     // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
     // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
@@ -328,7 +328,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     }
     const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados, criticas, setor, overrides)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *`,
-    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(f.regime === '12x36' && { regime: '12x36', plantao: f.plantao }), ...(f.fds_alterna != null && { fds: f.fds_alterna }) }))),
+    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(ehCiclo(f.regime) && { regime: f.regime, plantao: f.plantao }), ...(f.fds_alterna != null && { fds: f.fds_alterna }) }))),
       JSON.stringify(equipe.abertos), JSON.stringify(equipe.minimo), JSON.stringify(r.escala), JSON.stringify(r.alertas), JSON.stringify(r.ajustes || []),
       JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i))),
       JSON.stringify(equipe.criticas || []), equipe.setor || null, JSON.stringify(overrides)]);
@@ -369,8 +369,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
     const ferEsperado = escala ? (await feriadosFechadosDe(req.conta.id, eq, escala.inicio, escala.semanas)).map(i => somaDias(escala.inicio, i)) : [];
     const desatualizada = escala && (
-      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds ?? null]).sort((a, b) => a[0] - b[0]),
-        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds_alterna ?? null]).sort((a, b) => a[0] - b[0]))
+      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, ehCiclo(f.regime) ? f.regime + ' ' + f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds ?? null]).sort((a, b) => a[0] - b[0]),
+        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, ehCiclo(f.regime) ? f.regime + ' ' + f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds_alterna ?? null]).sort((a, b) => a[0] - b[0]))
       || !igual(escala.feriados || [], ferEsperado)
       || !igual(escala.setores || [], Setores.assinatura(sets))
       || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo)
@@ -816,7 +816,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const hora = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
     const pessoas = (Array.isArray(b.pessoas) ? b.pessoas : []).map(p => ({ nome: limpa(p?.nome, 60), cargo: limpa(p?.cargo, 60),
       folga_fixa: fixos(p?.folga_fixa), folga_pref: fixosDias(p?.folga_pref), dias_semana: Math.max(1, Math.min(5, Math.round(+p?.dias_semana) || 5)),
-      entrada: hora(p?.entrada), saida: hora(p?.saida), intervalo_min: p?.intervalo_min == null ? null : Math.max(0, Math.min(240, Math.round(+p.intervalo_min) || 0)) }))
+      entrada: hora(p?.entrada), saida: hora(p?.saida), intervalo_min: p?.intervalo_min == null ? null : Math.max(0, Math.min(240, Math.round(+p.intervalo_min) || 0)),
+      regime: ehCiclo(p?.regime) ? p.regime : '5x2', plantao_inicio: ehCiclo(p?.regime) ? dataValida(p?.plantao_inicio) || hojeBR() : null,
+      fds_alterna: !ehCiclo(p?.regime) && (p?.fds_alterna === 0 || p?.fds_alterna === 1) ? p.fds_alterna : null }))
       .filter(p => p.nome).slice(0, 200);
     if (!pessoas.length) return res.status(400).json({ erro: 'Informe pelo menos uma pessoa da equipe.' });
     const { rows: n } = await q('select count(*)::int c from equipes where usuario_id=$1', [req.conta.id]);
@@ -825,9 +827,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes)]);
     if (b.empresa || !(await configDe(req.conta.id)).segmento) await q(`insert into empresa_config (conta_id, segmento) values ($1,$2)
       on conflict (conta_id) do update set segmento=coalesce(empresa_config.segmento, excluded.segmento)`, [req.conta.id, u.setor]);
-    await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, entrada, saida, intervalo_min)
-      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.entrada, x.saida, x.intervalo_min
-      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, entrada text, saida text, intervalo_min int)`,
+    await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, entrada, saida, intervalo_min, regime, plantao_inicio, fds_alterna)
+      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.entrada, x.saida, x.intervalo_min, x.regime, x.plantao_inicio, x.fds_alterna
+      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, entrada text, saida text, intervalo_min int, regime text, plantao_inicio date, fds_alterna smallint)`,
     [eq.id, JSON.stringify(pessoas)]);
     if (Array.isArray(b.setores) && b.setores.length) await setores.criaLote(eq.id, b.setores);
     auditar(req, `Cadastrou a unidade ${u.nome} com ${pessoas.length} pessoa(s)`);

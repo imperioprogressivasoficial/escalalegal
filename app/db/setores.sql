@@ -11,3 +11,4 @@ create table if not exists setores (
 create index if not exists setores_equipe on setores(equipe_id);
 alter table funcionarios add column if not exists setor_id int references setores(id) on delete set null;
 alter table escalas add column if not exists setores jsonb;
+alter table setores add column if not exists funcionamento jsonb;

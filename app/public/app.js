@@ -200,7 +200,7 @@ function telaSetores() {
     <p class="sub">Divida ${esc(atual.nome)} em setores, como açougue ou frente de caixa. Cada setor tem o próprio mínimo por dia, e a escala garante esse número.</p>
     ${ed ? `<form class="add-pessoa" id="formSetor"><input id="setNome" placeholder="Nome do setor. Ex.: Açougue" maxlength="60" autocomplete="off"><button class="btn">Adicionar</button></form>
       ${sugest.length ? `<p class="setor-sug">Sugestões: ${sugest.map(n => `<button type="button" class="chip-sug" data-sug="${esc(n)}">+ ${esc(n)}</button>`).join('')}</p>` : ''}` : ''}
-    <ul class="lista-p">${setoresU.length ? setoresU.map(s => `<li data-sid="${s.id}"><div><b>${esc(s.nome)}</b><small>${plural(s.pessoas || 0, 'colaborador', 'colaboradores')} · ${minSetor(s) ? `pelo menos ${minSetor(s)} por dia` : 'sem mínimo'}</small></div>${ed ? '<span class="seta">›</span>' : ''}</li>`).join('')
+    <ul class="lista-p">${setoresU.length ? setoresU.map(s => `<li data-sid="${s.id}"><div><b>${esc(s.nome)}</b><small>${plural(s.pessoas || 0, 'colaborador', 'colaboradores')} · ${minSetor(s) ? `pelo menos ${minSetor(s)} por dia` : 'sem mínimo'}${Array.isArray(s.funcionamento) && s.funcionamento.some((a, d) => !a && atual.abertos[d]) ? ' · fecha ' + DIAS.filter((_, d) => !s.funcionamento[d] && atual.abertos[d]).join(', ') : ''}</small></div>${ed ? '<span class="seta">›</span>' : ''}</li>`).join('')
       : '<li class="lista-vazia"><b>Nenhum setor ainda</b><span class="dica">Sem setor, a escala vale para a unidade toda, como já é hoje.</span></li>'}</ul>
     ${setoresU.length ? '<p class="dica" style="margin-top:12px">Para colocar alguém em um setor, toque no colaborador em Colaboradores.</p><button class="btn sec cheio" data-ir="colaboradores" style="margin-top:8px">Ir para Colaboradores</button>' : ''}`;
   if (!ed) return;
@@ -217,6 +217,8 @@ function folhaSetor(s) {
   const total = s.pessoas || 0;
   folha(`<h2>${esc(s.nome)}</h2>
     <label for="stNome">Nome do setor</label><input id="stNome" value="${esc(s.nome)}" maxlength="60">
+    <label>Dias que o setor abre</label><div class="dias-chip" id="stDias"></div>
+    <p class="dica" style="margin-top:4px">Ex.: laboratório que só abre de segunda a sábado. Quem é do setor folga nos dias em que ele fecha.</p>
     <label>Pelo menos quantos trabalhando por dia?</label>
     <div class="jn-dias"><button type="button" id="stMenos" aria-label="Menos um">−</button><output id="stVal"><b>${n}</b></output><button type="button" id="stMais" aria-label="Mais um">+</button></div>
     <p class="dica" id="stDica"></p>
@@ -225,11 +227,20 @@ function folhaSetor(s) {
     <button class="btn cheio perigo" id="stApagar" style="margin-top:8px">Apagar o setor</button>`);
   const mostra = () => { $('#stVal').innerHTML = `<b>${n}</b>`; $('#stMenos').disabled = n <= 0;
     $('#stDica').textContent = n === 0 ? 'Sem mínimo: o setor serve só para organizar e filtrar a escala.' : total && n > total ? `O setor tem ${plural(total, 'colaborador', 'colaboradores')}. Coloque mais gente nele ou diminua o mínimo.` : `Vale para todo dia que ${atual.nome} abre.`; };
+  const dias = atual.abertos.map((a, d) => a && (!Array.isArray(s.funcionamento) || s.funcionamento[d]) ? 1 : 0);
+  const chipsDias = () => { $('#stDias').innerHTML = DIAS.map((d, i) => `<button type="button" data-d="${i}" class="${dias[i] ? 'on' : ''}" aria-pressed="${!!dias[i]}" ${atual.abertos[i] ? '' : 'disabled title="A unidade fecha neste dia"'}>${d}</button>`).join('');
+    $$('#stDias button').forEach(b => b.onclick = () => { const i = +b.dataset.d; dias[i] = dias[i] ? 0 : 1; chipsDias(); }); };
+  chipsDias();
   $('#stMenos').onclick = () => { n = Math.max(0, n - 1); mostra(); };
   $('#stMais').onclick = () => { n = Math.min(50, n + 1); mostra(); };
   mostra();
   $('#stSalvar').onclick = async () => {
-    try { await api(`/api/setores/${s.id}`, {method: 'PUT', body: {nome: $('#stNome').value, minimo: atual.abertos.map(a => a ? n : 0)}}); fechaFolha(); await carregaSetores(); semana = null; telaSetores(); toast('Salvo. As próximas semanas já seguem o setor.'); }
+    if (!dias.some(x => x)) { $('#stErro').textContent = 'Marque pelo menos um dia.'; return; }
+    try { await api(`/api/setores/${s.id}`, {method: 'PUT', body: {nome: $('#stNome').value, minimo: atual.abertos.map(a => a ? n : 0), funcionamento: atual.abertos.map((a, d) => a ? dias[d] : 1)}}); fechaFolha();
+      const antes = atual.abertos.map((a, d) => a && (!Array.isArray(s.funcionamento) || s.funcionamento[d]) ? 1 : 0).join();
+      let msg = 'Salvo. As próximas semanas já seguem o setor.';
+      if (antes !== dias.join() && total) { try { const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 34), atual: true}}); semsMes = null; msg = r.refeito ? 'Salvo. A escala foi refeita a partir desta semana com os dias do setor.' : (r.aviso || msg); } catch (e) { msg = e.message; } }
+      await carregaSetores(); semana = null; telaSetores(); toast(msg); }
     catch (err) { $('#stErro').textContent = err.message; }
   };
   $('#stApagar').onclick = async () => {
@@ -394,6 +405,7 @@ function perguntas() {
   if (wz.soUnidade || (conta.unidades_qtd || 1) > 1) q.push('nome');
   q.push('dias', 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
+  q.push('regimes');
   if (wz.ajustar) comPessoas().forEach(([, i]) => q.push('jornada:' + i, 'folgas:' + i));
   return q;
 }
@@ -520,6 +532,17 @@ function wizDesenha() {
       <div id="qSetBox" class="${wz.setores.sim ? '' : 'hide'}"><p class="jn-tit">Setores (toque para tirar)</p>
         <div class="fg-dias q-setores">${fs2.map(x => `<button type="button" data-qset="${esc(x.nome)}" class="${wz.setores.fora.includes(x.nome) ? '' : 'on'}" aria-pressed="${!wz.setores.fora.includes(x.nome)}">${esc(x.nome)}<small>mín. ${x.minimo}/dia</small></button>`).join('')}</div>
         <p class="dica">Dá para mudar nomes, mínimos e quem está em cada setor depois, em Configurações.</p></div>`;
+    botao = ultima ? 'Gerar escala' : 'Continuar';
+  } else if (id === 'regimes') {
+    etapa = 'Jornada';
+    wz.regimes ||= {};
+    const fdsOk = wz.un.abertos[5] && wz.un.abertos[6];
+    const ops = [['', '5x2 (2 folgas)'], ...Object.entries(Escala.CICLOS).map(([k, c]) => [k, c.curto + (c.ciclo <= 4 ? ' (plantão)' : '')]), ...(fdsOk ? [['fds', 'Reveza sáb/dom']] : [])];
+    corpo = `<h1>Alguém trabalha num <mark>esquema diferente</mark>?</h1>
+      <p class="sub">Plantão (12x36, 24x48, 24x72), 4x2 ou revezando sábado e domingo (folga num, trabalha no outro). Se todo mundo é 5x2, é só continuar.</p>
+      <div class="q-reg">${comPessoas().flatMap(([x, fi2]) => Array.from({length: x.n}, (_, k) => { const ch = fi2 + ':' + k, nm = (x.nomes?.[k] || '').trim() || `${rotuloFuncao(x.nome)} ${k + 1}`;
+        return `<label class="q-reg-l"><span>${esc(nm)}<small>${esc(rotuloFuncao(x.nome))}</small></span><select data-reg="${ch}" aria-label="Jornada de ${esc(nm)}">${ops.map(([v, t]) => `<option value="${v}" ${(wz.regimes[ch] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`; })).join('')}</div>
+      <p class="dica">O app alterna os plantões e os fins de semana entre as pessoas para não deixar dia descoberto. Dá para mudar depois em Colaboradores.</p>`;
     botao = ultima ? 'Gerar escala' : 'Continuar';
   } else if (id === 'jornada') {
     sugereFuncao(f);
@@ -652,6 +675,10 @@ function wizDesenha() {
     $$('[data-qset]').forEach(b => b.onclick = () => { const n = b.dataset.qset, k = wz.setores.fora.indexOf(n); if (k >= 0) wz.setores.fora.splice(k, 1); else wz.setores.fora.push(n); b.classList.toggle('on', k >= 0); b.setAttribute('aria-pressed', k >= 0); });
     ok(() => { if (wz.setores.sim && comPessoas().every(([x]) => wz.setores.fora.includes(x.nome))) return erro('Deixe pelo menos um setor ou escolha "Não".'); prox(); });
   }
+  if (id === 'regimes') {
+    $$('[data-reg]').forEach(sl => sl.onchange = () => { if (sl.value) wz.regimes[sl.dataset.reg] = sl.value; else wz.regimes[sl.dataset.reg] = ''; });
+    ok(() => prox());
+  }
   if (id === 'jornada') {
     const atualiza = () => {
       const j = jornadaDe(f);
@@ -730,7 +757,16 @@ function dadosDoQuiz() {
   // Só com a entrada e a saída da equipe, um mercado 7h–21h ficava "7h às 16h" e a análise perdia o aviso dos turnos.
   const abreSeg = minDe(u.abre || s.abre), fechaSeg = Math.max(minDe(u.fecha || s.fecha), abreSeg);
   const funcoes = fs.map(f => ({nome: f.nome, n: f.n, dias: f.dias, entrada: f.entrada, saida: f.saida, intervalo: f.intervalo, folga: {modo: f.folga.modo, dias: f.folga.dias}, minimo: f.minimo, critica: !!f.critica}));
-  const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
+  // 12x36 e fim de semana revezado: alterna entre as pessoas (plantão um dia sim, outro não; sábado/domingo)
+  const ini = semanaInicial(), cont = {f: 0}, fiDe = f => wz.funcoes.indexOf(f);
+  const regDe = (f, i) => {
+    const r = wz.regimes?.[fiDe(f) + ':' + i];
+    // cada esquema reveza o próprio grupo: 12x36 um em cada dia, 24x72 um em cada um dos 4 dias, 4x2 começa 2 dias depois...
+    if (Escala.ehCiclo(r)) { const c = Escala.CICLOS[r], k = (cont[r] = (cont[r] ?? -1) + 1); return {regime: r, plantao_inicio: soma(ini, (k * (c.ciclo - c.trab || 1)) % c.ciclo)}; }
+    if (r === 'fds' && u.abertos[5] && u.abertos[6]) return {fds_alterna: Escala.fdsPara(ini, cont.f++ % 2 ? 6 : 5)};
+    return {};
+  };
+  const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({...regDe(f, i), nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
     entrada: f.entrada, saida: f.saida, intervalo_min: f.intervalo,
     folga_fixa: f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : []}))).slice(0, 200);
   const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? f.minimo : 0)})) : [];
@@ -1194,7 +1230,7 @@ function telaPessoas() {
   const fs = seg(atual.setor).funcoes;
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, f.regime === '12x36' ? '12x36' : '', f.regime !== '12x36' && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -1221,21 +1257,21 @@ function folhaFunc(f) {
     ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : `<label>Setor</label><p class="dica" style="margin:4px 0 0">Esta unidade ainda não tem setores. <button type="button" class="link" data-ir="setores">Criar setores</button></p>`}
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
-    <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option><option value="12x36" ${f.regime === '12x36' ? 'selected' : ''}>12x36 (plantão: um dia sim, um dia não)</option></select>
-    <div id="efPlantaoBox" ${f.regime === '12x36' ? '' : 'hidden'}><label for="efPlantao">Dia de um plantão</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
-      <p class="dica" style="margin-top:4px">A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).</p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
+    <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option>${Object.entries(Escala.CICLOS).map(([k, c]) => `<option value="${k}" ${f.regime === k ? 'selected' : ''}>${c.nome}</option>`).join('')}</select>
+    <div id="efPlantaoBox" ${Escala.ehCiclo(f.regime) ? '' : 'hidden'}><label for="efPlantao" id="efPlantaoRot">${f.regime === '4x2' ? 'Primeiro dia de trabalho do ciclo' : 'Dia de um plantão'}</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
+      <p class="dica" style="margin-top:4px" id="efCicloDica"></p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
     <label for="efAlm">Almoço (intervalo)</label><select id="efAlm">${opcoesAlmoco(f.intervalo_min)}</select>
     <p class="dica" id="efJornada" style="margin-top:4px" aria-live="polite"></p>
-    <div id="efFixaBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
+    <div id="efFixaBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
     ${atual.abertos[5] && atual.abertos[6] ? (() => { const sg = segundaDe(hojeIso()), at = f.fds_alterna === 0 || f.fds_alterna === 1 ? Escala.folgaFdsNa(f.fds_alterna, sg) : null;
-      return `<div id="efFdsBox" ${f.regime === '12x36' ? 'hidden' : ''}><label for="efFds">Sábado e domingo</label><select id="efFds"><option value="">A escala decide</option>
+      return `<div id="efFdsBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efFds">Sábado e domingo</label><select id="efFds"><option value="">A escala decide</option>
         <option value="5" ${at === 5 ? 'selected' : ''}>Revezar: folga no sábado ${br(soma(sg, 5)).slice(0, 5)} e trabalha no domingo</option>
         <option value="6" ${at === 6 ? 'selected' : ''}>Revezar: folga no domingo ${br(soma(sg, 6)).slice(0, 5)} e trabalha no sábado</option></select>
         <p class="dica" style="margin-top:4px">Revezar: todo fim de semana folga num dia e trabalha no outro, alternando sozinho a cada semana. A outra folga cai num dia de semana (a folga fixa, se tiver).</p></div>`; })() : ''}
-    <div id="efPrefBox" ${f.regime === '12x36' ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido)</label><div class="dias-chip" id="efPref"></div>
+    <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido)</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
-    <div id="efDiasBox" ${f.regime === '12x36' ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
+    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
       <label for="efMat">Matrícula</label><input id="efMat" value="${esc(f.matricula || '')}">
       <div class="lado"><div><label for="efAdm">Admissão</label><input id="efAdm" type="date" value="${f.admissao ? String(f.admissao).slice(0, 10) : ''}"></div><div><label for="efTel">WhatsApp</label><input id="efTel" inputmode="tel" value="${esc(f.telefone || '')}"></div></div>
@@ -1254,30 +1290,37 @@ function folhaFunc(f) {
   };
   chips();
   // quem já está no 12x36 nos mesmos dias: dois plantonistas no mesmo dia deixam o outro dia descoberto
-  const parPlantao = () => { const d = $('#efPlantao').value; const iguais = d ? colegas12x36(f).filter(c => mesmoPlantao(c.plantao_inicio, d)) : [];
-    $('#efPlantaoPar').innerHTML = iguais.length ? `Plantão nos mesmos dias de ${esc(iguais.map(c => nomeCurto(c.nome)).join(' e '))}. Para revezar, escolha o dia seguinte. <button type="button" class="link" id="efAlterna">Revezar</button>` : '';
-    if ($('#efAlterna')) $('#efAlterna').onclick = () => { $('#efPlantao').value = soma($('#efPlantao').value, 1); parPlantao(); }; };
+  const parPlantao = () => { const d = $('#efPlantao').value, r = $('#efRegime').value; const iguais = d && Escala.ehCiclo(r) ? colegas12x36(f, r).filter(c => mesmoPlantao(c.plantao_inicio, d, r)) : [];
+    $('#efPlantaoPar').innerHTML = iguais.length ? `Plantão nos mesmos dias de ${esc(iguais.map(c => nomeCurto(c.nome)).join(' e '))}. Para revezar, comece em outro dia. <button type="button" class="link" id="efAlterna">Revezar</button>` : '';
+    if ($('#efAlterna')) $('#efAlterna').onclick = () => { $('#efPlantao').value = plantaoSugerido(f, r); parPlantao(); }; };
   $('#efPlantao').oninput = parPlantao; parPlantao();
   // horas do dia e da semana com o almoço: avisa, não impede salvar (o app conta dias, não horas)
   const contaJornada = () => {
     const ent = $('#efEnt').value, sai = $('#efSai').value, alm = $('#efAlm').value;
-    if (!ent || !sai || $('#efRegime').value === '12x36') { $('#efJornada').innerHTML = ''; return; }
+    if (!ent || !sai || Escala.ehCiclo($('#efRegime').value)) { $('#efJornada').innerHTML = ''; return; }
     const j = jornadaDe({entrada: ent, saida: sai, intervalo: alm ? +alm : 0, dias: f.dias_semana || 5});
     const msgs = [...j.bloqueia, ...j.avisa];
     $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia · ${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
   };
   ['#efEnt', '#efSai', '#efAlm'].forEach(k => { $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); contaJornada();
-  $('#efRegime').onchange = () => { const p = $('#efRegime').value === '12x36'; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
+  const dicaCiclo = () => { const r = $('#efRegime').value; $('#efPlantaoRot').textContent = r === '4x2' ? 'Primeiro dia de trabalho do ciclo' : 'Dia de um plantão';
+    $('#efCicloDica').textContent = ({'12x36': 'A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).',
+      '24x48': 'Um plantão de 24h a cada 3 dias. Passa das 40h por semana: só vale se a convenção coletiva da categoria prever. Confirme com o contador.',
+      '24x72': 'Um plantão de 24h a cada 4 dias, contado dessa data. Precisa estar previsto na convenção coletiva da categoria. Confirme com o contador.',
+      '4x2': 'Trabalha 4 dias seguidos e folga 2, contado dessa data. O domingo de folga cai em semanas diferentes: no comércio, confirme o revezamento do domingo com o contador.'})[r] || ''; };
+  dicaCiclo();
+  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
-    const body = {regime, plantao_inicio: regime === '12x36' ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: regime === '12x36' ? [] : fixa,
-      folga_pref: regime === '12x36' ? [] : pref, dias_semana: regime === '12x36' ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
-      ...($('#efFds') && {fds_alterna: regime === '12x36' || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
+    const ciclo = Escala.ehCiclo(regime);
+    const body = {regime, plantao_inicio: ciclo ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: ciclo ? [] : fixa,
+      folga_pref: ciclo ? [] : pref, dias_semana: ciclo ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
+      ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
       sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
     const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
       || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana
-      || (f.regime || '5x2') !== regime || (regime === '12x36' && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
+      || (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;
     const setorNovo = $('#efSetor') ? +$('#efSetor').value || null : f.setor_id ?? null, setorAntes = f.setor_id ?? null;
     try {
@@ -1291,7 +1334,7 @@ function folhaFunc(f) {
       // 12x36: o plantão é dia sim, dia não a partir da data do cadastro. Mudou a jornada ou o dia do plantão?
       // Refaz já a partir da semana em curso, senão a escala aberta continua no desenho antigo.
       const mudouFds = 'fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna;
-      const mudou12 = (f.regime || '5x2') !== regime || (regime === '12x36' && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio) || mudouFds;
+      const mudou12 = (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio) || mudouFds;
       if (mudou12) {
         try {
           const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 34), atual: true}});
@@ -1802,13 +1845,14 @@ function medeRolagens() {
   new MutationObserver(agenda).observe($('#principal'), {childList: true, subtree: true});
 })();
 
-// 12x36: colegas da unidade no plantão e sugestão que reveza com eles (dia sim, dia não, um em cada dia)
-function colegas12x36(f) { return (funcs || []).filter(c => c.id !== f.id && c.regime === '12x36' && c.plantao_inicio && (!f.cargo || !c.cargo || c.cargo === f.cargo)); }
-function mesmoPlantao(a, b) { const d = Math.round((new Date(String(a).slice(0, 10) + 'T12:00:00') - new Date(String(b).slice(0, 10) + 'T12:00:00')) / 864e5); return d % 2 === 0; }
-function plantaoSugerido(f) {
-  const h = hojeIso(), cs = colegas12x36(f);
-  const noDia = cs.filter(c => mesmoPlantao(c.plantao_inicio, h)).length;
-  return noDia > cs.length - noDia ? soma(h, 1) : h;
+// plantão (12x36, 24x48, 24x72, 4x2): colegas no mesmo esquema e sugestão que reveza com eles (um em cada dia do ciclo)
+function colegas12x36(f, r = f.regime) { return (funcs || []).filter(c => c.id !== f.id && c.regime === r && Escala.ehCiclo(r) && c.plantao_inicio && (!f.cargo || !c.cargo || c.cargo === f.cargo)); }
+function mesmoPlantao(a, b, r = '12x36') { const n = Escala.CICLOS[r]?.ciclo || 2, d = Math.round((new Date(String(a).slice(0, 10) + 'T12:00:00') - new Date(String(b).slice(0, 10) + 'T12:00:00')) / 864e5); return ((d % n) + n) % n === 0; }
+function plantaoSugerido(f, r = Escala.ehCiclo(f.regime) ? f.regime : '12x36') {
+  const h = hojeIso(), cs = colegas12x36(f, r), n = Escala.CICLOS[r].ciclo;
+  // o dia do ciclo com menos colegas começando
+  const conta = Array.from({length: n}, (_, k) => cs.filter(c => mesmoPlantao(c.plantao_inicio, soma(h, k), r)).length);
+  return soma(h, conta.indexOf(Math.min(...conta)));
 }
 
 // almoço em minutos: as durações mais usadas (1h36 = 2h menos os 24 min da semana de 42h)
