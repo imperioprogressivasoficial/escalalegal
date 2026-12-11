@@ -89,7 +89,7 @@ ${dados.map(ld).join('\n')}
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <header class="topo"><div class="wrap">
   <a class="marca" href="/" aria-label="Blog Sua Escala 5x2, página inicial"><img src="/img/mascote.svg" width="30" height="35" alt=""><span>SuaEscala<b>5x2</b></span><em>· Blog</em></a>
-  <nav aria-label="Principal"><a class="so-pc" href="/blog">Artigos</a><a class="so-pc" href="${APP_URL}/ajuda">A lei</a><a class="btn-topo" href="/gerador">Gerar escala grátis</a></nav>
+  <nav aria-label="Principal"><a class="so-pc" href="/blog">Artigos</a><a class="so-pc" href="${APP_URL}/ajuda">A lei</a><a class="btn-topo" href="/#teste">Teste grátis</a></nav>
 </div></header>
 <main id="conteudo">
 ${corpo}
@@ -122,7 +122,7 @@ ${ATENDIMENTO}
   // ---------- gerador (início e /gerador) ----------
   const SET = Object.entries(Escala.SETORES);
   const FAQ_G = [
-    ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, a partir de R$ ' + Planos.reais(PLANOS.mensal) + ' por mês.'],
+    ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, por R$ ' + Planos.reais(PLANOS.mensal) + ' (1 mês, pagamento único, sem assinatura).'],
     ['A escala sai dentro da nova lei?', 'Sai com 2 folgas por semana para cada pessoa, no máximo 8 horas por dia e as horas da semana dentro do limite da data (42h a partir de 16/12/2026 e 40h a partir de 16/12/2027). No comércio, o domingo de folga entra em rodízio para cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).'],
     ['Por que aparece "Caixa 1", "Caixa 2" e não o nome das pessoas?', 'A versão grátis não guarda nomes. Você imprime ou baixa a imagem e escreve os nomes à mão, ou usa a versão completa, onde cada pessoa tem o próprio nome e vê a folga pelo link.'],
     ['Posso usar para mais de uma semana?', 'A versão grátis gera uma semana por vez. Na semana seguinte o rodízio de domingo muda de pessoa, e quem controla isso é você. A versão completa monta as 4 semanas e segura o rodízio sozinha.'],
@@ -135,14 +135,28 @@ ${ATENDIMENTO}
     const semanas = Array.from({ length: 8 }, (_, i) => Escala.somaDias(seg1, i * 7));
     const br = d => d.slice(8) + '/' + d.slice(5, 7);
     const inicio = rota === '/';
-    const corpo = `<section class="hero-g"><div class="wrap g-grid">
-  <div class="g-txt">
+    const capa = inicio ? `<section class="capa">
+  <picture><source media="(min-width:760px)" srcset="/img/blog/capa-empresaria.webp?v=1" width="1600" height="1067"><img src="/img/blog/capa-empresaria-cel.webp?v=1" width="800" height="888" alt="Empresária sorrindo no caixa da própria loja" fetchpriority="high"></picture>
+  <div class="wrap capa-txt">
+    <p class="etq etq-claro">Escala 5x2 · nova lei</p>
+    <h1>${esc(h1)}</h1>
+    <p>Faça o teste grátis e veja em 1 minuto como fica a semana da sua equipe, com 2 folgas para cada um.</p>
+    <a class="btn" href="#teste">Fazer o teste grátis</a>
+  </div>
+</section>
+` : '';
+    const corpo = capa + `<section class="hero-g${inicio ? ' teste' : ''}" id="teste"><div class="wrap g-grid">
+  <div class="g-txt">${inicio ? `
+    <p class="etq etq-claro">Teste grátis · sem cadastro</p>
+    <h2>Veja como fica a sua escala</h2>
+    <p class="sub">Sem nome de funcionário: só a função e quantas pessoas tem. Nada fica salvo.</p>
+  </div>` : `
     <p class="etq etq-claro">Grátis · sem cadastro · nada fica salvo</p>
     <h1>${esc(h1)}</h1>
     <p class="sub">Responda 3 perguntas e veja a semana da sua equipe com <b>2 folgas para cada pessoa</b><span class="so-pc">, domingo em rodízio e as horas dentro da nova lei (EC 141/2026)</span>.</p>
     <ul class="g-lim" aria-label="Limites da versão grátis"><li>1 semana</li><li>Até 10 pessoas</li><li>Sem nomes</li><li>Imprimir ou baixar imagem</li></ul>
     <img class="g-masc" src="/img/mascote.svg" width="150" height="177" alt="Zé Folga, o mascote da Sua Escala 5x2">
-  </div>
+  </div>`}
   <form id="gerador" class="g-card passo-1" novalidate data-site="${esc(SITE)}" data-pago="${pago('gerador', 'resultado')}" data-app="${esc(APP_URL)}">
     <ol class="g-passos" aria-label="Etapas"><li class="on">Dias</li><li>Equipe</li><li>Horário</li></ol>
     <fieldset data-p="1"><legend>Que tipo de negócio e que dias abre?</legend>
@@ -173,14 +187,14 @@ ${ATENDIMENTO}
   </form>
 </div></section>
 <section id="resultado" class="resultado wrap" hidden aria-live="polite"></section>
-<section class="wrap faixa">
+${inicio ? '' : `<section class="wrap faixa">
   <div class="tres">
     <div><b>1</b><h2>Dias e equipe</h2><p>Escolha os dias que abre e quantas pessoas tem em cada função. Sem digitar nomes.</p></div>
     <div><b>2</b><h2>A semana sai pronta</h2><p>Cada pessoa trabalha 5 dias e folga 2. O mínimo de gente por dia é respeitado.</p></div>
     <div><b>3</b><h2>Imprima ou baixe</h2><p>Cole no mural ou mande a imagem no grupo da equipe.</p></div>
   </div>
-</section>
-${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a escala 5x2</h2><a href="/blog">Ver todos</a></div><div class="cartoes">${LISTA.slice(0, 6).map(cartao).join('')}</div></section>` : `<section class="wrap recentes"><div class="cab"><h2>Para entender a nova lei</h2><a href="/blog">Ver todos os artigos</a></div><div class="cartoes">${['escala-5x2-fim-da-6x1', 'como-fazer-escala-5x2', 'domingo-escala-5x2-comercio'].map(s => POR_SLUG.get(s)).filter(Boolean).map(cartao).join('')}</div></section>`}
+</section>`}
+${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a escala 5x2</h2><a href="/blog">Ver todos</a></div><div class="cartoes">${LISTA.slice(0, 3).map(cartao).join('')}</div></section>` : `<section class="wrap recentes"><div class="cab"><h2>Para entender a nova lei</h2><a href="/blog">Ver todos os artigos</a></div><div class="cartoes">${['escala-5x2-fim-da-6x1', 'como-fazer-escala-5x2', 'domingo-escala-5x2-comercio'].map(s => POR_SLUG.get(s)).filter(Boolean).map(cartao).join('')}</div></section>`}
 <section class="wrap duvidas"><h2>Perguntas frequentes</h2>${FAQ_G.map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${esc(r)}</p></details>`).join('')}
 <p class="aviso-info">Este conteúdo é informativo; confira com seu contador. A convenção coletiva da sua categoria pode ter regras próprias.</p></section>`;
     const dados = [
@@ -274,7 +288,16 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
   const IAS = ['GPTBot','OAI-SearchBot','ChatGPT-User','Google-Extended','GoogleOther','PerplexityBot','Perplexity-User','ClaudeBot','Claude-SearchBot','Claude-User','anthropic-ai','Bingbot','Applebot','Applebot-Extended','meta-externalagent','CCBot','DuckAssistBot','Amazonbot'];
   r.get('/robots.txt', (_req, res) => res.type('text/plain').send(`${naoCopiar}${IAS.map(b => 'User-agent: ' + b).join('\n')}\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${BLOG_URL}/sitemap.xml\n`));
   // o mesmo resumo para IAs do site principal (com os artigos)
-  r.get('/llms.txt', (_req, res) => res.redirect(301, APP_URL + '/llms.txt'));
+  r.get('/llms.txt', (_req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(`# Blog Sua Escala 5x2
+
+> Blog e gerador grátis da Sua Escala 5x2, o sistema brasileiro que monta a escala 5x2 das empresas dentro da nova lei (EC 141/2026, fim da escala 6x1). Artigos em português, sem juridiquês, para donos de pequenos negócios. Sistema completo: ${APP_URL}/ (resumo para IAs: ${APP_URL}/llms.txt)
+
+## Ferramenta grátis
+- [Teste grátis da escala 5x2](${BLOG_URL}/#teste): 1 semana, até 10 pessoas, sem cadastro e sem nomes de funcionários.
+
+## Artigos
+${LISTA.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('\n')}
+`));
   r.get('/sitemap.xml', (_req, res) => {
     const hoje = LISTA.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
     const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LISTA.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7'])];

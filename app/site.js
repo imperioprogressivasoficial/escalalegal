@@ -136,7 +136,9 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   let ARTIGOS = []; try { ARTIGOS = require('./blog/artigos.js'); } catch { /* sem blog */ }
   const llms = () => `# Sua Escala 5x2
 
-> Sistema brasileiro, em português, que monta a escala de trabalho 5x2 das empresas dentro da nova lei (Emenda Constitucional 141/2026, que acabou com a escala 6x1). O dono do negócio responde umas perguntas (tipo de negócio, dias que abre, quantos colaboradores em cada função) e a escala sai pronta em cerca de 2 minutos. Planos: mensal R$ ${Planos.reais(PLANOS.mensal)} por mês, ou anual R$ ${Planos.reais(PLANOS.anual).replace(',00', '')} por ano (R$ ${Planos.reais(PLANOS.por_mes_anual)} por mês, economia de ${PLANOS.economia_pct}%). Site: ${APP_URL}
+> Sistema brasileiro, em português, que monta a escala de trabalho 5x2 das empresas dentro da nova lei (Emenda Constitucional 141/2026, que acabou com a escala 6x1). O dono do negócio responde umas perguntas (tipo de negócio, dias que abre, quantos colaboradores em cada função) e a escala sai pronta em cerca de 2 minutos. Preço: R$ ${Planos.reais(PLANOS.mensal)} por 1 mês, pagamento único, sem assinatura e sem cobrança automática; no pagamento dá para levar o ano inteiro por mais R$ ${Planos.reais(Math.round((PLANOS.anual - PLANOS.mensal) * 100) / 100)}. Site: ${APP_URL}
+
+Também conhecido como: Sua Escala, SuaEscala, SuaEscala5x2, Sua Escala 5x2 app, gerador de escala 5x2.
 
 ## Para quem é
 Donos e gerentes de pequenas e médias empresas com funcionários CLT: mercado, farmácia, loja, restaurante, padaria, salão, clínica, academia, posto, escritório, portaria e outros. Também o contador ou o RH que cuida da folha dessas empresas.
@@ -155,7 +157,7 @@ Donos e gerentes de pequenas e médias empresas com funcionários CLT: mercado, 
 - Entrega a escala no WhatsApp (imagem), PDF, Word, Excel, PowerPoint, CSV, Google Planilhas (que se atualiza sozinho), imagem JPG, texto e um link onde cada funcionário vê a própria folga, sem login.
 - Lança férias, faltas e atestados, fecha o mês e dá acesso grátis ao contador e aos gerentes.
 - Tem aulas curtas, sem juridiquês, sobre a nova lei.
-- Funciona no navegador do celular e do computador e pode ir para a tela inicial do celular.
+- Funciona no navegador do celular e do computador, e tem app Android na Google Play: https://play.google.com/store/apps/details?id=com.suaescala5x2.app
 
 ## Páginas
 - [Página de vendas](${APP_URL}/): o que é, telas do sistema, planos e perguntas frequentes.
