@@ -183,11 +183,18 @@
   // 12x36 (CLT, art. 59-A): quem tem regime '12x36' trabalha um dia sim, um dia não, contado do primeiro plantão
   //   (plantao, data ISO; precisa de `inicio`, a segunda da 1ª semana). Não entra no rodízio de folgas nem no do domingo
   //   (o art. 59-A já compensa repouso e feriado), mas conta na cobertura do dia.
+  // Fim de semana revezado (fds 0|1): toda semana a pessoa folga em um dia do fim de semana e trabalha no outro,
+  //   alternando sábado e domingo. fds 0 = folga no sábado nas semanas pares (contadas de 01/01/2024), 1 = no domingo.
+  //   Domingo de folga a cada 2 semanas já cumpre a lei (inclusive o art. 386 da CLT). Precisa de `inicio`.
   function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores, inicio }) {
     const n = funcionarios.length;
     const plantao = funcionarios.map(f => f.regime === '12x36' ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
     const e12 = f => plantao[f] !== null;
     const deServico = (f, s, d) => (((plantao[f] + s * 7 + d) % 2) + 2) % 2 === 0;
+    const semAbs = inicio ? Math.floor(diasEntreIso('2024-01-01', inicio) / 7) : 0;
+    const fdsDe = f => (inicio && abertos[5] && abertos[6] && !e12(f) && (funcionarios[f].fds === 0 || funcionarios[f].fds === 1)) ? funcionarios[f].fds : null;
+    // dia do fim de semana em que f folga na semana s (5 sábado, 6 domingo), ou null
+    const folgaFds = (f, s) => fdsDe(f) === null ? null : (((semAbs + s + fdsDe(f)) % 2) + 2) % 2 === 0 ? 5 : 6;
     const alertas = [], ajustes = [];
     const escala = [];
     const fechadoFer = new Set(feriadosFechados);
@@ -235,8 +242,12 @@
       for (const f of ordem) {
         let falta = folgasRestantes[f];
         if (falta <= 0) continue;
-        const precisaDomingo = abertos[6] && domingosTrabalhados[f] >= dsDe(f) - 1 && semana[f][6] === 'T';
-        let fixos = (funcionarios[f].fixo || []).filter(d => abertos[d] && semana[f][d] === 'T');
+        // fim de semana revezado: a folga do sábado ou do domingo já está decidida; o outro dia é de trabalho
+        const fds = folgaFds(f, s), trava = fds === null ? null : 11 - fds;
+        if (fds !== null && semana[f][fds] === 'T') { folgaEm(f, fds); falta--; }
+        if (falta <= 0) continue;
+        const precisaDomingo = fds === null && abertos[6] && domingosTrabalhados[f] >= dsDe(f) - 1 && semana[f][6] === 'T';
+        let fixos = (funcionarios[f].fixo || []).filter(d => abertos[d] && semana[f][d] === 'T' && (fds === null || d < 5));
         // a lei do domingo passa na frente da folga fixa
         if (precisaDomingo && !fixos.includes(6) && fixos.length >= falta) {
           folgaEm(f, 6); falta--;
@@ -251,11 +262,11 @@
         // avalia pares consecutivos primeiro, depois dias soltos
         const candidatos = [];
         for (let d = 0; d < 7; d++) {
-          if (!abertos[d] || semana[f][d] !== 'T') continue;
+          if (!abertos[d] || semana[f][d] !== 'T' || d === trava) continue;
           const folga = sobra(f, d);
           candidatos.push({ dias: [d], folga });
           const d2 = (d + 1) % 7;
-          if (falta >= 2 && d2 !== 0 && abertos[d2] && semana[f][d2] === 'T') {
+          if (falta >= 2 && d2 !== 0 && d2 !== trava && abertos[d2] && semana[f][d2] === 'T') {
             candidatos.push({ dias: [d, d2], folga: Math.min(folga, sobra(f, d2)) + 0.5 });
           }
         }
@@ -291,7 +302,7 @@
       for (let f = 0; f < n; f++) {
         if (e12(f)) continue;
         for (const d of [...new Set(funcionarios[f].fixo || [])]) {
-          if (!abertos[d] || semana[f][d] !== 'T') continue;
+          if (!abertos[d] || semana[f][d] !== 'T' || (fdsDe(f) !== null && d >= 5)) continue;
           if (ajustes.some(a => a.semana === s && a.funcionario === f && (a.no_lugar_de || []).includes(d))) continue;
           ajustes.push({ semana: s, funcionario: f, nome: funcionarios[f].nome, dia: d,
             texto: `Semana ${s + 1}: ${funcionarios[f].nome} trabalha em ${DIAS[d]}, dia da folga fixa, porque não coube outra folga nesta semana.` });
@@ -474,7 +485,12 @@
     });
   }
 
-  const api = { textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  // fim de semana revezado: valor de fds para a pessoa folgar em `dia` (5 sábado, 6 domingo) na semana que começa em `segunda`,
+  // e o dia de folga de fds numa semana qualquer
+  const semanaAbs = segunda => Math.floor(diasEntreIso('2024-01-01', segunda) / 7);
+  const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
+  const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
+  const api = { fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

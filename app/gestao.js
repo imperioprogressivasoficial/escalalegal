@@ -215,6 +215,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     sexo: sexoValido(f.sexo), entrada: horaFunc(f.entrada), saida: horaFunc(f.saida),
     intervalo_min: f.intervalo_min == null || f.intervalo_min === '' ? null : Math.max(0, Math.min(240, Math.round(+f.intervalo_min) || 0)),
     regime: f.regime === '12x36' ? '12x36' : '5x2', plantao_inicio: f.regime === '12x36' ? dataValida(f.plantao_inicio) || hojeBR() : null,
+    fds_alterna: f.regime !== '12x36' && (f.fds_alterna === 0 || f.fds_alterna === 1 || f.fds_alterna === '0' || f.fds_alterna === '1') ? +f.fds_alterna : null,
   });
   app.get('/api/equipes/:id/funcionarios', L, minhaEquipe, erro(async (req, res) => {
     const { rows } = await q('select * from funcionarios where equipe_id=$1 and ativo order by nome', [req.equipe.id]);
@@ -258,12 +259,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       regime=case when $14 then $15 else f.regime end, plantao_inicio=case when $14 then $16::date else f.plantao_inicio end,
       intervalo_min=case when $17 then $18::int else f.intervalo_min end,
       folga_pref=case when $19 then $20::jsonb else f.folga_pref end, dias_semana=case when $21 then $22::int else f.dias_semana end,
-      cpf=case when $23 then $24 else f.cpf end, salario_mensal=case when $25 then $26::numeric else f.salario_mensal end
+      cpf=case when $23 then $24 else f.cpf end, salario_mensal=case when $25 then $26::numeric else f.salario_mensal end,
+      fds_alterna=case when $27 then $28::smallint when $14 and $15 = '12x36' then null else f.fds_alterna end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
       'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
-      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal]);
+      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     auditar(req, `Editou o cadastro de ${f.nome}`);
     res.json(rows[0]);
@@ -288,7 +290,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // gera e salva a escala da unidade (férias, atestados etc. já lançados entram no cálculo)
   async function gerarParaEquipe(req, equipe, inicio, semanas) {
     const sets = await setores.daEquipe(equipe.id);
-    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao from funcionarios where equipe_id=$1 and ativo order by nome`, [equipe.id]);
+    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, fds_alterna from funcionarios where equipe_id=$1 and ativo order by nome`, [equipe.id]);
     if (!fs.length) { const e = new Error('Cadastre pelo menos uma pessoa antes de gerar a escala.'); e.status = 400; throw e; }
     const travado = await mesFechadoEntre(req.conta.id, inicio, somaDias(inicio, semanas * 7 - 1));
     if (travado) { const e = new Error(erroFechado(travado)); e.status = 409; throw e; }
@@ -302,7 +304,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       order by criado_em desc limit 10`, [equipe.id, inicio]);
     const ant = antes.find(e => diasEntre(e.inicio, inicio) % 7 === 0);
     const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
-    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
+    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
       grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio });
     // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
     // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
@@ -326,7 +328,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     }
     const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados, criticas, setor, overrides)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *`,
-    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(f.regime === '12x36' && { regime: '12x36', plantao: f.plantao }) }))),
+    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(f.regime === '12x36' && { regime: '12x36', plantao: f.plantao }), ...(f.fds_alterna != null && { fds: f.fds_alterna }) }))),
       JSON.stringify(equipe.abertos), JSON.stringify(equipe.minimo), JSON.stringify(r.escala), JSON.stringify(r.alertas), JSON.stringify(r.ajustes || []),
       JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i))),
       JSON.stringify(equipe.criticas || []), equipe.setor || null, JSON.stringify(overrides)]);
@@ -358,7 +360,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const hoje = hojeBR(), seg = segundaDe(dataValida(req.query.data) || hoje), dom = somaDias(seg, 6);
     const eq = req.equipe;
     const sets = await setores.daEquipe(eq.id);
-    const { rows: fs } = await q(`select id, setor_id, cargo, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, folga_fixa, folga_pref, dias_semana from funcionarios where equipe_id=$1 and ativo`, [eq.id]);
+    const { rows: fs } = await q(`select id, setor_id, cargo, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, folga_fixa, folga_pref, dias_semana, fds_alterna from funcionarios where equipe_id=$1 and ativo`, [eq.id]);
     const { rows: cand } = await q(`select * from escalas where equipe_id=$1 and inicio <= $2 and inicio + semanas * 7 > $3::date
       order by criado_em desc limit 10`, [eq.id, seg, dom]);
     let escala = cand.find(e => diasEntre(e.inicio, seg) % 7 === 0) || null;
@@ -367,8 +369,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
     const ferEsperado = escala ? (await feriadosFechadosDe(req.conta.id, eq, escala.inicio, escala.semanas)).map(i => somaDias(escala.inicio, i)) : [];
     const desatualizada = escala && (
-      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5]).sort((a, b) => a[0] - b[0]),
-        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5]).sort((a, b) => a[0] - b[0]))
+      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds ?? null]).sort((a, b) => a[0] - b[0]),
+        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, f.regime === '12x36' ? f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds_alterna ?? null]).sort((a, b) => a[0] - b[0]))
       || !igual(escala.feriados || [], ferEsperado)
       || !igual(escala.setores || [], Setores.assinatura(sets))
       || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo)
