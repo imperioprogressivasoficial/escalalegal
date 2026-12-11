@@ -151,8 +151,19 @@ const logado = erro(async (req, res, next) => {
   // acesso_liberado já vem "efetivo": plano vencido (acesso_ate passou) conta como não liberado; os dados continuam lidos e exportáveis
   const { rows } = await q(`select id, nome, empresa, email, whatsapp, ${ACESSO_SQL}, sessao_v from usuarios where id=$1`, [s.id]);
   if (!rows[0] || rows[0].sessao_v !== s.v) return res.status(401).json({ erro: 'Entre na sua conta.' });
-  req.u = rows[0]; next();
+  req.u = rows[0]; marcaUso(rows[0].id); next();
 });
+// uso do sistema: no máximo 1 gravação a cada 5 min por pessoa (blocos de uso por dia, para o /admin)
+const ultimoUso = new Map();
+function marcaUso(id) {
+  const agora = Date.now();
+  if (agora - (ultimoUso.get(id) || 0) < 5 * 60e3) return;
+  ultimoUso.set(id, agora);
+  if (ultimoUso.size > 50000) ultimoUso.clear();
+  q(`insert into uso_diario (usuario_id, dia) values ($1, (now() at time zone 'America/Sao_Paulo')::date)
+     on conflict (usuario_id, dia) do update set blocos = uso_diario.blocos + 1`, [id])
+    .then(() => q('update usuarios set ultimo_acesso=now() where id=$1', [id])).catch(() => {});
+}
 // ---------- links de acesso (criar / redefinir senha) ----------
 const hashToken = t => crypto.createHash('sha256').update(t).digest('hex');
 async function criaLink(usuarioId, horas) {
@@ -680,6 +691,40 @@ app.get('/api/admin/resumo', admin, erro(async (_req, res) => {
       (select erro from emails where erro is not null order by id desc limit 1) ultimo_erro from emails`),
   ]);
   res.json({ eventos: eventos.rows, emails: { ...emails.rows[0], smtp: fila.configurado }, webhook: `${APP_URL}/api/webhook/pagamento?token=SEU_WEBHOOK_TOKEN` });
+}));
+
+// painel Uso do sistema: ativos, cadastros, escalas e quem mais usa (só contas de verdade, sem empresa extra)
+app.get('/api/admin/uso', admin, erro(async (_req, res) => {
+  const HOJE = "(now() at time zone 'America/Sao_Paulo')::date";
+  const [tot, dias, rank, parados] = await Promise.all([
+    q(`select
+      (select count(*)::int from usuarios where origem is distinct from 'empresa_extra') contas,
+      (select count(*)::int from usuarios where origem is distinct from 'empresa_extra' and acesso_liberado and (acesso_ate is null or acesso_ate > now())) pagas,
+      (select count(distinct usuario_id)::int from uso_diario where dia = ${HOJE}) ativos_hoje,
+      (select count(distinct usuario_id)::int from uso_diario where dia > ${HOJE} - 7) ativos_7,
+      (select count(distinct usuario_id)::int from uso_diario where dia > ${HOJE} - 30) ativos_30,
+      (select count(*)::int from usuarios where origem is distinct from 'empresa_extra' and criado_em > now() - interval '7 days') novos_7,
+      (select count(*)::int from escalas where criado_em > now() - interval '7 days') escalas_7,
+      (select count(*)::int from escalas) escalas,
+      (select count(*)::int from funcionarios) colaboradores,
+      (select count(*)::int from equipes) unidades`),
+    q(`select to_char(d, 'YYYY-MM-DD') dia,
+      (select count(*)::int from uso_diario x where x.dia = d) ativos,
+      (select count(*)::int from usuarios u where origem is distinct from 'empresa_extra' and (u.criado_em at time zone 'America/Sao_Paulo')::date = d) cadastros,
+      (select count(*)::int from escalas s where (s.criado_em at time zone 'America/Sao_Paulo')::date = d) escalas
+      from generate_series(${HOJE} - 29, ${HOJE}, interval '1 day') g(g0), lateral (select g0::date d) z order by z.d`),
+    q(`select u.id, u.nome, u.empresa, u.email, u.whatsapp, u.ultimo_acesso, u.plano,
+      sum(x.blocos)::int blocos, count(*)::int dias,
+      (select count(*)::int from escalas s join equipes e on e.id=s.equipe_id where e.usuario_id=u.id or e.usuario_id in (select conta_id from membros where usuario_id=u.id)) escalas,
+      (select count(*)::int from funcionarios f join equipes e on e.id=f.equipe_id where e.usuario_id=u.id) colaboradores
+      from uso_diario x join usuarios u on u.id=x.usuario_id
+      where x.dia > ${HOJE} - 30 group by u.id order by blocos desc, dias desc limit 30`),
+    q(`select u.id, u.nome, u.empresa, u.email, u.whatsapp, u.criado_em, u.ultimo_acesso, u.senha_hash is not null tem_senha
+      from usuarios u where u.origem is distinct from 'empresa_extra' and u.acesso_liberado
+      and not exists (select 1 from equipes e join escalas s on s.equipe_id=e.id where e.usuario_id=u.id)
+      order by u.criado_em desc limit 50`),
+  ]);
+  res.json({ ...tot.rows[0], dias: dias.rows, ranking: rank.rows, parados: parados.rows });
 }));
 
 app.get('/api/health', erro(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));

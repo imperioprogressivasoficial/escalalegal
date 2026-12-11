@@ -5,8 +5,19 @@ input{padding:9px;border:1px solid #c9d0db;border-radius:8px;font:inherit}.barra
 .rol{overflow-x:auto;background:#fff;border:1px solid #dfe3ea;border-radius:10px}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #eef1f5;text-align:left;font-size:14px;white-space:nowrap}th{color:#6b778a;font-weight:600}
 .ok{color:#168821;font-weight:700}.no{color:#c4161c;font-weight:700}.mut{color:#6b778a}button{border:1px solid #c9d0db;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}button.p{background:#168821;border-color:#168821;color:#fff;font-weight:700;padding:9px 14px}
 .box{background:#fff;border:1px solid #dfe3ea;border-radius:10px;padding:14px 16px;margin-bottom:12px}.aviso{background:#fff5c2;border-color:#f0d97a;color:#5a4500}code{background:#f3f5f8;padding:2px 6px;border-radius:4px;word-break:break-all}
+.graf{display:flex;align-items:flex-end;gap:3px;height:120px;padding:10px 12px 0;background:#fff;border:1px solid #dfe3ea;border-radius:10px 10px 0 0}.graf div{flex:1;background:#1351b4;border-radius:3px 3px 0 0;min-height:2px;position:relative}.graf div:hover{background:#168821}.graf div[data-n]:hover::after{content:attr(data-n);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#0c1b33;color:#fff;font-size:12px;padding:3px 7px;border-radius:5px;white-space:nowrap}.eixo{display:flex;justify-content:space-between;font-size:12px;color:#6b778a;background:#fff;border:1px solid #dfe3ea;border-top:0;border-radius:0 0 10px 10px;padding:4px 12px 8px;margin-bottom:12px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0c1b33;color:#fff;padding:10px 16px;border-radius:8px}</style></head>
-<body><div class="w"><h1>Clientes — Sua Escala 5x2</h1>
+<body><div class="w"><h1>Uso do sistema</h1>
+<div class="k" id="uk"></div>
+<p class="mut" style="margin:0 0 6px">Pessoas que abriram o app por dia (últimos 30 dias). Passe o mouse na barra.</p>
+<div class="graf" id="ug"></div><div class="eixo" id="ue"></div>
+<h2>Quem mais usa (30 dias)</h2>
+<p class="mut" style="margin-top:-4px">Tempo de uso = blocos de até 5 minutos com o app aberto.</p>
+<div class="rol"><table><thead><tr><th>#</th><th>Nome</th><th>Empresa</th><th>E-mail</th><th>WhatsApp</th><th>Dias que usou</th><th>Tempo de uso</th><th>Escalas</th><th>Colaboradores</th><th>Último acesso</th></tr></thead><tbody id="ur"></tbody></table></div>
+<h2>Pagaram e ainda não geraram escala</h2>
+<p class="mut" style="margin-top:-4px">Vale chamar no WhatsApp: quem não monta a primeira escala não renova.</p>
+<div class="rol"><table><thead><tr><th>Cadastro</th><th>Nome</th><th>Empresa</th><th>E-mail</th><th>WhatsApp</th><th>Senha</th><th>Último acesso</th></tr></thead><tbody id="up"></tbody></table></div>
+<h1 style="margin-top:36px">Clientes — Sua Escala 5x2</h1>
 <div class="k" id="k"></div>
 <div id="smtp"></div>
 <form class="box barra" id="fLib"><b>Liberar acesso na mão</b> (Pix direto, cortesia)<input id="lEmail" type="email" placeholder="e-mail do cliente" required style="width:240px"><input id="lNome" placeholder="nome (opcional)"><button class="p">Liberar e enviar acesso</button></form>
@@ -73,5 +84,14 @@ document.querySelectorAll('[data-sf]').forEach(x=>x.className=x.dataset.sf===sup
 sup.innerHTML=supD.map(x=>`<tr><td>${dt(x.atualizado_em)}</td><td>${x.email?`${e(x.nome)}<br><span class="mut">${e(x.email)}</span>`:'<b>Visitante do site</b><br><span class="mut">sem conta</span>'}${x.whatsapp?`<br><a target=_blank href="https://wa.me/55${e(x.whatsapp)}">${e(x.whatsapp)}</a>`:''}</td><td>${e(x.empresa||'')}</td><td style="white-space:normal;min-width:260px">${e(x.resumo)}<details><summary class="mut">Conversa (${(x.conversa||[]).length})</summary>${(x.conversa||[]).map(m=>`<p style="margin:6px 0"><b>${m.de==='cliente'?(x.email?'Cliente':'Visitante'):'Assistente'}:</b> ${e(m.texto)}</p>`).join('')}</details></td><td>${e(x.tela)}</td><td>${e(x.origem)}</td><td class="${x.status==='aberto'?'no':'ok'}">${x.status==='aberto'?'Aberto':'Fechado'}</td><td><button data-sup="${x.id}" data-v="${x.status==='aberto'?'fechado':'aberto'}">${x.status==='aberto'?'Fechar':'Reabrir'}</button></td></tr>`).join('')||'<tr><td colspan=8 class="mut">Nenhum chamado.</td></tr>'}
 document.querySelectorAll('[data-sf]').forEach(x=>x.onclick=()=>{supF=x.dataset.sf;suporte()});
 sup.onclick=async ev=>{const bt=ev.target.closest('[data-sup]');if(!bt)return;bt.disabled=true;try{await fetch('/api/admin/suporte/'+bt.dataset.sup,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:bt.dataset.v})});toast(bt.dataset.v==='fechado'?'Chamado fechado.':'Chamado reaberto.');suporte()}catch(err){toast(err.message);bt.disabled=false}};
-b.oninput=r;c();indic();suporte();
+const zap=w=>w?`<a target=_blank href="https://wa.me/55${e(w)}">${e(w)}</a>`:'';
+const tempo=b=>{const m=b*5;return m<60?m+' min':(m/60).toFixed(1).replace('.',',')+' h'};
+async function uso(){const u=await api('/api/admin/uso');
+uk.innerHTML=`<div><b>${u.ativos_hoje}</b>usaram hoje</div><div><b>${u.ativos_7}</b>usaram em 7 dias</div><div><b>${u.ativos_30}</b>usaram em 30 dias</div><div><b>${u.pagas}</b>contas com acesso</div><div><b>${u.novos_7}</b>contas novas em 7 dias</div><div><b>${u.escalas_7}</b>escalas em 7 dias</div><div><b>${u.colaboradores}</b>colaboradores cadastrados</div><div><b>${u.unidades}</b>unidades</div>`;
+const mx=Math.max(1,...u.dias.map(x=>x.ativos)),br=x=>x.slice(8)+'/'+x.slice(5,7);
+ug.innerHTML=u.dias.map(x=>`<div style="height:${x.ativos/mx*100}%" data-n="${br(x.dia)}: ${x.ativos} usaram, ${x.cadastros} cadastro(s), ${x.escalas} escala(s)"></div>`).join('');
+ue.innerHTML=`<span>${br(u.dias[0].dia)}</span><span>hoje</span>`;
+ur.innerHTML=u.ranking.map((x,i)=>`<tr><td>${i+1}</td><td>${e(x.nome)}</td><td>${e(x.empresa)}</td><td>${e(x.email)}</td><td>${zap(x.whatsapp)}</td><td>${x.dias}</td><td>${tempo(x.blocos)}</td><td>${x.escalas}</td><td>${x.colaboradores}</td><td>${dt(x.ultimo_acesso)}</td></tr>`).join('')||'<tr><td colspan=10 class="mut">Ninguém usou ainda nos últimos 30 dias (a contagem começou agora).</td></tr>';
+up.innerHTML=u.parados.map(x=>`<tr><td>${dt(x.criado_em)}</td><td>${e(x.nome)}</td><td>${e(x.empresa)}</td><td>${e(x.email)}</td><td>${zap(x.whatsapp)}</td><td class="${x.tem_senha?'':'no'}">${x.tem_senha?'criada':'falta'}</td><td>${dt(x.ultimo_acesso)}</td></tr>`).join('')||'<tr><td colspan=7 class="mut">Todo mundo que pagou já gerou escala.</td></tr>'}
+b.oninput=r;uso();c();indic();suporte();
 </script></body></html>

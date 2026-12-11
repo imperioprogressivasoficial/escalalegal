@@ -104,6 +104,13 @@ test('fluxo completo: compra → e-mail → senha → escala → reembolso', { s
   assert.equal((await chama(`/api/equipes/${eq.id}/escalas`, { cookie: s2, method: 'GET' })).status, 404);
   r = await chama('/api/admin/resumo', { headers: auth });
   assert.ok(r.json.eventos.length >= 4);
+  // painel Uso do sistema: quem usou o app hoje aparece no ranking
+  assert.equal((await chama('/api/admin/uso')).status, 401);
+  r = await chama('/api/admin/uso', { headers: auth });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.dias.length, 30);
+  assert.ok(r.json.ativos_hoje >= 1);
+  assert.ok(r.json.ranking.some(x => x.email === email));
 
   await pool.query('delete from usuarios where email = any($1)', [[email, outro]]);
 });

@@ -343,3 +343,12 @@ alter table funcionarios add column if not exists fds_alterna smallint;
 -- cor da marca da empresa (#rrggbb): pinta a escala na imagem, no PDF e na impressão
 alter table empresa_config add column if not exists cor_marca text;
 alter table empresa_config add column if not exists cor_folga text;
+
+-- uso do sistema: 1 bloco = até 5 minutos com o app aberto (painel Uso do sistema no /admin)
+create table if not exists uso_diario (
+  usuario_id int not null references usuarios(id) on delete cascade,
+  dia date not null,
+  blocos int not null default 1,
+  primary key (usuario_id, dia)
+);
+create index if not exists uso_diario_dia_idx on uso_diario (dia);
