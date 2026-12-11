@@ -148,12 +148,14 @@ test('blog no subdomínio: rotas, sitemap, sem redirecionar, lead e Google Ads',
   const origem = { Origin: `https://${BLOG}` };
   const escala = { inicio: '2026-11-16', linhas: [{ nome: 'Caixa 1', dias: 'TTTTTFF' }, { nome: 'Caixa 2', dias: 'FFTTTTT' }] };
   const email = `gerador${Date.now()}@teste.com`;
-  assert.equal((await b('/api/leads', { metodo: 'POST', cab: origem, corpo: { origem: 'blog-gerador', email, escala } })).status, 400, 'sem consentimento');
+  assert.equal((await b('/api/leads', { metodo: 'POST', cab: origem, corpo: { origem: 'blog-gerador', nome: 'Ana', whatsapp: '71999998888', email, escala } })).status, 400, 'sem consentimento');
+  assert.equal((await b('/api/leads', { metodo: 'POST', cab: origem, corpo: { origem: 'blog-gerador', email, consentimento: true, escala } })).status, 400, 'sem nome e WhatsApp');
   assert.equal((await b('/api/leads', { metodo: 'POST', cab: origem, corpo: { origem: 'blog-gerador', email: 'x', consentimento: true } })).status, 400);
   assert.equal((await b('/api/leads', { metodo: 'POST', cab: { Origin: 'https://copia.com' }, corpo: { origem: 'blog-gerador', email, consentimento: true } })).status, 403);
-  const ok = await b('/api/leads', { metodo: 'POST', cab: origem, corpo: { origem: 'blog-gerador', email, consentimento: true, novidades: false, setor: 'varejo', escala, utm: { utm_source: 'google' } } });
+  const ok = await b('/api/leads', { metodo: 'POST', cab: origem, corpo: { origem: 'blog-gerador', nome: 'Ana Souza', whatsapp: '(71) 99999-8888', email, consentimento: true, novidades: false, setor: 'varejo', escala, utm: { utm_source: 'google' } } });
   assert.equal(ok.status, 200, ok.txt);
-  const { rows } = await pool.query('select origem, consentimento_em, novidades, escala from leads where email=$1', [email]);
+  const { rows } = await pool.query('select origem, consentimento_em, novidades, escala, nome, whatsapp from leads where email=$1', [email]);
+  assert.equal(rows[0].nome, 'Ana Souza'); assert.equal(rows[0].whatsapp, '71999998888');
   assert.equal(rows[0].origem, 'blog-gerador'); assert.ok(rows[0].consentimento_em); assert.equal(rows[0].novidades, false);
   assert.equal(rows[0].escala.linhas.length, 2);
   const mail = await pool.query('select assunto, texto from emails where para=$1', [email]);

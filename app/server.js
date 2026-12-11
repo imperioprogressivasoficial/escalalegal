@@ -536,11 +536,14 @@ app.post('/api/leads', seg.soDaNossaPagina, limite(10), erro(async (req, res) =>
   res.json({ ok: true });
 }));
 
-// gerador grátis do blog: só o e-mail, com autorização expressa (LGPD), e a escala da semana vai por e-mail
+// teste grátis do blog: nome, WhatsApp e e-mail antes de ver a escala, com autorização expressa (LGPD); a escala da semana vai por e-mail
 async function leadDoGerador(req, res, b) {
   const email = limpa(b.email, 160).toLowerCase();
   if (!emailValido(email)) return res.status(400).json({ erro: 'Informe um e-mail válido.' });
-  if (b.consentimento !== true) return res.status(400).json({ erro: 'Marque a caixa autorizando o envio da escala por e-mail.' });
+  const nome = limpa(b.nome, 80).replace(/[<>@:/]/g, '').trim(), whatsapp = limpa(b.whatsapp, 20).replace(/\D/g, '');
+  if (nome.length < 2) return res.status(400).json({ erro: 'Informe o seu nome.' });
+  if (whatsapp.length < 10 || whatsapp.length > 13) return res.status(400).json({ erro: 'Informe o WhatsApp com DDD.' });
+  if (b.consentimento !== true) return res.status(400).json({ erro: 'Marque a caixa autorizando o contato.' });
   const utm = b.utm && typeof b.utm === 'object' && !Array.isArray(b.utm)
     ? Object.fromEntries(Object.entries(b.utm).slice(0, 10).map(([k, v]) => [limpa(k, 40), limpa(v, 200)])) : {};
   const e = b.escala && typeof b.escala === 'object' ? b.escala : {};
@@ -551,8 +554,8 @@ async function leadDoGerador(req, res, b) {
     .filter(l => l.nome && l.dias.length === 7);
   const novidades = b.novidades === true;
   await q(`insert into leads (nome, empresa, whatsapp, email, setor, funcionarios, utm, ip, ref, origem, consentimento_em, novidades, escala)
-    values ($1,'','',$2,$3,$4,$5,$6,$7,'blog-gerador',now(),$8,$9)`,
-    ['Gerador grátis', email, limpa(b.setor, 40), linhas.length, utm, req.ip, codigoInd('ind_' + limpa(b.ref, 20)), novidades, { inicio, linhas }]);
+    values ($1,'',$10,$2,$3,$4,$5,$6,$7,'blog-gerador',now(),$8,$9)`,
+    [nome, email, limpa(b.setor, 40), linhas.length, utm, req.ip, codigoInd('ind_' + limpa(b.ref, 20)), novidades, { inicio, linhas }, whatsapp]);
   // no máximo 3 escalas por dia para o mesmo e-mail (o formulário é aberto: não pode virar jeito de encher a caixa de alguém)
   const { rows: [ja] } = await q("select count(*)::int n from emails where para=$1 and criado_em > now() - interval '24 hours'", [email]);
   if (linhas.length && inicio && ja.n < 3) {
@@ -570,7 +573,7 @@ async function leadDoGerador(req, res, b) {
       rodape: 'Você recebeu este e-mail porque pediu a escala no gerador grátis.' + (novidades ? '' : ' Não vamos mandar outros e-mails sem a sua autorização.'),
     }));
   }
-  enviar(N8N_WEBHOOK_URL, { evento: 'lead', origem: 'blog-gerador', email, novidades });
+  enviar(N8N_WEBHOOK_URL, { evento: 'lead', origem: 'blog-gerador', nome, whatsapp, email, novidades });
   res.json({ ok: true });
 }
 

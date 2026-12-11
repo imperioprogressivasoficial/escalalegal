@@ -157,8 +157,8 @@ ${ATENDIMENTO}
     <ul class="g-lim" aria-label="Limites da versão grátis"><li>1 semana</li><li>Até 10 pessoas</li><li>Sem nomes</li><li>Imprimir ou baixar imagem</li></ul>
     <img class="g-masc" src="/img/mascote.svg" width="150" height="177" alt="Zé Folga, o mascote da Sua Escala 5x2">
   </div>`}
-  <form id="gerador" class="g-card passo-1" novalidate data-site="${esc(SITE)}" data-pago="${pago('gerador', 'resultado')}" data-app="${esc(APP_URL)}">
-    <ol class="g-passos" aria-label="Etapas"><li class="on">Dias</li><li>Equipe</li><li>Horário</li></ol>
+  <form id="gerador" class="g-card passo-1" novalidate data-site="${esc(SITE)}" data-pago="${pago('gerador', 'resultado')}" data-checkout="${esc(PLANOS.checkout.mensal)}?utm_source=blog&amp;utm_medium=teste-gratis&amp;utm_campaign=resultado" data-preco="${Planos.reais(PLANOS.mensal)}" data-app="${esc(APP_URL)}">
+    <ol class="g-passos" aria-label="Etapas"><li class="on">Dias</li><li>Equipe</li><li>Horas</li></ol>
     <fieldset data-p="1"><legend>Que tipo de negócio e que dias abre?</legend>
       <label for="gSetor">Tipo de negócio</label>
       <select id="gSetor">${SET.map(([k, s]) => `<option value="${k}"${k === 'varejo' ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>
@@ -173,13 +173,14 @@ ${ATENDIMENTO}
       <p class="g-total" aria-live="polite"><b id="gTotal">0</b> de 10 pessoas <span>(limite da versão grátis)</span></p>
       <div class="g-nav"><button type="button" class="link g-volta">Voltar</button><button type="button" class="btn g-prox">Continuar</button></div>
     </fieldset>
-    <fieldset data-p="3"><legend>Horário e semana</legend>
-      <div class="g-2"><div><label for="gAbre">Abre às</label><input id="gAbre" type="time" value="10:00"></div><div><label for="gFecha">Fecha às</label><input id="gFecha" type="time" value="22:00"></div></div>
+    <fieldset data-p="3"><legend>Horas por dia e semana</legend>
       <label for="gHoras">Horas de trabalho por dia (fora o almoço)</label>
       <select id="gHoras"><option value="8">8h por dia · 40h na semana (recomendado)</option><option value="7">7h por dia · 35h na semana</option><option value="6">6h por dia · 30h na semana</option><option value="5">5h por dia · 25h na semana</option><option value="4">4h por dia · 20h na semana</option></select>
       <div class="g-2"><div><label for="gSemana">Semana</label><select id="gSemana">${semanas.map((s, i) => `<option value="${s}"${i ? '' : ' selected'}>${br(s)} a ${br(Escala.somaDias(s, 6))}</option>`).join('')}</select></div>
         <div><label for="gUf">Estado <small>(feriados)</small></label><select id="gUf"><option value="">Só nacionais</option>${Escala.UFS.map(u => `<option>${u}</option>`).join('')}</select></div></div>
-      <div id="gFeriados" class="g-feriados"></div>
+      <details class="g-mais"><summary>Horário de abrir e fechar, e feriados da semana</summary>
+      <div class="g-2"><div><label for="gAbre">Abre às</label><input id="gAbre" type="time" value="10:00"></div><div><label for="gFecha">Fecha às</label><input id="gFecha" type="time" value="22:00"></div></div>
+      <div id="gFeriados" class="g-feriados"></div></details>
       <p class="g-dica" id="gLimite"></p>
       <div class="g-nav"><button type="button" class="link g-volta">Voltar</button><button type="submit" class="btn btn-gerar">Gerar minha escala grátis</button></div>
     </fieldset>
@@ -304,7 +305,7 @@ ${LISTA.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).joi
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${itens.map(([u, d, p]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`);
   });
   // o que o blog usa do app (imagens, motor da escala, rastreio, API) segue normal; o resto das páginas do app fica no domínio principal
-  const DO_APP = /^\/(api\/|img\/|rastreio\.js$|pixel\.js$|scheduler\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;
+  const DO_APP = /^\/(api\/|img\/|video\/|rastreio\.js$|pixel\.js$|scheduler\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;
   r.use((req, res, next) => {
     if (DO_APP.test(req.path) || !['GET', 'HEAD'].includes(req.method)) return next();
     if (req.path.startsWith('/blog/')) return naoAchou(res);

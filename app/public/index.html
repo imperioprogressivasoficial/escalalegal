@@ -317,14 +317,15 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
   @keyframes curva-sai{from{transform:none;filter:none;opacity:1}to{transform:perspective(1200px) rotateX(-14deg) scale(.95);transform-origin:50% 100%;filter:blur(6px);opacity:.3}}
 }
 
-.formatos-mini{display:flex;align-items:center;gap:14px;margin-top:26px}
+.loja{background:#fff;border:1px solid var(--linha);border-radius:24px;padding:clamp(20px,4vw,36px);box-shadow:0 30px 60px -40px rgba(12,27,51,.35)}.loja-cab{display:flex;gap:18px;align-items:center}.loja-cab h2{margin:4px 0 6px}.loja-cab p{margin:0;color:var(--mut)}.loja-ico{width:72px;height:72px;border-radius:18px;box-shadow:0 10px 24px -12px rgba(12,27,51,.5);flex:0 0 auto}.loja-telas{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:24px -4px 18px;padding:4px;scrollbar-width:none}.loja-telas::-webkit-scrollbar{display:none}.loja-telas img{flex:0 0 auto;width:min(170px,40vw);height:auto;border-radius:14px;border:1px solid var(--linha);scroll-snap-align:start}.loja-selo{display:inline-block}.loja-selo img{display:block}@media(max-width:560px){.loja-cab{flex-direction:column;align-items:flex-start;gap:12px}.loja-ico{width:60px;height:60px;border-radius:15px}}
+.formatos-mini{display:flex;align-items:center;gap:10px;margin-top:20px}
 .bolinhas{display:flex}
-.bolinhas i{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #0d2a5c;margin-left:-12px;box-shadow:0 8px 18px -8px rgba(0,0,0,.6)}
+.bolinhas i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #0d2a5c;margin-left:-6px;box-shadow:0 8px 18px -8px rgba(0,0,0,.6)}
 .bolinhas i:first-child{margin-left:0}
-.bolinhas img{width:26px;height:26px}
-.fm-txt{font-size:.88rem;line-height:1.35;color:#c9d8f0}
-.fm-txt b{display:block;color:#fff;font-size:.98rem}
-.formatos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.bolinhas img{width:15px;height:15px}
+.fm-txt{font-size:.76rem;line-height:1.35;color:#c9d8f0}
+.fm-txt b{display:block;color:#fff;font-size:.88rem}
+.fmt-faixas{display:grid;gap:14px;margin-top:8px;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}.fmt-trilho{overflow:hidden}.fmt-linha{display:flex;gap:12px;width:max-content;animation:fmt-anda 32s linear infinite}.fmt-trilho.volta .fmt-linha{animation-direction:reverse;animation-duration:38s}.fmt-faixas:hover .fmt-linha{animation-play-state:paused}@keyframes fmt-anda{to{transform:translateX(calc(-50% - 6px))}}.fmt-chip{display:inline-flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border:1px solid var(--linha);border-radius:999px;background:#fff;font:700 .98rem/1 var(--display);color:var(--tinta,#0c1b33);white-space:nowrap;box-shadow:0 10px 24px -18px rgba(12,27,51,.45)}.fmt-chip img{width:28px;height:28px}.fmt-nota{text-align:center;margin:22px auto 0;max-width:560px;color:var(--mut)}@media(prefers-reduced-motion:reduce){.fmt-linha{animation:none;flex-wrap:wrap;justify-content:center;width:auto}.fmt-chip[aria-hidden]{display:none}}.formatos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 .formato{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:22px;transition:transform .3s,box-shadow .3s}
 .formato:hover{transform:translateY(-4px);box-shadow:0 22px 40px -24px rgba(12,27,51,.35)}
 .formato img{width:56px;height:56px;margin-bottom:14px}
@@ -436,16 +437,16 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 
 <section class="sec vsl-sec" id="video">
   <div class="wrap">
-    <div class="cab-sec centro" style="text-align:center"><span class="etq">Em 3 minutos</span><h2>Veja a notícia e o app por dentro</h2></div>
+    <div class="cab-sec centro" style="text-align:center"><span class="etq">Em 3 minutos</span><h2>Entenda como vai funcionar</h2></div>
     <div class="vsl" data-r id="vslCaixa"><video id="vslVideo" muted loop playsinline preload="none" poster="/video/vsl.jpg?v=3" width="1280" height="720" style="aspect-ratio:16/9;height:auto"><source src="/video/vsl.mp4?v=4" type="video/mp4">Seu navegador não toca vídeo. <a href="/video/vsl.mp4?v=4">Baixe o vídeo</a>.</video>
       <button type="button" class="vsl-capa" id="vslCapa" aria-label="Ouvir o vídeo desde o começo"><span class="vsl-aviso"><b>Seu vídeo já começou</b><i class="vsl-som" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg></i><span>Clique para ouvir</span></span></button>
       <button type="button" class="vsl-pausa" id="vslPausa" hidden aria-label="Continuar o vídeo"><svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
     <script>(function(){var v=document.getElementById('vslVideo'),capa=document.getElementById('vslCapa'),pausa=document.getElementById('vslPausa'),m={},ligado=false;if(!v)return;
 function ev(n){if(!m[n]&&window.rastrear){m[n]=1;rastrear('ViewContent',{content_name:n})}}
 // começa mudo, em repetição, com o aviso por cima: no clique volta ao começo com som
-// o vídeo (9 MB) só começa a baixar depois que a página carregou: no celular a capa aparece primeiro
+// o vídeo (9 MB) só começa a baixar quando a pessoa chega perto dele
 function inicia(){if(ligado)return;v.preload='auto';var p=v.play();if(p&&p.catch)p.catch(function(){})}
-if(document.readyState==='complete')setTimeout(inicia,300);else window.addEventListener('load',function(){setTimeout(inicia,300)});
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){if(es[0].isIntersecting){io.disconnect();inicia()}},{rootMargin:'300px'});io.observe(v)}else window.addEventListener('load',inicia);
 capa.addEventListener('click',function(){ligado=true;v.loop=false;v.muted=false;v.currentTime=0;v.controls=true;capa.hidden=true;var q=v.play();if(q&&q.catch)q.catch(function(){});ev('VSL')});
 // depois de ligado: toque no vídeo pausa e continua (os controles do navegador também valem)
 v.addEventListener('pause',function(){if(ligado&&!v.ended)pausa.hidden=false});
@@ -546,23 +547,23 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
   </div>
 </section>
 
+<section class="sec gelo loja-sec" id="google-play">
+  <div class="wrap">
+    <div class="loja" data-r>
+      <div class="loja-cab"><img class="loja-ico" src="img/play/icone.webp?v=1" width="72" height="72" alt="Ícone do app Sua Escala 5x2"><div><span class="etq">Na loja oficial do Google</span><h2>Sua Escala 5x2 está na Google Play</h2><p>App publicado e revisado pelo Google. Baixe no Android e abra a escala com um toque.</p></div></div>
+      <div class="loja-telas"><img src="img/play/2-inicio.webp?v=1" width="400" height="711" alt="Tela inicial do app, como aparece na Google Play" loading="lazy"><img src="img/play/1-escala-dia.webp?v=1" width="400" height="711" alt="Escala do dia, como aparece na Google Play" loading="lazy"><img src="img/play/3-escala-semana.webp?v=1" width="400" height="711" alt="Semana inteira, como aparece na Google Play" loading="lazy"><img src="img/play/4-colaboradores.webp?v=1" width="400" height="711" alt="Colaboradores, como aparece na Google Play" loading="lazy"><img src="img/play/5-publicar.webp?v=1" width="400" height="711" alt="Publicar e compartilhar, como aparece na Google Play" loading="lazy"></div>
+      <a class="loja-selo" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener"><img src="img/google-play.svg?v=1" width="180" height="53" alt="Disponível no Google Play" loading="lazy"></a>
+    </div>
+  </div>
+</section>
 <section class="sec" id="formatos">
   <div class="wrap">
     <div class="cab-sec centro" style="text-align:center"><span class="etq">Pronta para usar</span><h2>Sua escala no formato que você quiser</h2><p>Um toque e ela vai para onde você precisa. Sem copiar nada na mão.</p></div>
-    <div class="formatos">
-      <div class="formato" data-r><img src="img/formatos/whatsapp.svg?v=20261115b" alt="" width="56" height="56"><h3>WhatsApp</h3><p>A tabela vai como imagem para o grupo da equipe.</p></div>
-      <div class="formato" data-r><img src="img/formatos/pdf.svg?v=20261115b" alt="" width="56" height="56"><h3>PDF</h3><p>Para imprimir, colar no mural ou mandar para o contador.</p></div>
-      <div class="formato" data-r><img src="img/formatos/word.svg?v=1" alt="" width="56" height="56"><h3>Word</h3><p>Documento .docx editável, pronto para imprimir ou ajustar.</p></div>
-      <div class="formato" data-r><img src="img/formatos/excel.svg?v=20261115b" alt="" width="56" height="56"><h3>Excel</h3><p>Planilha .xlsx com as folgas em amarelo.</p></div>
-      <div class="formato" data-r><img src="img/formatos/powerpoint.svg?v=1" alt="" width="56" height="56"><h3>PowerPoint</h3><p>Slide da semana para a TV ou o mural da loja.</p></div>
-      <div class="formato" data-r><img src="img/formatos/sheets.svg?v=20261115b" alt="" width="56" height="56"><h3>Google Planilhas</h3><p>Na sua planilha e se atualiza sozinha.</p></div>
-      <div class="formato" data-r><img src="img/formatos/jpg.svg?v=20261115b" alt="" width="56" height="56"><h3>Imagem</h3><p>Uma foto da tabela, leve, para mandar onde quiser.</p></div>
-      <div class="formato" data-r><img src="img/formatos/csv.svg?v=20261115b" alt="" width="56" height="56"><h3>CSV</h3><p>Abre em qualquer planilha ou sistema de folha.</p></div>
-      <div class="formato" data-r><img src="img/formatos/link.svg?v=20261115b" alt="" width="56" height="56"><h3>Link da equipe</h3><p>Cada funcionário toca no nome e vê a própria folga.</p></div>
-      <div class="formato" data-r><img src="img/formatos/texto.svg?v=20261115b" alt="" width="56" height="56"><h3>Texto</h3><p>“Ana: folga quinta e sexta.” Para colar em qualquer lugar.</p></div>
-      <div class="formato" data-r><img src="img/formatos/imprimir.svg?v=20261115b" alt="" width="56" height="56"><h3>Imprimir</h3><p>Direto da tela, sem instalar nada.</p></div>
-      <div class="formato" data-r><img src="img/formatos/celular.svg?v=20261115b" alt="" width="56" height="56"><h3>App no celular</h3><p>Android: <a href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">baixe na Google Play</a>. iPhone: coloque na tela inicial.</p></div>
+    <div class="fmt-faixas" aria-label="Formatos: WhatsApp, PDF, Word, Excel, PowerPoint, Google Planilhas, Imagem, CSV, Link da equipe, Texto, Imprimir, App no celular">
+      <div class="fmt-trilho"><div class="fmt-linha"><span class="fmt-chip"><img src="img/formatos/whatsapp.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">WhatsApp</span><span class="fmt-chip"><img src="img/formatos/pdf.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">PDF</span><span class="fmt-chip"><img src="img/formatos/word.svg?v=1" alt="" width="28" height="28" loading="lazy">Word</span><span class="fmt-chip"><img src="img/formatos/excel.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Excel</span><span class="fmt-chip"><img src="img/formatos/powerpoint.svg?v=1" alt="" width="28" height="28" loading="lazy">PowerPoint</span><span class="fmt-chip"><img src="img/formatos/sheets.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Google Planilhas</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/whatsapp.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">WhatsApp</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/pdf.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">PDF</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/word.svg?v=1" alt="" width="28" height="28" loading="lazy">Word</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/excel.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Excel</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/powerpoint.svg?v=1" alt="" width="28" height="28" loading="lazy">PowerPoint</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/sheets.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Google Planilhas</span></div></div>
+      <div class="fmt-trilho volta"><div class="fmt-linha"><span class="fmt-chip"><img src="img/formatos/jpg.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Imagem</span><span class="fmt-chip"><img src="img/formatos/csv.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">CSV</span><span class="fmt-chip"><img src="img/formatos/link.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Link da equipe</span><span class="fmt-chip"><img src="img/formatos/texto.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Texto</span><span class="fmt-chip"><img src="img/formatos/imprimir.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Imprimir</span><span class="fmt-chip"><img src="img/formatos/celular.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">App no celular</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/jpg.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Imagem</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/csv.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">CSV</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/link.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Link da equipe</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/texto.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Texto</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/imprimir.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">Imprimir</span><span class="fmt-chip" aria-hidden="true"><img src="img/formatos/celular.svg?v=20261115b" alt="" width="28" height="28" loading="lazy">App no celular</span></div></div>
     </div>
+    <p class="fmt-nota">Cada funcionário vê a própria folga pelo link, sem instalar nada. No Android, tem o app na <a href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">Google Play</a>.</p>
     <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
@@ -608,6 +609,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <li data-r><time>16 de outubro de 2026</time><p>Emenda promulgada e publicada no Diário Oficial.</p></li>
       <li class="agora" data-r><time>16 de dezembro de 2026</time><p>Duas folgas por semana e limite de 42 horas passam a valer.</p>
         <div class="contador" id="contador" hidden><div><b id="cdD">0</b><span>dias</span></div><div><b id="cdH">00</b><span>horas</span></div><div><b id="cdM">00</b><span>min</span></div><div><b id="cdS">00</b><span>seg</span></div></div></li>
+      <li data-r><time>15 de janeiro de 2027</time><p>Prazo para atualizar a jornada de todos os funcionários no eSocial, até de quem já tinha 2 folgas (<a href="https://agenciabrasil.ebc.com.br/economia/noticia/2026-11/fim-da-escala-6x1-exige-atualizacao-no-esocial-ate-15-de-janeiro" target="_blank" rel="noopener">Agência Brasil</a>).</p></li>
       <li data-r><time>16 de dezembro de 2027</time><p>Limite semanal cai para 40 horas.</p></li>
     </ol>
     <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
@@ -824,7 +826,7 @@ addEventListener('scroll', rolar, {passive: true}); rolar();
 
 // entrada ao rolar: cada bloco entra com desfoque; as seções curvam como uma tela curva
 if (!calmo) document.querySelectorAll('.sec > .wrap > *').forEach(w => w.classList.add('curva'));
-document.querySelectorAll('.formatos .formato').forEach((f, i) => f.style.setProperty('--d', i % 5));
+
 if (!calmo && 'IntersectionObserver' in window) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.remove('fora'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
   $$('[data-r]').forEach(el => { if (el.getBoundingClientRect().top > innerHeight * .92) { el.classList.add('fora'); io.observe(el); } });

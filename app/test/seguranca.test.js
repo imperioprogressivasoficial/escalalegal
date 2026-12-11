@@ -189,7 +189,7 @@ test('segurança: isolamento entre empresas, planilhas, links de senha, convites
 
   // ---------- gerador grátis do blog: o e-mail não leva link de terceiros e não vira disparo ----------
   const alvo = `alvo${sx}@t.com`;
-  const lead = () => chama('/api/leads', { method: 'POST', origin: base, body: { origem: 'blog-gerador', email: alvo, consentimento: true,
+  const lead = () => chama('/api/leads', { method: 'POST', origin: base, body: { origem: 'blog-gerador', nome: 'Teste', whatsapp: '71999998888', email: alvo, consentimento: true,
     escala: { inicio: '2026-12-14', linhas: [{ nome: 'Ganhe em http://golpe.example: clique', dias: 'TTTTTFF' }, { nome: 'Caixa 1', dias: 'FTTTTTF' }] } } });
   assert.equal((await lead()).status, 200);
   const { rows: [m] } = await pool.query('select texto, html from emails where para=$1', [alvo]);

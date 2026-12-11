@@ -196,8 +196,9 @@
     var r = montar({ setor: st.setor, abertos: st.abertos, funcoes: st.funcoes, abre: $('#gAbre').value, fecha: $('#gFecha').value,
       horasDia: +$('#gHoras').value, inicio: $('#gSemana').value, uf: $('#gUf').value, feriados: fer });
     if (r.erro) { $('#gErro').textContent = r.erro; return; }
-    ultimo = r; mostra(r);
+    ultimo = r;
     rastrear('GerouEscala', { pessoas: r.linhas.length, setor: r.setor });
+    if (jaCadastrou()) mostra(r); else abreLead(r);
   });
 
   function mostra(r) {
@@ -231,39 +232,71 @@
       + '<ul class="checks">' + checks.join('') + '</ul>'
       + '<div class="acoes nao-imprime"><button type="button" class="btn btn-sec" id="gImprimir">Imprimir</button><button type="button" class="btn btn-sec" id="gPng">Baixar imagem</button></div>'
       + '<p class="gratis-nota nao-imprime">Versão grátis: 1 semana, até 10 pessoas, sem nomes e nada fica salvo. A imagem sai com a marca "feito em ' + esc(form.dataset.site) + '".</p>'
-      + '<aside class="pago nao-imprime" aria-labelledby="tPagoG"><div class="pago-txt"><p class="etq etq-claro">Sua Escala 5x2 completa</p><h2 id="tPagoG">Quer o mês inteiro, com os nomes, faltas, férias, envio pelo WhatsApp e acesso do contador?</h2>'
-      + '<ul><li>4 semanas prontas, com o rodízio de domingo seguro</li><li>Nome de cada pessoa, folga fixa e férias</li><li>Link para a equipe ver a folga no celular</li><li>PDF, Excel, Google Planilhas e imagem para o WhatsApp</li><li>Espaço do contador com o mês fechado</li></ul>'
-      + '<a class="btn btn-amarelo" data-pago href="' + esc(window.linkPago ? linkPago(form.dataset.pago) : form.dataset.pago) + '">Ver os planos</a></div>'
-      + '<img src="/img/iphone-escala.webp" width="675" height="1380" alt="Tela do app Sua Escala 5x2 com a escala da semana" loading="lazy" decoding="async"></aside>'
-      + '<form class="g-email nao-imprime" id="gEmail" novalidate><h3>Quer receber esta escala por e-mail?</h3><p>Opcional: você não precisa disso para usar o gerador.</p>'
-      + '<label for="gMail">Seu e-mail</label><input id="gMail" type="email" autocomplete="email" inputmode="email" required>'
-      + '<label class="ck"><input type="checkbox" id="gOk"> Autorizo a Sua Escala 5x2 a me enviar esta escala por e-mail.</label>'
-      + '<label class="ck"><input type="checkbox" id="gNov"> Quero receber avisos sobre a nova lei. Posso cancelar quando quiser.</label>'
-      + '<button class="btn" type="submit">Enviar para o meu e-mail</button><p class="g-erro" id="gMailErro" role="alert"></p>'
-      + '<p class="mini">Usamos o e-mail só para o que você autorizou. Veja a <a href="' + esc(form.dataset.app) + '/privacidade">Política de privacidade</a>.</p></form>';
+      + '<p class="g-enviado nao-imprime">Uma cópia desta escala foi para o seu e-mail.</p>'
+      + '<section class="funil nao-imprime" aria-labelledby="tFunil"><p class="etq etq-claro">Gostou do teste?</p>'
+      + '<h2 id="tFunil">Agora veja a escala completa, do jeito que a sua empresa precisa</h2>'
+      + '<p class="funil-sub">No teste você viu 1 semana, sem nomes. No app, o mês inteiro sai pronto com o nome de cada pessoa, férias, faltas e o rodízio de domingo dentro da lei.</p>'
+      + '<div class="funil-vsl"><video controls playsinline preload="none" poster="/video/vsl.jpg?v=3" width="1280" height="720"><source src="/video/vsl.mp4?v=4" type="video/mp4"></video></div>'
+      + '<div class="funil-app"><img src="/img/iphone-semana.webp?v=20261211" width="675" height="1380" alt="A semana inteira no app Sua Escala 5x2, com o nome de cada colaborador" loading="lazy" decoding="async">'
+      + '<div><h3>O que muda no app completo</h3><ul><li>4 semanas prontas, com o rodízio de domingo seguro</li><li>Nome de cada pessoa, folga fixa, férias e faltas</li><li>Link para a equipe ver a folga no celular</li><li>WhatsApp, PDF, Word, Excel e Google Planilhas</li><li>Acesso do contador com o mês fechado</li></ul>'
+      + '<a class="btn btn-amarelo" data-pago href="' + esc(window.linkPago ? linkPago(form.dataset.checkout) : form.dataset.checkout) + '">Monte sua escala por R$ ' + esc(form.dataset.preco) + '</a>'
+      + '<p class="funil-preco">1 mês, pagamento único, sem assinatura.</p>'
+      + '<a class="funil-play" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener"><img src="/img/google-play.svg?v=1" width="150" height="44" alt="Disponível no Google Play" loading="lazy"></a></div></div></section>';
     sec.hidden = false;
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('#gEditar').onclick = function () { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); vaiPara(1); };
     [].forEach.call(sec.querySelectorAll('[data-vai]'), function (b) { b.onclick = function () { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); vaiPara(+b.dataset.vai); }; });
     $('#gImprimir').onclick = function () { window.print(); };
     $('#gPng').onclick = function () { png(r); };
-    $('#gEmail').onsubmit = function (e) { e.preventDefault(); enviaEmail(r); };
+    var cta = sec.querySelector('.funil a[data-pago]'); if (cta) cta.addEventListener('click', function () { rastrear('InitiateCheckout', { origem: 'blog-gerador' }); });
   }
 
-  function enviaEmail(r) {
-    var mail = $('#gMail').value.trim(), erro = $('#gMailErro');
+  // antes de ver a escala: nome, WhatsApp e e-mail (uma vez por aparelho)
+  function jaCadastrou() { try { return localStorage.getItem('se_teste_lead') === '1'; } catch (e) { return false; } }
+  function fone(v) { var d = v.replace(/\D/g, '').slice(0, 11); return d.length > 6 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4) : d.length > 2 ? '(' + d.slice(0, 2) + ') ' + d.slice(2) : d; }
+  function abreLead(r) {
+    var velho = $('#gLead'); if (velho) velho.remove();
+    var m = document.createElement('div'); m.className = 'g-modal'; m.id = 'gLead';
+    m.innerHTML = '<form class="g-modal-caixa" novalidate role="dialog" aria-modal="true" aria-labelledby="gLeadTit">'
+      + '<button type="button" class="g-fecha" aria-label="Fechar">×</button>'
+      + '<p class="etq">Sua escala está pronta</p><h2 id="gLeadTit">Para onde mandamos a sua escala?</h2>'
+      + '<p class="g-modal-sub">Preencha e veja o resultado na hora. Uma cópia vai para o seu e-mail.</p>'
+      + '<label for="gNome">Seu nome</label><input id="gNome" autocomplete="name" maxlength="80" required>'
+      + '<label for="gWhats">WhatsApp com DDD</label><input id="gWhats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(71) 99999-9999" required>'
+      + '<label for="gMail">E-mail</label><input id="gMail" type="email" inputmode="email" autocomplete="email" required>'
+      + '<label class="ck"><input type="checkbox" id="gOk"> Autorizo a Sua Escala 5x2 a me mandar esta escala e falar comigo por WhatsApp e e-mail. Posso cancelar quando quiser.</label>'
+      + '<button class="btn btn-gerar" type="submit">Ver minha escala</button><p class="g-erro" id="gLeadErro" role="alert"></p>'
+      + '<p class="mini">Seus dados ficam só com a Sua Escala 5x2. <a href="' + esc(form.dataset.app) + '/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</p></form>';
+    document.body.appendChild(m); document.body.classList.add('g-travado');
+    var f = m.querySelector('form'), w = m.querySelector('#gWhats');
+    var fecha = function () { m.remove(); document.body.classList.remove('g-travado'); };
+    m.querySelector('.g-fecha').onclick = fecha;
+    m.addEventListener('click', function (e) { if (e.target === m) fecha(); });
+    document.addEventListener('keydown', function esc1(e) { if (e.key === 'Escape') { fecha(); document.removeEventListener('keydown', esc1); } });
+    w.addEventListener('input', function () { w.value = fone(w.value); });
+    setTimeout(function () { m.classList.add('on'); m.querySelector('#gNome').focus(); }, 20);
+    rastrear('AbriuCadastroTeste');
+    f.onsubmit = function (e) { e.preventDefault(); enviaLead(r, f, fecha); };
+  }
+  function enviaLead(r, f, fecha) {
+    var nome = f.querySelector('#gNome').value.trim(), zap = f.querySelector('#gWhats').value.replace(/\D/g, ''), mail = f.querySelector('#gMail').value.trim(), erro = f.querySelector('#gLeadErro');
+    if (nome.length < 2) { erro.textContent = 'Informe o seu nome.'; return; }
+    if (zap.length < 10) { erro.textContent = 'Informe o WhatsApp com DDD.'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { erro.textContent = 'Confira o e-mail.'; return; }
-    if (!$('#gOk').checked) { erro.textContent = 'Marque a caixa autorizando o envio.'; return; }
+    if (!f.querySelector('#gOk').checked) { erro.textContent = 'Marque a caixa autorizando o contato.'; return; }
     erro.textContent = '';
     var g = window.origemBlog || {}, utm = {};
     Object.keys(g).forEach(function (k) { if (k.indexOf('utm_') === 0) utm[k] = g[k]; });
-    var b = $('#gEmail button'); b.disabled = true; b.textContent = 'Enviando…';
+    var b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Abrindo a sua escala…';
     fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-      body: JSON.stringify({ origem: 'blog-gerador', email: mail, consentimento: true, novidades: $('#gNov').checked, setor: r.setor, ref: g.ind || '', utm: utm,
+      body: JSON.stringify({ origem: 'blog-gerador', nome: nome, whatsapp: zap, email: mail, consentimento: true, novidades: true, setor: r.setor, ref: g.ind || '', utm: utm,
         escala: { inicio: r.inicio, linhas: r.linhas.map(function (l) { return { nome: l.nome, dias: l.dias.join('') }; }) } }) })
       .then(function (x) { return x.json().then(function (j) { if (!x.ok) throw new Error(j.erro || 'Não deu certo. Tente de novo.'); }); })
-      .then(function () { $('#gEmail').innerHTML = '<p class="ok">Pronto! A escala vai chegar no seu e-mail em alguns minutos.</p>'; rastrear('Lead', { origem: 'blog-gerador' }); })
-      .catch(function (err) { erro.textContent = err.message; b.disabled = false; b.textContent = 'Enviar para o meu e-mail'; });
+      .then(function () {
+        try { localStorage.setItem('se_teste_lead', '1'); } catch (e) {}
+        rastrear('Lead', { origem: 'blog-gerador' }); fecha(); mostra(r);
+      })
+      .catch(function (err) { erro.textContent = err.message; b.disabled = false; b.textContent = 'Ver minha escala'; });
   }
 
   // imagem da semana (PNG), desenhada no aparelho, com a marca "feito em ..."
