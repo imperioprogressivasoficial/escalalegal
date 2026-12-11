@@ -190,8 +190,9 @@ test('textos: sem garantia (só nos Termos), sem "vitalício", dois planos de pa
   const get = async u => (await fetch(base + u)).text();
   const home = await get('/');
   assert.ok(!/garantia|7 dias de|reembolso/i.test(home));
-  assert.match(home, /Mais escolhido/); assert.match(home, /<span>R\$<\/span>97<sup>,90<\/sup>/); assert.match(home, /R\$&nbsp;8,16 por mês/); assert.match(home, /Economize R\$&nbsp;140,90 \(59%\)/);
-  assert.match(home, /19,90/); assert.match(home, /pay\.kiwify\.com\.br\/HXpU6jp/); assert.match(home, /pay\.kiwify\.com\.br\/TNDknXA/);
+  // Página com um preço só: R$ 19,90 por 1 mês; o ano inteiro aparece só no checkout (+ R$ 78,00)
+  assert.match(home, /19,90/); assert.match(home, /R\$&nbsp;78,00/); assert.match(home, /pay\.kiwify\.com\.br\/TNDknXA/);
+  assert.ok(!/pay\.kiwify\.com\.br\/HXpU6jp/.test(home), 'checkout anual não fica na página');
   assert.ok(!home.includes('{{')); assert.match(home, /Pagamento único/); assert.ok(!/Renovação automática|Cancele quando quiser/.test(home));
   const ld = JSON.parse(/<script type="application\/ld\+json">(\[.*?\])<\/script>/s.exec(home)[1]);
   const ofertas = ld.find(x => x['@type'] === 'SoftwareApplication').offers;
