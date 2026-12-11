@@ -145,6 +145,8 @@ select,input[type=time],input[type=email]{width:100%;font:500 1rem var(--corpo);
 @media (min-width:1000px){.cartoes{grid-template-columns:repeat(3,1fr)}}
 .cartao a{display:flex;flex-direction:column;height:100%;text-decoration:none;color:var(--texto);border:1px solid var(--linha);border-radius:16px;padding:18px;transition:border-color .15s,box-shadow .15s}
 .cartao a:hover{border-color:#a9c0e6;box-shadow:0 14px 30px -20px rgba(19,81,180,.5)}
+.cartao-img{display:block;width:calc(100% + 36px);height:auto;margin:-18px -18px 14px;border-radius:15px 15px 0 0;aspect-ratio:1200/630;object-fit:cover}
+.fig{margin:28px 0}.fig img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--linha)}
 .cartao .etq{align-self:flex-start;font-size:.75rem;padding:3px 10px;margin-bottom:8px}
 .cartao h3{font-size:1.22rem;margin-bottom:6px}
 .cartao p{font-size:.93rem;flex:1}
@@ -222,7 +224,7 @@ details p{margin-top:8px;font-size:.97rem}
 .hero-g.teste{padding:30px 0 34px}
 .hero-g.teste .g-txt h2{color:#fff;font-size:clamp(1.5rem,5.6vw,2.2rem);margin-bottom:6px}
 @media (max-width:759px){.hero-g.teste .etq{display:inline-block}.hero-g.teste .g-dica{font-size:.86rem}}
-@media (max-width:759px){.cartao p{display:none}.cartao h3{font-size:1.08rem;margin-bottom:0}.cartao a{padding:14px 16px}.cartao .etq{margin-bottom:6px}}
+@media (max-width:759px){.cartao p{display:none}.cartao h3{font-size:1.08rem;margin-bottom:0}.cartao a{padding:14px 16px}.cartao-img{width:calc(100% + 32px);margin:-14px -16px 12px}.cartao .etq{margin-bottom:6px}}
 @media print{.capa{display:none!important}}
 
 /* teste grátis: mais opções, pop-up de cadastro e funil depois do resultado */

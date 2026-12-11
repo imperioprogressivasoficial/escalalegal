@@ -33,10 +33,30 @@ function h1Para(query = {}) {
   return H1_PADRAO;
 }
 
+// imagens dentro dos artigos: [antes do H2 número n (0 = no fim), arquivo em /img/blog/fig-*.webp, texto alternativo]
+const FIGURAS = {
+  'escala-5x2-fim-da-6x1': [[3, 'linha-tempo', 'Linha do tempo: 44 horas até 15/12/2026, 42 horas a partir de 16/12/2026 e 40 horas a partir de 16/12/2027'], [4, '6x1-5x2', 'Semana na 6x1 com uma folga e na 5x2 com duas folgas'], [8, 'app-semana', 'Tela do app Sua Escala 5x2 com a escala da semana pronta']],
+  'como-fazer-escala-5x2': [[1, 'passos', 'Os 7 passos para montar a escala 5x2'], [4, 'conta-pessoas', 'Conta de quantas pessoas a escala precisa: 16 turnos divididos por 5 dá 3,2, arredonda para 4'], [9, 'app-tabela', 'Escala do mês inteiro numa tabela no app Sua Escala 5x2']],
+  'domingo-escala-5x2-comercio': [[4, 'rodizio-domingo', 'Rodízio de domingo em 3 grupos ao longo de 4 semanas'], [8, 'app-escala', 'Tela do app com quem trabalha e quem folga no dia']],
+  'jornada-42-horas': [[2, 'conta-horas', '8 horas vezes 5 dias dá 40 horas, abaixo do limite de 42 horas'], [0, 'dois-turnos', 'Loja das 10h às 22h com turno de abertura das 10h às 19h e de fechamento das 13h às 22h']],
+  'escala-5x2-farmacia-mercado-restaurante': [[2, 'conta-pessoas', 'Conta de quantas pessoas a escala precisa'], [6, 'app-quiz', 'O app pergunta o tipo de negócio e as funções da equipe']],
+  'banco-de-horas-hora-extra-5x2': [[2, 'hora-extra', 'Dois limites da hora extra: 8 horas no dia e 42 horas na semana'], [7, 'registro-mes', 'O que registrar todo mês para o contador']],
+  'feriados-escala-5x2': [[2, 'feriado-regra', 'Quem trabalha no feriado recebe em dobro ou ganha outra folga'], [7, 'dezembro-2026', 'Calendário de dezembro de 2026 com a regra nova no dia 16 e o Natal na sexta-feira 25'], [0, 'app-saidas', 'Formas de mandar a escala para a equipe pelo app']],
+  'escala-5x2-6x1-12x36': [[3, 'tres-escalas', 'Comparação de uma semana na 6x1, na 5x2 e na 12x36'], [9, 'app-semana', 'Tela do app Sua Escala 5x2 com a escala da semana pronta']],
+};
+const TAM = { 'linha-tempo': 482, '6x1-5x2': 467, 'tres-escalas': 552, passos: 603, 'conta-pessoas': 415, 'rodizio-domingo': 556, 'conta-horas': 557, 'dois-turnos': 497, 'dezembro-2026': 729, 'feriado-regra': 423, 'hora-extra': 470, 'registro-mes': 503 };
+const figura = ([, f, alt]) => `<figure class="fig"><img src="/img/blog/fig-${f}.webp" width="1200" height="${TAM[f] || 641}" alt="${alt}" loading="lazy" decoding="async"></figure>`;
+function comFiguras(slug, corpo) {
+  const figs = FIGURAS[slug] || [];
+  let n = 0;
+  corpo = corpo.replace(/<h2>/g, m => { n++; return figs.filter(x => x[0] === n).map(figura).join('\n') + m; });
+  return corpo + figs.filter(x => x[0] === 0).map(figura).join('\n');
+}
+
 // artigos completos: id nos H2, índice, tempo de leitura e título da aba com no máximo 60 caracteres
 const LISTA = ARTIGOS.map(a => {
   const indice = [];
-  const corpo = a.corpo.replace(/<h2>([\s\S]*?)<\/h2>/g, (_, t) => { const id = slugDe(t); indice.push({ id, t: t.replace(/<[^>]+>/g, '') }); return `<h2 id="${id}">${t}</h2>`; });
+  const corpo = comFiguras(a.slug, a.corpo).replace(/<h2>([\s\S]*?)<\/h2>/g, (_, t) => { const id = slugDe(t); indice.push({ id, t: t.replace(/<[^>]+>/g, '') }); return `<h2 id="${id}">${t}</h2>`; });
   const aba = (a.titulo + ' | Blog Sua Escala 5x2').length <= 60 ? a.titulo + ' | Blog Sua Escala 5x2' : a.titulo;
   return { ...a, corpo, indice, aba, minutos: Math.max(3, Math.round(palavras(a.corpo) / 200)), palavras: palavras(a.corpo) };
 }).sort((x, y) => y.publicado.localeCompare(x.publicado));
@@ -117,7 +137,7 @@ ${ATENDIMENTO}
   <img src="/img/iphone-escala.webp" width="675" height="1380" alt="Tela do app Sua Escala 5x2 com a escala da semana" loading="lazy" decoding="async">
 </aside>`;
   const blocoGerador = `<aside class="cta-g"><img src="/img/mascote.svg" width="64" height="76" alt="" loading="lazy"><div><h2>Monte a semana da sua equipe agora</h2><p>Grátis, sem cadastro, até 10 pessoas. 2 folgas para cada um e domingo em rodízio.</p><a class="btn" href="/gerador">Gerar escala 5x2 grátis</a></div></aside>`;
-  const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais">Ler em ${a.minutos} min</span></a></article>`;
+  const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><img class="cartao-img" src="/img/blog/og-${a.slug}.jpg" width="1200" height="630" alt="" loading="lazy" decoding="async"><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais">Ler em ${a.minutos} min</span></a></article>`;
 
   // ---------- gerador (início e /gerador) ----------
   const SET = Object.entries(Escala.SETORES);

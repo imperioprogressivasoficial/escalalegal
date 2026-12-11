@@ -493,7 +493,7 @@ module.exports = [
 <p>Quando o feriado cai num domingo, as duas regras se somam: o rodízio de domingo do comércio (folga no domingo pelo menos 1 vez a cada 3 semanas, Lei 10.101, art. 6º) continua valendo, e quem trabalhar recebe o feriado em dobro ou ganha outra folga. Explicamos o domingo em <a href="/blog/domingo-escala-5x2-comercio">domingo na escala 5x2 do comércio</a>.</p>
 
 <h2>Dezembro: atenção dobrada</h2>
-<p>Em dezembro de 2026, três coisas acontecem juntas: o limite semanal cai para 42 horas no dia 15, as 2 folgas por semana passam a valer, e o Natal cai numa sexta-feira. Para o comércio, é o mês mais cheio do ano. Monte a escala de dezembro com antecedência, já na 5x2, e combine com a equipe quem trabalha no Natal e no Ano Novo.</p>
+<p>Em dezembro de 2026, três coisas acontecem juntas: o limite semanal cai para 42 horas no dia 16, as 2 folgas por semana passam a valer, e o Natal cai numa sexta-feira. Para o comércio, é o mês mais cheio do ano. Monte a escala de dezembro com antecedência, já na 5x2, e combine com a equipe quem trabalha no Natal e no Ano Novo.</p>
 <p>Se a sua equipe vai fazer hora extra no fim de ano, veja também <a href="/blog/banco-de-horas-hora-extra-5x2">banco de horas e hora extra na 5x2</a>.</p>
 
 <h2>Quanto custa esquecer um feriado</h2>

@@ -1,0 +1,258 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{background:#fff;font-family:'Public Sans',sans-serif;color:#0d2a5c}
+.f{width:1200px;padding:56px 64px;background:#f3f7fd;border-radius:0;position:relative;overflow:hidden}
+.f h3{font-family:Archivo;font-weight:850;font-stretch:88%;font-size:44px;letter-spacing:-.01em;line-height:1.05;margin-bottom:10px}
+.f .sub{font-size:22px;color:#41557a;font-weight:600;margin-bottom:34px}
+.marca{position:absolute;right:40px;bottom:26px;font-family:Archivo;font-weight:800;font-size:20px;color:#8a9bbb}
+.marca b{color:#168821}
+em{font-style:normal;color:#1351b4}
+/* linha do tempo */
+.tl{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.tl .c{background:#fff;border:2px solid #dbe5f4;border-radius:22px;padding:28px 28px 30px}
+.tl .c.at{border-color:#1351b4;box-shadow:0 18px 40px -24px rgba(19,81,180,.6)}
+.tl .q{font-family:Archivo;font-weight:900;font-size:92px;line-height:.9;color:#0d2a5c}
+.tl .q small{font-size:36px}
+.tl .c.at .q{color:#1351b4}
+.tl .d{font-weight:800;font-size:22px;margin-top:12px}
+.tl .x{font-size:19px;color:#41557a;margin-top:6px;font-weight:600}
+.tl .tag{display:inline-block;background:#ffcd07;color:#0d2a5c;font-weight:800;font-size:16px;border-radius:999px;padding:5px 14px;margin-bottom:14px}
+.tl .tag.cinza{background:#e3e9f3;color:#6b7c99}
+/* semanas */
+.sem{display:grid;grid-template-columns:190px repeat(7,1fr);gap:10px;align-items:center;margin-bottom:12px}
+.sem .n{font-family:Archivo;font-weight:850;font-size:30px}
+.sem .n small{display:block;font-family:'Public Sans';font-size:16px;color:#41557a;font-weight:700}
+.sem .h{font-weight:800;font-size:18px;text-align:center;color:#41557a}
+.sem .t,.sem .fo,.sem .p,.sem .dd{height:74px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:20px}
+.sem .t{background:#dce8fb;color:#1351b4}
+.sem .fo{background:#ffcd07;color:#0d2a5c}
+.sem .p{background:#1351b4;color:#fff}
+.sem .dd{background:#fff;border:2px dashed #b9c8e2;color:#6b7c99;font-size:17px}
+.leg{display:flex;gap:26px;margin-top:22px;font-size:18px;font-weight:700;color:#41557a}
+.leg span{display:flex;align-items:center;gap:8px}
+.leg i{width:22px;height:22px;border-radius:6px;display:inline-block}
+/* passos */
+.ps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ps .c{background:#fff;border:2px solid #dbe5f4;border-radius:20px;padding:22px 22px 24px;min-height:170px}
+.ps .k{width:46px;height:46px;border-radius:50%;background:#1351b4;color:#fff;font-family:Archivo;font-weight:900;font-size:24px;display:grid;place-items:center;margin-bottom:14px}
+.ps .c:last-child .k{background:#168821}
+.ps b{display:block;font-size:21px;line-height:1.25}
+.ps p{font-size:16px;color:#41557a;margin-top:6px;font-weight:600}
+/* conta */
+.ct{display:flex;align-items:center;gap:18px;flex-wrap:nowrap}
+.ct .b{background:#fff;border:2px solid #dbe5f4;border-radius:20px;padding:18px 18px;text-align:center;flex:1}
+.ct .b .v{font-family:Archivo;font-weight:900;font-size:52px;line-height:1}
+.ct .b .l{font-size:17px;color:#41557a;font-weight:700;margin-top:6px}
+.ct .op{font-family:Archivo;font-weight:900;font-size:42px;color:#8a9bbb;flex:none}
+.ct .b.fim{background:#1351b4;border-color:#1351b4;color:#fff}.ct .b.fim .l{color:#cfe0fb}
+.nota{margin-top:26px;font-size:19px;font-weight:600;color:#41557a}
+/* barras */
+.bar{display:grid;grid-template-columns:240px 1fr 110px;gap:16px;align-items:center;margin-bottom:16px}
+.bar .r{font-weight:800;font-size:21px}
+.bar .tr{height:58px;background:#e3e9f3;border-radius:14px;position:relative;overflow:hidden}
+.bar .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:14px}
+.bar .v{font-family:Archivo;font-weight:900;font-size:34px}
+/* turnos */
+.hr{display:grid;grid-template-columns:200px repeat(12,1fr);gap:0;align-items:center}
+.hr .h{font-size:16px;font-weight:800;color:#6b7c99;text-align:left;border-left:2px solid #c9d6ea;padding-left:6px;height:30px}
+.tn{display:grid;grid-template-columns:200px 1fr;align-items:center;margin-top:14px}
+.tn .r{font-weight:800;font-size:21px}.tn .r small{display:block;font-size:16px;color:#41557a}
+.tn .trk{position:relative;height:70px}
+.tn .trk i{position:absolute;top:0;bottom:0;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:20px}
+/* calendario */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.cal .h{font-weight:800;font-size:17px;color:#6b7c99;text-align:center}
+.cal .d{background:#fff;border:2px solid #dbe5f4;border-radius:14px;height:86px;padding:8px 10px;font-weight:800;font-size:22px;position:relative}
+.cal .d.v{visibility:hidden}
+.cal .d.dom{background:#f8fafd;color:#8a9bbb}
+.cal .d small{position:absolute;left:10px;right:8px;bottom:8px;font-size:13px;line-height:1.15;font-weight:800}
+.cal .d.lei{background:#1351b4;border-color:#1351b4;color:#fff}
+.cal .d.fer{background:#ffcd07;border-color:#ffcd07}
+/* duas opções */
+.op2{display:grid;grid-template-columns:1fr 90px 1fr;align-items:center;gap:0}
+.op2 .c{background:#fff;border:2px solid #dbe5f4;border-radius:22px;padding:32px}
+.op2 .c .v{font-family:Archivo;font-weight:900;font-size:58px;line-height:1;color:#1351b4}
+.op2 .c b{display:block;font-size:24px;margin-top:10px}
+.op2 .c p{font-size:18px;color:#41557a;font-weight:600;margin-top:8px}
+.op2 .ou{text-align:center;font-family:Archivo;font-weight:900;font-size:34px;color:#8a9bbb}
+/* checklist */
+.ck{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ck div{background:#fff;border:2px solid #dbe5f4;border-radius:18px;padding:20px 22px;font-size:21px;font-weight:700;display:flex;gap:14px;align-items:center}
+.ck div::before{content:"✓";flex:none;width:38px;height:38px;border-radius:50%;background:#168821;color:#fff;display:grid;place-items:center;font-weight:900}
+/* app */
+.app{display:grid;grid-template-columns:1fr 420px;align-items:center;gap:40px;background:linear-gradient(135deg,#1d5fd6,#0d2a5c);color:#fff;height:640px;padding:0 64px}
+.app h3{color:#fff}.app .sub{color:#cfe0fb;margin-bottom:22px}
+.app ul{list-style:none;padding:0}
+.app li{font-size:21px;font-weight:700;margin-bottom:12px;display:flex;gap:12px;align-items:center}
+.app li::before{content:"";width:12px;height:12px;border-radius:50%;background:#ffcd07;flex:none}
+.app img.fone{width:330px;justify-self:center;margin-top:120px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.5))}
+.app img.mac{width:620px;margin-right:-140px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.5))}
+.app.m{grid-template-columns:1fr 520px}
+.app .marca{color:#9fb6dc;right:auto;left:64px}
+</style></head><body>
+
+<!-- 1. linha do tempo -->
+<div class="f" id="linha-tempo">
+<h3>O limite da semana cai em <em>duas etapas</em></h3>
+<p class="sub">EC 141/2026, com as datas do Decreto 13.173/2026</p>
+<div class="tl">
+ <div class="c"><span class="tag cinza">Até 15/12/2026</span><div class="q">44<small>h</small></div><div class="d">Regra antiga</div><div class="x">A 6x1 ainda vale</div></div>
+ <div class="c at"><span class="tag">De 16/12/2026</span><div class="q">42<small>h</small></div><div class="d">2 folgas por semana</div><div class="x">Até 8 horas por dia</div></div>
+ <div class="c"><span class="tag">A partir de 16/12/2027</span><div class="q">40<small>h</small></div><div class="d">2 folgas por semana</div><div class="x">Até 8 horas por dia</div></div>
+</div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 2. 6x1 x 5x2 -->
+<div class="f" id="6x1-5x2">
+<h3>Da 6x1 para a 5x2: <em>uma folga a mais</em> por semana</h3>
+<p class="sub">Exemplo de uma pessoa numa loja aberta todos os dias</p>
+<div class="sem"><span></span><span class="h">Seg</span><span class="h">Ter</span><span class="h">Qua</span><span class="h">Qui</span><span class="h">Sex</span><span class="h">Sáb</span><span class="h">Dom</span></div>
+<div class="sem"><span class="n">6x1<small>44h · acabou</small></span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="fo">Folga</span></div>
+<div class="sem"><span class="n">5x2<small>até 40h ou 42h</small></span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="fo">Folga</span><span class="fo">Folga</span></div>
+<div class="leg"><span><i style="background:#dce8fb"></i>Trabalha</span><span><i style="background:#ffcd07"></i>Folga</span></div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 3. tres escalas -->
+<div class="f" id="tres-escalas">
+<h3>6x1, 5x2 e 12x36 numa <em>semana</em></h3>
+<p class="sub">Como cada escala distribui trabalho e descanso</p>
+<div class="sem"><span></span><span class="h">Seg</span><span class="h">Ter</span><span class="h">Qua</span><span class="h">Qui</span><span class="h">Sex</span><span class="h">Sáb</span><span class="h">Dom</span></div>
+<div class="sem"><span class="n">6x1<small>1 folga · não vale mais</small></span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="fo">Folga</span></div>
+<div class="sem"><span class="n">5x2<small>2 folgas · até 8h/dia</small></span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="t">T</span><span class="fo">Folga</span><span class="fo">Folga</span></div>
+<div class="sem"><span class="n">12x36<small>plantão de 12h</small></span><span class="p">12h</span><span class="dd">36h<br>descanso</span><span class="p">12h</span><span class="dd">36h<br>descanso</span><span class="p">12h</span><span class="dd">36h<br>descanso</span><span class="p">12h</span></div>
+<div class="leg"><span><i style="background:#dce8fb"></i>Trabalha</span><span><i style="background:#ffcd07"></i>Folga</span><span><i style="background:#1351b4"></i>Plantão</span></div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 4. passos -->
+<div class="f" id="passos">
+<h3>Escala 5x2 em <em>7 passos</em></h3>
+<p class="sub">O caminho que este artigo segue, do horário à conferência</p>
+<div class="ps">
+ <div class="c"><div class="k">1</div><b>Dias e horário que o negócio abre</b></div>
+ <div class="c"><div class="k">2</div><b>Mínimo de pessoas por dia</b></div>
+ <div class="c"><div class="k">3</div><b>Quantas pessoas você precisa</b><p>Soma do mínimo ÷ 5</p></div>
+ <div class="c"><div class="k">4</div><b>2 folgas para cada pessoa</b><p>De preferência juntas</p></div>
+ <div class="c"><div class="k">5</div><b>Rodízio de domingo</b></div>
+ <div class="c"><div class="k">6</div><b>Feriados marcados</b></div>
+ <div class="c"><div class="k">7</div><b>Horas e descanso conferidos</b></div>
+ <div class="c" style="background:#eaf6ec;border-color:#bfe2c5"><div class="k">✓</div><b>Escala pronta para a equipe</b></div>
+</div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 5. conta de pessoas -->
+<div class="f" id="conta-pessoas">
+<h3>Quantas pessoas a escala 5x2 <em>precisa</em>?</h3>
+<p class="sub">Exemplo: loja aberta 7 dias, 2 pessoas de segunda a sexta e 3 no fim de semana</p>
+<div class="ct">
+ <div class="b"><div class="v">2×5</div><div class="l">seg a sex</div></div><div class="op">+</div>
+ <div class="b"><div class="v">3×2</div><div class="l">sáb e dom</div></div><div class="op">=</div>
+ <div class="b"><div class="v">16</div><div class="l">turnos na semana</div></div><div class="op">÷5</div>
+ <div class="b"><div class="v">3,2</div><div class="l">pessoas</div></div><div class="op">→</div>
+ <div class="b fim"><div class="v">4</div><div class="l">arredonda para cima</div></div>
+</div>
+<p class="nota">Cada pessoa trabalha 5 dias. Faça a conta para a equipe toda e, de novo, só para a função que não pode faltar.</p>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 6. rodizio de domingo -->
+<div class="f" id="rodizio-domingo">
+<h3>Rodízio de domingo em <em>3 grupos</em></h3>
+<p class="sub">Loja com 6 pessoas e 4 trabalhando no domingo: cada grupo folga um domingo a cada 3</p>
+<div class="sem" style="grid-template-columns:240px repeat(4,1fr)"><span></span><span class="h">Semana 1</span><span class="h">Semana 2</span><span class="h">Semana 3</span><span class="h">Semana 4</span></div>
+<div class="sem" style="grid-template-columns:240px repeat(4,1fr)"><span class="n">Grupo A<small>Ana e Bia</small></span><span class="fo">Folga</span><span class="t">Trabalha</span><span class="t">Trabalha</span><span class="fo">Folga</span></div>
+<div class="sem" style="grid-template-columns:240px repeat(4,1fr)"><span class="n">Grupo B<small>Caio e Davi</small></span><span class="t">Trabalha</span><span class="fo">Folga</span><span class="t">Trabalha</span><span class="t">Trabalha</span></div>
+<div class="sem" style="grid-template-columns:240px repeat(4,1fr)"><span class="n">Grupo C<small>Eva e Fábio</small></span><span class="t">Trabalha</span><span class="t">Trabalha</span><span class="fo">Folga</span><span class="t">Trabalha</span></div>
+<p class="nota">Ninguém trabalha mais de 2 domingos seguidos (Lei 10.101). A folga de domingo conta como uma das 2 da semana.</p>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 7. conta 8x5 -->
+<div class="f" id="conta-horas">
+<h3>8 horas × 5 dias = <em>40 horas</em></h3>
+<p class="sub">A jornada de 8h na 5x2 já cabe no limite de hoje e no de 2027</p>
+<div class="bar"><span class="r">5x2 com 8h por dia</span><span class="tr"><i style="width:90.9%;background:#1351b4"></i></span><span class="v">40h</span></div>
+<div class="bar"><span class="r">Limite até 15/12/2027</span><span class="tr"><i style="width:95.4%;background:#ffcd07"></i></span><span class="v">42h</span></div>
+<div class="bar"><span class="r">Limite desde 16/12/2027</span><span class="tr"><i style="width:90.9%;background:#168821"></i></span><span class="v">40h</span></div>
+<div class="bar"><span class="r" style="color:#8a9bbb">6x1 antiga</span><span class="tr"><i style="width:100%;background:#c9d6ea"></i></span><span class="v" style="color:#8a9bbb">44h</span></div>
+<p class="nota">Não distribua 42 horas: distribua 40. As 2 horas a mais só cabem com dias acima de 8h, e só na transição.</p>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 8. dois turnos -->
+<div class="f" id="dois-turnos">
+<h3>Loja das 10h às 22h em <em>dois turnos</em></h3>
+<p class="sub">6 pessoas, 8 horas de trabalho por dia, 40 horas na semana</p>
+<div class="hr"><span></span><span class="h">10h</span><span class="h">11h</span><span class="h">12h</span><span class="h">13h</span><span class="h">14h</span><span class="h">15h</span><span class="h">16h</span><span class="h">17h</span><span class="h">18h</span><span class="h">19h</span><span class="h">20h</span><span class="h">21h</span></div>
+<div class="tn"><span class="r">Abertura<small>3 pessoas</small></span><div class="trk"><i style="left:0;width:75%;background:#dce8fb;color:#1351b4">10h às 19h</i></div></div>
+<div class="tn"><span class="r">Fechamento<small>3 pessoas</small></span><div class="trk"><i style="left:25%;width:75%;background:#1351b4;color:#fff">13h às 22h</i></div></div>
+<p class="nota">Quem está no fechamento fica nele a semana toda; a troca de turno vem depois de uma folga, para manter as 11 horas de descanso.</p>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 9. dezembro -->
+<div class="f" id="dezembro-2026">
+<h3>Dezembro de 2026: <em>atenção dobrada</em></h3>
+<p class="sub">Regra nova no meio do mês e o Natal numa sexta-feira</p>
+<div class="cal">
+<span class="h">Seg</span><span class="h">Ter</span><span class="h">Qua</span><span class="h">Qui</span><span class="h">Sex</span><span class="h">Sáb</span><span class="h">Dom</span>
+<div class="d v"></div><div class="d">1</div><div class="d">2</div><div class="d">3</div><div class="d">4</div><div class="d">5</div><div class="d dom">6</div>
+<div class="d">7</div><div class="d">8</div><div class="d">9</div><div class="d">10</div><div class="d">11</div><div class="d">12</div><div class="d dom">13</div>
+<div class="d">14</div><div class="d">15</div><div class="d lei">16<small>42h e 2 folgas</small></div><div class="d">17</div><div class="d">18</div><div class="d">19</div><div class="d dom">20</div>
+<div class="d">21</div><div class="d">22</div><div class="d">23</div><div class="d">24</div><div class="d fer">25<small>Natal</small></div><div class="d">26</div><div class="d dom">27</div>
+<div class="d">28</div><div class="d">29</div><div class="d">30</div><div class="d">31</div><div class="d v"></div><div class="d v"></div><div class="d v"></div>
+</div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 10. feriado: dobro ou folga -->
+<div class="f" id="feriado-regra">
+<h3>Trabalhou no feriado? <em>Uma das duas</em></h3>
+<p class="sub">Lei 605/49, art. 9º. Não existe a terceira opção</p>
+<div class="op2">
+ <div class="c"><div class="v">2×</div><b>Paga o dia em dobro</b><p>A escala fica como está</p></div>
+ <div class="ou">ou</div>
+ <div class="c"><div class="v">+1</div><b>Dá outra folga</b><p>Além das 2 folgas da semana</p></div>
+</div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 11. hora extra -->
+<div class="f" id="hora-extra">
+<h3>Dois limites para a <em>hora extra</em></h3>
+<p class="sub">Passou de um deles, a hora a mais é extra (ou vai para o banco, se houver acordo)</p>
+<div class="op2">
+ <div class="c"><div class="v">8h</div><b>No dia</b><p>Sem contar o intervalo de almoço</p></div>
+ <div class="ou">e</div>
+ <div class="c"><div class="v">42h</div><b>Na semana</b><p>40h a partir de 16/12/2027</p></div>
+</div>
+<p class="nota">Adicional mínimo de 50%: se a hora normal vale R$ 10, a extra vale pelo menos R$ 15. A convenção pode prever mais.</p>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- 12. checklist do mes -->
+<div class="f" id="registro-mes">
+<h3>O que registrar <em>todo mês</em></h3>
+<p class="sub">E mandar para o contador no fechamento</p>
+<div class="ck">
+ <div>A escala da semana, por escrito</div>
+ <div>Horas extras: dia, pessoa e motivo</div>
+ <div>Saldo do banco de horas</div>
+ <div>Feriados trabalhados e como foram pagos</div>
+ <div>Faltas, atestados e férias</div>
+</div>
+<div class="marca">SuaEscala<b>5x2</b></div>
+</div>
+
+<!-- apps -->
+<div class="f app" id="app-semana"><div><h3>No app, a semana sai pronta</h3><p class="sub">Você responde umas perguntas e a escala aparece</p><ul><li>2 folgas para cada pessoa</li><li>Rodízio de domingo sozinho</li><li>Mínimo de gente todo dia</li></ul></div><img class="fone" src="file:///home/user/escalalegal/app/public/img/iphone-semana.webp"><div class="marca">SuaEscala<b>5x2</b></div></div>
+<div class="f app" id="app-escala"><div><h3>Quem folga hoje, num toque</h3><p class="sub">A escala do dia com os horários de cada um</p><ul><li>Troque a folga tocando no nome</li><li>Lance falta, atestado e férias</li><li>A escala se refaz sozinha</li></ul></div><img class="fone" src="file:///home/user/escalalegal/app/public/img/iphone-escala.webp"><div class="marca">SuaEscala<b>5x2</b></div></div>
+<div class="f app" id="app-quiz"><div><h3>O app pergunta o seu tipo de negócio</h3><p class="sub">Farmácia, mercado, restaurante, loja, salão e outros</p><ul><li>Dias que abre e funções da equipe</li><li>A função que não pode faltar</li><li>A escala sai dentro da lei</li></ul></div><img class="fone" src="file:///home/user/escalalegal/app/public/img/iphone-quiz.webp"><div class="marca">SuaEscala<b>5x2</b></div></div>
+<div class="f app" id="app-saidas"><div><h3>Mande para a equipe do jeito que preferir</h3><p class="sub">Tudo gerado no celular, sem planilha</p><ul><li>Imagem para o WhatsApp</li><li>PDF, Excel e Google Planilhas</li><li>Link para cada um ver a folga</li></ul></div><img class="fone" src="file:///home/user/escalalegal/app/public/img/iphone-saidas.webp"><div class="marca">SuaEscala<b>5x2</b></div></div>
+<div class="f app m" id="app-tabela"><div><h3>O mês inteiro numa tabela</h3><p class="sub">Para imprimir, mandar ao contador ou pendurar na parede</p><ul><li>4 semanas prontas</li><li>Cores da sua marca</li><li>Fechamento do mês para o contador</li></ul></div><img class="mac" src="file:///home/user/escalalegal/app/public/img/mac-tabela.webp"><div class="marca">SuaEscala<b>5x2</b></div></div>
+</body></html>
