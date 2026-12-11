@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Vídeo B (motion) 1920x1080, 48 s. Cada cena: --s início e --l duração (ms); cada elemento: --d atraso dentro da cena.
+   Os tempos seguem a narração audio/b-motion.mp3. */
+:root{--noite:#061533;--azul:#1351b4;--verde:#168821;--verde-vivo:#23b53a;--amarelo:#ffcd07;--tinta:#0c1b33;--vermelho:#e5484d}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--noite)}
+body{font-family:"Public Sans",Arial,sans-serif;color:#fff}
+.fundo{position:absolute;inset:0;background:radial-gradient(1100px 700px at 95% 0%,rgba(38,112,232,.55),transparent 60%),radial-gradient(900px 700px at 0% 100%,rgba(35,181,58,.28),transparent 60%),linear-gradient(160deg,#061533 0%,#0a2557 55%,#0f3f8f 100%)}
+.grade{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.04) 2px,transparent 2px);background-size:80px 80px;animation:anda 48s linear both}
+@keyframes anda{to{background-position:0 -400px,-400px 0}}
+.marca{position:absolute;top:44px;left:60px;font:800 34px "Archivo";font-stretch:85%;letter-spacing:-.02em}
+.marca span{color:#7be08a}
+.cena{position:absolute;inset:0;opacity:0;animation:cena calc(var(--l) * 1ms) linear calc(var(--s) * 1ms) both}
+@keyframes cena{0%{opacity:0}3%{opacity:1}96%{opacity:1}100%{opacity:0}}
+.cena.fim{animation-name:cenafica}
+@keyframes cenafica{0%{opacity:0}3%{opacity:1}100%{opacity:1}}
+.e{animation:entra 650ms cubic-bezier(.2,.9,.25,1.1) calc((var(--s) + var(--d, 0)) * 1ms) both}
+@keyframes entra{from{opacity:0;transform:translateY(50px) scale(.97)}to{opacity:1;transform:none}}
+.pop{animation:pop 550ms cubic-bezier(.3,1.6,.5,1) calc((var(--s) + var(--d, 0)) * 1ms) both}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.sai{animation:sai 400ms ease calc((var(--s) + var(--d, 0)) * 1ms) both}
+@keyframes sai{from{opacity:1}to{opacity:0;transform:scale(.9)}}
+.c{position:absolute;left:0;right:0;text-align:center}
+h1{font:900 200px/1 "Archivo";font-stretch:84%;letter-spacing:-.03em}
+h2{font:900 86px/1.04 "Archivo";font-stretch:84%;letter-spacing:-.03em}
+.am{color:var(--amarelo)}
+.g{background:linear-gradient(90deg,#9fd0ff,#7be08a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font:600 42px/1.35 "Public Sans";color:#c9d8f0}
+.sub b{color:#fff}
+
+/* dias da semana */
+.dias{display:flex;gap:18px;justify-content:center}
+.dias i{width:190px;height:190px;border-radius:36px;display:grid;place-items:center;align-content:center;gap:6px;font:900 76px "Archivo";font-style:normal;background:#e8f0fb;color:var(--azul);box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
+.dias i small{font:800 24px "Public Sans";letter-spacing:.06em}
+.dias i.f{background:var(--amarelo);color:#4a3a00}
+.vira{animation:vira 520ms ease calc((var(--s) + var(--d)) * 1ms) both}
+@keyframes vira{0%{background:#e8f0fb;color:var(--azul);transform:rotateY(0)}50%{transform:rotateY(90deg)}100%{background:var(--amarelo);color:#4a3a00;transform:rotateY(0)}}
+.troca{display:inline-grid}
+.troca>*{grid-area:1/1}
+
+/* números grandes */
+.num{font:900 300px/1 "Archivo";font-stretch:80%;letter-spacing:-.04em}
+.num small{font-size:120px}
+.risco{position:absolute;height:22px;border-radius:11px;background:var(--vermelho);transform-origin:left;animation:risca 450ms ease calc((var(--s) + var(--d)) * 1ms) both}
+@keyframes risca{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.data{display:inline-block;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.2);border-radius:99px;padding:14px 34px;font:800 36px "Public Sans"}
+
+/* domingos */
+.semanas{display:grid;gap:16px;justify-content:center}
+.sem{display:grid;grid-template-columns:200px repeat(7,112px);gap:12px;align-items:center}
+.sem b{font:800 32px "Public Sans";color:#c9d8f0;text-align:right;padding-right:14px}
+.sem i{height:112px;border-radius:18px;background:rgba(255,255,255,.12);display:grid;place-items:center;font:900 34px "Archivo";font-style:normal;color:#c9d8f0}
+.sem i.d{background:#e8f0fb;color:var(--azul)}
+.sem i.f{background:var(--amarelo);color:#4a3a00}
+.cartao{background:#fff;color:var(--tinta);border-radius:34px;padding:40px 48px;box-shadow:0 40px 80px -30px rgba(0,0,0,.7)}
+.cartao small{display:block;font:800 26px "Public Sans";letter-spacing:.06em;color:var(--azul);margin-bottom:10px}
+.cartao strong{display:block;font:900 70px/1 "Archivo";font-stretch:86%}
+.cartao p{font:600 30px/1.35 "Public Sans";color:#3d4a5c;margin-top:12px}
+
+/* planilha bagunçada */
+.planilha{width:1200px;margin:0 auto;background:#fff;border-radius:28px;padding:30px;color:var(--tinta);box-shadow:0 40px 80px -30px rgba(0,0,0,.6);transform:rotate(-2deg)}
+.pl{display:grid;grid-template-columns:160px repeat(7,1fr);gap:8px;margin-bottom:8px}
+.pl b{font:800 30px "Public Sans";align-self:center}
+.pl i{height:76px;border-radius:12px;background:#eef2f7;font-style:normal;display:grid;place-items:center;font:800 28px "Public Sans";color:#8a94a6}
+.pl i.f{background:var(--amarelo);color:#4a3a00}
+.pl i.x{background:#fde0e0;color:#c4161c;animation:treme 380ms ease calc((var(--s) + var(--d)) * 1ms) 3}
+@keyframes treme{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.rabisco{position:absolute;pointer-events:none}
+.rabisco path{fill:none;stroke:#c4161c;stroke-width:9;stroke-linecap:round;stroke-dasharray:1400;stroke-dashoffset:1400;animation:traca 900ms ease calc((var(--s) + var(--d)) * 1ms) forwards}
+@keyframes traca{to{stroke-dashoffset:0}}
+.balao{display:inline-block;background:#c4161c;color:#fff;font:800 44px "Public Sans";border-radius:18px;padding:12px 26px}
+
+/* celular com o app */
+.cel{position:absolute;width:440px;height:900px}
+.cel img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.slide{opacity:0;animation:slide calc(var(--l2) * 1ms) ease calc((var(--s) + var(--d)) * 1ms) both}
+@keyframes slide{0%{opacity:0;transform:translateX(80px)}12%{opacity:1;transform:none}88%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-80px)}}
+.slide.fica{animation-name:slidefica}
+@keyframes slidefica{0%{opacity:0;transform:translateX(80px)}12%{opacity:1;transform:none}100%{opacity:1;transform:none}}
+.passos{display:grid;gap:26px;width:860px}
+.passo{display:flex;align-items:center;gap:26px;background:#fff;color:var(--tinta);border-radius:28px;padding:28px 34px;font:800 44px "Public Sans";box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.passo b{flex:0 0 68px;height:68px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font:900 36px "Archivo"}
+.passo.ok b{background:linear-gradient(135deg,#23b53a,#168821)}
+
+/* formatos */
+.logos{display:grid;grid-template-columns:repeat(4,320px);gap:40px;justify-content:center}
+.logo{background:#fff;border-radius:40px;height:340px;display:grid;place-items:center;align-content:center;gap:16px;color:var(--tinta);font:800 36px/1.1 "Public Sans";text-align:center;padding:0 16px;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.logo img{width:150px;height:150px}
+
+/* fim */
+.ze{position:absolute;width:300px}
+.marca-g{font:900 160px/1 "Archivo";font-stretch:82%;letter-spacing:-.03em}
+.marca-g span{color:#7be08a}
+.preco{display:inline-block;background:linear-gradient(135deg,#23b53a,#168821);border-radius:32px;padding:24px 56px;font:900 96px/1 "Archivo";font-stretch:86%;box-shadow:0 30px 70px -20px rgba(35,181,58,.8)}
+.preco small{display:block;font:700 32px "Public Sans";opacity:.95;margin-top:8px}
+.site{font:800 54px "Public Sans";color:var(--amarelo)}
+</style></head>
+<body>
+<div class="fundo"></div><div class="grade"></div>
+<div class="marca">SuaEscala<span>5x2</span></div>
+
+<!-- 1. 6x1 virou 5x2 (0–3,1 s) -->
+<section class="cena" style="--s:0;--l:3150">
+  <div class="c" style="top:190px"><h1 class="e" style="--d:0"><span class="troca"><span class="sai" style="--d:1500">6x1</span><span class="pop am" style="--d:1600">5x2</span></span></h1></div>
+  <div class="c" style="top:560px"><div class="dias e" style="--d:200">
+    <i>S<small>SEG</small></i><i>T<small>TER</small></i><i>Q<small>QUA</small></i><i>Q<small>QUI</small></i><i>S<small>SEX</small></i><i class="vira" style="--d:1600">S<small>SÁB</small></i><i class="f">D<small>DOM</small></i>
+  </div></div>
+</section>
+
+<!-- 2. Regra muda em 16/12, 2 folgas (3,1–9,3 s) -->
+<section class="cena" style="--s:3150;--l:6150">
+  <div class="c" style="top:150px"><span class="data e" style="--d:50">A partir de 16 de dezembro de 2026</span></div>
+  <div class="c" style="top:260px"><h2 class="e" style="--d:300;font-size:120px">A regra <span class="am">muda</span>.</h2></div>
+  <div class="c" style="top:480px"><div class="dias e" style="--d:3300">
+    <i>S</i><i>T</i><i>Q</i><i>Q</i><i>S</i><i class="f pop" style="--d:3800">F</i><i class="f pop" style="--d:4000">F</i>
+  </div></div>
+  <div class="c" style="top:760px"><p class="sub e" style="--d:3700;font-size:52px"><b>2 folgas por semana</b> para cada pessoa</p></div>
+</section>
+
+<!-- 3. 42 h e depois 40 h (9,3–15,2 s) -->
+<section class="cena" style="--s:9300;--l:5900">
+  <div class="c" style="top:110px"><p class="sub e" style="--d:0;font-size:48px">Limite por semana</p></div>
+  <div class="c" style="top:190px"><span class="num troca"><span class="e" style="--d:100">44<small>h</small></span></span></div>
+  <div class="risco" style="left:760px;width:400px;top:315px;--d:600"></div>
+  <div class="c" style="top:560px;display:flex;justify-content:center;gap:120px">
+    <div class="e" style="--d:900"><span class="num" style="font-size:280px;color:#9fd0ff">42<small style="font-size:90px">h</small></span><p class="sub">desde 16/12/2026</p></div>
+    <div class="e" style="--d:2600"><span class="num" style="font-size:280px;color:#7be08a">40<small style="font-size:90px">h</small></span><p class="sub">a partir de 16/12/2027</p></div>
+  </div>
+</section>
+
+<!-- 4. Domingo e mulheres (15,2–22,2 s) -->
+<section class="cena" style="--s:15200;--l:7000">
+  <div class="c" style="top:120px"><h2 class="e" style="--d:0">E o <span class="am">domingo</span>?</h2></div>
+  <div style="position:absolute;left:90px;top:330px" class="semanas e" >
+    <div class="sem e" style="--d:300"><b>Semana 1</b><i>S</i><i>T</i><i>Q</i><i>Q</i><i>S</i><i>S</i><i class="d">D</i></div>
+    <div class="sem e" style="--d:500"><b>Semana 2</b><i>S</i><i>T</i><i>Q</i><i>Q</i><i>S</i><i>S</i><i class="d">D</i></div>
+    <div class="sem e" style="--d:700"><b>Semana 3</b><i>S</i><i>T</i><i>Q</i><i>Q</i><i>S</i><i>S</i><i class="d vira" style="--d:1500">D</i></div>
+  </div>
+  <div style="position:absolute;left:1200px;top:300px;width:640px">
+    <div class="cartao e" style="--d:1700"><small>COMÉRCIO</small><strong>1 domingo de folga a cada 3 semanas</strong><p>Lei 10.101</p></div>
+    <div class="cartao e" style="--d:4900;margin-top:28px"><small>MULHERES</small><strong>A cada 15 dias</strong><p>CLT, art. 386</p></div>
+  </div>
+</section>
+
+<!-- 5. eSocial (22,2–26,2 s) -->
+<section class="cena" style="--s:22200;--l:4000">
+  <div class="c" style="top:200px"><p class="sub e" style="--d:0;font-size:56px">Tudo isso no eSocial até</p></div>
+  <div class="c" style="top:300px"><span class="num pop am" style="--d:300;font-size:380px">15/01</span></div>
+  <div class="c" style="top:720px"><p class="sub e" style="--d:900;font-size:56px">de 2027</p></div>
+</section>
+
+<!-- 6. Na mão (26,2–29,9 s) -->
+<section class="cena" style="--s:26200;--l:3700">
+  <div class="c" style="top:110px"><h2 class="e" style="--d:0">Na mão é <span class="am">planilha, rabisco e briga</span></h2></div>
+  <div class="c" style="top:330px"><div class="planilha e" style="--d:250">
+    <div class="pl"><b></b><i>S</i><i>T</i><i>Q</i><i>Q</i><i>S</i><i>S</i><i>D</i></div>
+    <div class="pl"><b>Ana</b><i></i><i></i><i></i><i></i><i></i><i class="f">F</i><i class="f">F</i></div>
+    <div class="pl"><b>Bruno</b><i></i><i></i><i></i><i></i><i></i><i class="f">F</i><i class="f">F</i></div>
+    <div class="pl"><b>Carla</b><i></i><i></i><i></i><i></i><i class="f">F</i><i class="f">F</i><i></i></div>
+    <div class="pl"><b>Hoje</b><i>3</i><i>3</i><i>3</i><i>3</i><i>2</i><i class="x" style="--d:1100">0</i><i class="x" style="--d:1100">1</i></div>
+  </div></div>
+  <svg class="rabisco" style="left:1250px;top:380px" width="380" height="420" viewBox="0 0 380 420"><path style="--d:1300" d="M40 60 C 180 20, 330 90, 300 180 S 60 260, 120 330 S 320 380, 340 300"/></svg>
+  <div class="c" style="top:940px"><span class="balao pop" style="--d:1700">Sábado e domingo sem ninguém</span></div>
+</section>
+
+<!-- 7. 3 perguntas, escala pronta (29,9–36,4 s) -->
+<section class="cena" style="--s:29900;--l:6500">
+  <div class="c" style="top:90px"><h2 class="e" style="--d:0">Responda <span class="g">3 perguntas</span></h2></div>
+  <div class="cel e" style="left:260px;top:170px;--d:200">
+    <img class="slide" src="assets/iphone-quiz.webp" style="--d:300;--l2:2600">
+    <img class="slide fica" src="assets/iphone-escala.webp" style="--d:2800;--l2:3500">
+  </div>
+  <div style="position:absolute;left:860px;top:290px" class="passos">
+    <div class="passo e" style="--d:500"><b>1</b>Que dias você abre</div>
+    <div class="passo e" style="--d:900"><b>2</b>Quantas pessoas em cada função</div>
+    <div class="passo e" style="--d:1300"><b>3</b>O nome de cada um</div>
+    <div class="passo ok e" style="--d:3200"><b>✓</b>Escala do mês pronta, dentro da lei</div>
+  </div>
+</section>
+
+<!-- 8. Formatos (36,4–41 s) -->
+<section class="cena" style="--s:36400;--l:4600">
+  <div class="c" style="top:110px"><h2 class="e" style="--d:0">Mande <span class="g">do seu jeito</span></h2></div>
+  <div class="c" style="top:360px"><div class="logos">
+    <div class="logo pop" style="--d:200"><img src="assets/whatsapp.svg">Imagem no WhatsApp</div>
+    <div class="logo pop" style="--d:900"><img src="assets/pdf.svg">PDF</div>
+    <div class="logo pop" style="--d:1500"><img src="assets/excel.svg">Excel</div>
+    <div class="logo pop" style="--d:2300"><img src="assets/link.svg">Acesso do contador</div>
+  </div></div>
+</section>
+
+<!-- 9. Preço e site (41–48 s) -->
+<section class="cena fim" style="--s:41000;--l:7000">
+  <img class="ze pop" src="assets/mascote.svg" style="left:250px;top:330px;--d:100">
+  <div style="position:absolute;left:650px;top:200px;text-align:left">
+    <p class="marca-g e" style="--d:100">SuaEscala<span>5x2</span></p>
+    <div style="margin-top:50px"><span class="preco pop" style="--d:300">R$ 19,90<small>1 mês, sem assinatura</small></span></div>
+    <p class="site e" style="--d:3500;margin-top:60px">suaescala5x2.com</p>
+  </div>
+</section>
+</body></html>
