@@ -54,15 +54,32 @@ function comFiguras(slug, corpo) {
 }
 
 // artigos completos: id nos H2, índice, tempo de leitura e título da aba com no máximo 60 caracteres
-const LISTA = ARTIGOS.map(a => {
+function montaArtigo(a) {
   const indice = [];
   const corpo = comFiguras(a.slug, a.corpo).replace(/<h2>([\s\S]*?)<\/h2>/g, (_, t) => { const id = slugDe(t); indice.push({ id, t: t.replace(/<[^>]+>/g, '') }); return `<h2 id="${id}">${t}</h2>`; });
   const aba = (a.titulo + ' | Blog Sua Escala 5x2').length <= 60 ? a.titulo + ' | Blog Sua Escala 5x2' : a.titulo;
   return { ...a, corpo, indice, aba, minutos: Math.max(3, Math.round(palavras(a.corpo) / 200)), palavras: palavras(a.corpo) };
-}).sort((x, y) => y.publicado.localeCompare(x.publicado));
+}
+const LISTA = ARTIGOS.map(montaArtigo).sort((x, y) => y.publicado.localeCompare(x.publicado));
 const POR_SLUG = new Map(LISTA.map(a => [a.slug, a]));
 
-module.exports = function blog({ APP_URL, BLOG_URL, BLOG_HOST, PRODUCAO, seg }) {
+module.exports = function blog({ APP_URL, BLOG_URL, BLOG_HOST, PRODUCAO, seg, q }) {
+  // artigos fixos (artigos.js) + os do artigo automático (tabela blog_posts), recarregados a cada 5 min e logo depois de publicar
+  let LT = LISTA, PT = POR_SLUG;
+  const cache = new Map();
+  async function recarrega() {
+    if (!q) return;
+    try {
+      const { rows } = await q(`select slug, titulo, curto, h1, etiqueta, resumo, descricao, corpo, faq, base, relacionados, foto_alt, foto_credito, foto is not null tem_foto,
+        to_char(publicado at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') publicado, to_char(atualizado at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') atualizado,
+        extract(epoch from atualizado)::bigint versao
+        from blog_posts where status='publicado' and publicado <= now() order by publicado desc limit 1000`);
+      const db = rows.filter(r => !POR_SLUG.has(r.slug)).map(r => montaArtigo({ ...r, automatico: true, foto: r.tem_foto ? `/blog/foto/${r.slug}.webp?v=${r.versao}` : null }));
+      LT = [...db, ...LISTA].sort((x, y) => y.publicado.localeCompare(x.publicado));
+      PT = new Map(LT.map(a => [a.slug, a]));
+      cache.clear();
+    } catch (e) { console.warn('blog: não carregou os artigos automáticos:', e.message); }
+  }
   const SITE = APP_URL.replace(/^https?:\/\//, '');
   const ehBlog = req => !!BLOG_HOST && String(req.hostname || '').toLowerCase() === BLOG_HOST;
   // link para o site pago (página de vendas, direto no preço). O script da página leva junto ind/utm/gclid de quem chegou.
@@ -117,7 +134,7 @@ ${corpo}
 <footer class="rodape"><div class="wrap">
   <div class="rd-marca"><a class="marca" href="/"><img src="/img/mascote.svg" width="30" height="35" alt="" loading="lazy"><span>SuaEscala<b>5x2</b></span><em>· Blog</em></a>
     <p>Conteúdo sobre a escala 5x2 e o fim da 6x1 para quem tem comércio, salão, restaurante ou farmácia. Feito pela equipe da Sua Escala 5x2.</p></div>
-  <div><h2>Blog</h2><ul><li><a href="/gerador">Gerador de escala grátis</a></li><li><a href="/blog">Todos os artigos</a></li>${LISTA.slice(0, 3).map(a => `<li><a href="/blog/${a.slug}">${esc(a.curto || a.titulo)}</a></li>`).join('')}</ul></div>
+  <div><h2>Blog</h2><ul><li><a href="/gerador">Gerador de escala grátis</a></li><li><a href="/blog">Todos os artigos</a></li>${LT.slice(0, 3).map(a => `<li><a href="/blog/${a.slug}">${esc(a.curto || a.titulo)}</a></li>`).join('')}</ul></div>
   <div><h2>Sua Escala 5x2</h2><ul><li><a href="${pago('rodape', 'rodape')}" data-pago>Conhecer o app completo</a></li><li><a href="${APP_URL}/ajuda">Ajuda e a nova lei</a></li><li><a href="${APP_URL}/privacidade">Privacidade</a></li><li><a href="${APP_URL}/termos">Termos de uso</a></li><li><button type="button" class="link-cookies" onclick="window.preferenciasCookies&&preferenciasCookies()">Preferências de cookies</button></li></ul></div>
   <p class="rd-fim">Conteúdo informativo, sem vínculo com o governo. Confira sempre com o seu contador. © ${new Date().getFullYear()} Sua Escala 5x2</p>
 </div></footer>
@@ -137,16 +154,100 @@ ${ATENDIMENTO}
   <img src="/img/iphone-escala.webp" width="675" height="1380" alt="Tela do app Sua Escala 5x2 com a escala da semana" loading="lazy" decoding="async">
 </aside>`;
   const blocoGerador = `<aside class="cta-g"><img src="/img/mascote.svg" width="64" height="76" alt="" loading="lazy"><div><h2>Monte a semana da sua equipe agora</h2><p>Grátis, sem cadastro, até 10 pessoas. 2 folgas para cada um e domingo em rodízio.</p><a class="btn" href="/gerador">Gerar escala 5x2 grátis</a></div></aside>`;
-  const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><img class="cartao-img" src="/img/blog/og-${a.slug}.jpg" width="1200" height="630" alt="" loading="lazy" decoding="async"><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais">Ler em ${a.minutos} min</span></a></article>`;
+  const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><img class="cartao-img" src="${a.foto || `/img/blog/og-${a.slug}.jpg`}" width="1200" height="630" alt="" loading="lazy" decoding="async"><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais">Ler em ${a.minutos} min</span></a></article>`;
 
   // ---------- gerador (início e /gerador) ----------
   const SET = Object.entries(Escala.SETORES);
+  // fotos reais (Pexels) que trocam sozinhas no topo do início
+  const SLIDES = [
+    ['capa-empresaria', 'capa-empresaria-cel', 'Comércio', 'Empresária sorrindo no caixa da própria loja'],
+    ['slide-farmacia', 'slide-farmacia-cel', 'Farmácia', 'Farmacêutico de braços cruzados no balcão da farmácia'],
+    ['slide-restaurante', 'slide-restaurante-cel', 'Restaurante', 'Cozinheiro sorrindo na cozinha do restaurante'],
+    ['slide-salao', 'slide-salao-cel', 'Salão de beleza', 'Cabeleireira sorrindo enquanto atende um cliente no salão'],
+    ['slide-atendimento', 'slide-atendimento-cel', 'Atendimento', 'Atendente entregando o pedido no balcão'],
+    ['slide-loja', 'slide-loja-cel', 'Loja de roupas', 'Dona de loja de roupas na porta do seu negócio'],
+    ['slide-confeitaria', 'slide-confeitaria-cel', 'Confeitaria', 'Confeiteira decorando um bolo'],
+  ];
   const FAQ_G = [
     ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, por R$ ' + Planos.reais(PLANOS.mensal) + ' (1 mês, pagamento único, sem assinatura).'],
     ['A escala sai dentro da nova lei?', 'Sai com 2 folgas por semana para cada pessoa, no máximo 8 horas por dia e as horas da semana dentro do limite da data (42h a partir de 16/12/2026 e 40h a partir de 16/12/2027). No comércio, o domingo de folga entra em rodízio para cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).'],
-    ['Por que aparece "Caixa 1", "Caixa 2" e não o nome das pessoas?', 'A versão grátis não guarda nomes. Você imprime ou baixa a imagem e escreve os nomes à mão, ou usa a versão completa, onde cada pessoa tem o próprio nome e vê a folga pelo link.'],
+    ['Por que aparece "Caixa 1", "Caixa 2" e não o nome das pessoas?', 'A versão grátis não guarda nomes: mostra a semana por função e manda uma cópia para o seu e-mail. Na versão completa cada pessoa tem o próprio nome, vê a folga pelo link e a escala sai em PDF, imagem para o WhatsApp e planilha.'],
     ['Posso usar para mais de uma semana?', 'A versão grátis gera uma semana por vez. Na semana seguinte o rodízio de domingo muda de pessoa, e quem controla isso é você. A versão completa monta as 4 semanas e segura o rodízio sozinha.'],
   ];
+
+  // ---------- início: em alta (todos os artigos à vista) e a nova lei explicada ----------
+  const FAQ_LEI = [
+    ['Quando a escala 5x2 passa a valer?', 'Em 16 de dezembro de 2026. A partir dessa data cada pessoa tem 2 folgas por semana e o limite cai de 44h para 42h semanais. Em 16 de dezembro de 2027 o limite cai para 40h.'],
+    ['O salário pode ser reduzido?', 'Não. A emenda diminui a jornada sem reduzir o salário. O que muda é a conta do salário-hora: o divisor passa a ser 210 com 42h e 200 com 40h (Decreto 13.173/2026).'],
+    ['Minha loja pode continuar abrindo no domingo?', 'Pode. A lei limita a jornada de cada pessoa, não o horário da loja. A equipe se reveza: no comércio, cada pessoa folga pelo menos 1 domingo a cada 3 semanas (Lei 10.101); mulheres, a cada 15 dias (CLT, art. 386).'],
+    ['Preciso avisar o eSocial?', 'Sim. Todo contrato ativo precisa ser atualizado no eSocial até 15 de janeiro de 2027, com os dias de trabalho, as 2 folgas, os horários e a carga semanal.'],
+  ];
+  const emAlta = () => {
+    const [d, ...resto] = LT;
+    if (!d) return '';
+    return `<section class="wrap alta" id="artigos"><div class="cab"><h2>Em alta no blog</h2><a href="/blog">Lista completa</a></div>
+<a class="destaque" href="/blog/${d.slug}"><img src="${d.foto || `/img/blog/og-${d.slug}.jpg`}" width="1200" height="630" alt="" loading="lazy" decoding="async"><div><p class="etq">${esc(d.etiqueta)}${d.automatico ? ' · novo' : ''}</p><h3>${esc(d.titulo)}</h3><p>${esc(d.resumo)}</p><span class="cartao-mais">Ler em ${d.minutos} min</span></div></a>
+<div class="cartoes">${resto.slice(0, 11).map(cartao).join('')}</div>${resto.length > 11 ? `<p class="mais-art"><a class="btn btn-sec" href="/blog">Ver os ${LT.length} artigos</a></p>` : ''}</section>`;
+  };
+  const guiaLei = () => `<section class="lei" id="lei"><div class="wrap">
+  <p class="etq">Guia completo · atualizado em dezembro de 2026</p>
+  <h2>A nova lei da escala 5x2, do começo ao fim</h2>
+  <p class="lei-sub">Tudo o que o dono de comércio, salão, restaurante ou farmácia precisa saber: quando foi aprovada, por que mudou, como funciona em outros países e o que fazer na sua empresa.</p>
+  <nav class="lei-indice" aria-label="Neste guia"><a href="#lei-quando">Quando foi aprovada</a><a href="#lei-oque">O que muda</a><a href="#lei-porque">Por que mudou</a><a href="#lei-paises">Outros países</a><a href="#lei-pratica">Na prática</a><a href="#lei-fazer">O que fazer agora</a></nav>
+
+  <div class="lei-bloco" id="lei-quando"><h3>Quando foi aprovada e quando vale</h3>
+  <p>A <b>Emenda Constitucional 141/2026</b>, que veio da PEC 221/2019, foi promulgada pelo Congresso em <b>16 de outubro de 2026</b>. Ela muda o artigo 7º da Constituição e acaba com a escala 6x1 como regra geral. Depois dela vieram a decisão do STF, o decreto e a portaria que dizem como aplicar.</p>
+  <ol class="linha">
+    <li><time>16/10/2026</time><b>Congresso promulga a EC 141/2026</b><span>Fim da 6x1 como regra: 2 folgas por semana para cada pessoa.</span></li>
+    <li><time>12/11/2026</time><b>STF mantém a data</b><span>O ministro Flávio Dino negou o adiamento pedido pela CNC e pela CNI. Decisão provisória: o plenário ainda vai julgar.</span></li>
+    <li><time>19/11/2026</time><b>Decreto 13.173/2026</b><span>Confirma as datas e muda a conta do salário-hora (divisor 210 com 42h e 200 com 40h).</span></li>
+    <li><time>23/11/2026</time><b>Portaria MTE 2.041/2026</b><span>Cada folga tem 24 horas e as duas ficam na mesma semana. Onde há trabalho no domingo, a escala de revezamento é mensal.</span></li>
+    <li class="forte"><time>16/12/2026</time><b>Começa a valer: 42 horas e 2 folgas</b><span>O limite cai de 44h para 42h por semana.</span></li>
+    <li><time>15/01/2027</time><b>Prazo do eSocial</b><span>Todo contrato ativo atualizado com os dias, as folgas, os horários e a carga semanal.</span></li>
+    <li class="forte"><time>16/12/2027</time><b>40 horas por semana</b><span>Segunda e última etapa da redução.</span></li>
+  </ol>
+  <figure class="fig"><img src="/img/blog/fig-linha-tempo.webp" width="1200" height="482" alt="Linha do tempo: 44 horas até 15/12/2026, 42 horas a partir de 16/12/2026 e 40 horas a partir de 16/12/2027" loading="lazy" decoding="async"></figure></div>
+
+  <div class="lei-bloco" id="lei-oque"><h3>O que muda para a sua empresa</h3>
+  <div class="lei-cartoes">
+    <div><b>2 folgas por semana</b><p>Cada pessoa trabalha 5 dias e folga 2. Uma das folgas cai no domingo sempre que possível.</p></div>
+    <div><b>8 horas por dia</b><p>As 8h são de trabalho, fora o almoço. Na transição, até 8h24 por dia em 5 dias, sem hora extra.</p></div>
+    <div><b>42h, depois 40h</b><p>42 horas por semana a partir de 16/12/2026 e 40 horas a partir de 16/12/2027.</p></div>
+    <div><b>Salário igual</b><p>A jornada diminui e o salário fica o mesmo. Hora extra continua existindo, com adicional mínimo de 50%.</p></div>
+  </div>
+  <figure class="fig"><img src="/img/blog/fig-6x1-5x2.webp" width="1200" height="467" alt="Comparação da semana na escala 6x1 e na escala 5x2" loading="lazy" decoding="async"></figure></div>
+
+  <div class="lei-bloco" id="lei-porque"><h3>Por que a lei mudou</h3>
+  <p>A escala 6x1 deixava o trabalhador com um único dia de descanso por semana, muitas vezes sem coincidir com o fim de semana da família. A discussão ganhou força com o movimento Vida Além do Trabalho e chegou ao Congresso pela PEC 221/2019. Os argumentos que pesaram foram a saúde e o descanso de quem trabalha, a convivência com a família e a ideia de que gente descansada rende mais e falta menos.</p>
+  <p>Do lado das empresas, a preocupação foi o custo e a cobertura dos dias de mais movimento. Por isso a mudança veio em duas etapas (42h e depois 40h), com regra de transição, e o comércio continua podendo abrir no domingo com a equipe em rodízio.</p></div>
+
+  <div class="lei-bloco" id="lei-paises"><h3>Já funciona em outros países?</h3>
+  <p>O Brasil não é o primeiro a reduzir a jornada. Alguns exemplos:</p>
+  <div class="lei-cartoes">
+    <div><b>França · 35 horas</b><p>Desde 2000, a jornada legal é de 35 horas por semana. O que passa disso é hora extra.</p></div>
+    <div><b>Chile · de 45 para 40 horas</b><p>Lei aprovada em 2023 reduz a jornada aos poucos, até chegar a 40 horas em 2028.</p></div>
+    <div><b>Colômbia · de 48 para 42 horas</b><p>Lei de 2021 reduz 1 a 2 horas por ano, até 42 horas semanais em 2026.</p></div>
+    <div><b>Reino Unido · teste de 4 dias</b><p>Em 2022, 61 empresas testaram a semana de 4 dias por 6 meses; a grande maioria decidiu continuar depois do teste.</p></div>
+  </div>
+  <p class="lei-nota">Em todos esses casos a mudança veio em etapas, como aqui. A lição é a mesma: quem organiza a escala com antecedência passa pela transição sem sufoco.</p></div>
+
+  <div class="lei-bloco" id="lei-pratica"><h3>Como fica na prática</h3>
+  <p>Pense numa loja que abre de segunda a sábado e no domingo. Antes, cada pessoa trabalhava 6 dias e folgava 1. Agora cada uma trabalha 5 e folga 2, e o domingo de folga roda entre a equipe. Para cobrir todos os dias com o mínimo de gente, as folgas não podem cair todas no mesmo dia: é aí que a escala precisa ser bem montada.</p>
+  <figure class="fig"><img src="/img/blog/fig-rodizio-domingo.webp" width="1200" height="556" alt="Rodízio de domingo em 3 grupos ao longo de 4 semanas" loading="lazy" decoding="async"></figure>
+  <p>Precisa de mais gente? Faça a conta: some quantas pessoas precisam estar trabalhando em cada dia da semana e divida por 5 (os dias que cada um trabalha). O resultado, arredondado para cima, é o mínimo de pessoas na equipe.</p>
+  <figure class="fig"><img src="/img/blog/fig-conta-pessoas.webp" width="1200" height="415" alt="Conta de quantas pessoas a equipe precisa na escala 5x2" loading="lazy" decoding="async"></figure></div>
+
+  <div class="lei-bloco" id="lei-fazer"><h3>O que fazer na sua empresa até 16/12</h3>
+  <ol class="lei-passos">
+    <li><b>Liste a equipe e os dias que abre.</b> Quantas pessoas em cada função e quantas precisam estar no dia de mais movimento.</li>
+    <li><b>Monte a escala com 2 folgas para cada um.</b> Domingo em rodízio e no máximo 6 dias seguidos de trabalho.</li>
+    <li><b>Confira as horas.</b> Até 42h por semana a partir de 16/12/2026 e 40h a partir de 16/12/2027.</li>
+    <li><b>Mostre a escala para a equipe.</b> Cada pessoa precisa saber a própria folga com antecedência.</li>
+    <li><b>Mande para o contador.</b> Ele atualiza os contratos no eSocial até 15/01/2027.</li>
+  </ol>
+  <div class="lei-cta"><img src="/img/mascote.svg" width="70" height="83" alt="" loading="lazy"><div><b>Quer ver como fica a sua?</b><p>O teste grátis monta 1 semana em 1 minuto. O app completo monta o mês inteiro com o nome de cada pessoa.</p></div><a class="btn" href="#teste">Fazer o teste grátis</a></div>
+  <p class="aviso-info">Fontes: Constituição Federal, art. 7º (redação da EC 141/2026), Decreto 13.173/2026, Portaria MTE 2.041/2026, Lei 10.101/2000 e CLT. Conteúdo informativo: confira com o seu contador e a convenção coletiva da sua categoria.</p></div>
+</div></section>`;
   function gerador(req, rota) {
     const h1 = h1Para(req.query);
     const hoje = new Date().toISOString().slice(0, 10);
@@ -155,13 +256,13 @@ ${ATENDIMENTO}
     const semanas = Array.from({ length: 8 }, (_, i) => Escala.somaDias(seg1, i * 7));
     const br = d => d.slice(8) + '/' + d.slice(5, 7);
     const inicio = rota === '/';
-    const capa = inicio ? `<section class="capa">
-  <picture><source media="(min-width:760px)" srcset="/img/blog/capa-empresaria.webp?v=1" width="1600" height="1067"><img src="/img/blog/capa-empresaria-cel.webp?v=1" width="800" height="888" alt="Empresária sorrindo no caixa da própria loja" fetchpriority="high"></picture>
+    const capa = inicio ? `<section class="capa capa-slides">
+  <div class="slides">${SLIDES.map(([pc, cel, nome, alt], i) => `<figure class="sl" style="--i:${i}"><picture><source media="(min-width:760px)" srcset="/img/blog/${pc}.webp?v=2"><img src="/img/blog/${cel}.webp?v=2" width="800" height="900" alt="${esc(alt)}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}></picture><figcaption>${esc(nome)}</figcaption></figure>`).join('')}</div>
   <div class="wrap capa-txt">
     <p class="etq etq-claro">Escala 5x2 · nova lei</p>
     <h1>${esc(h1)}</h1>
-    <p>Faça o teste grátis e veja em 1 minuto como fica a semana da sua equipe, com 2 folgas para cada um.</p>
-    <a class="btn" href="#teste">Fazer o teste grátis</a>
+    <p>Faça o teste grátis e veja em 1 minuto como fica a semana da sua equipe, com 2 folgas para cada um. Logo abaixo, a nova lei explicada do começo ao fim.</p>
+    <div class="capa-btns"><a class="btn" href="#teste">Fazer o teste grátis</a><a class="btn btn-vazado" href="#lei">Entender a nova lei</a></div>
   </div>
 </section>
 ` : '';
@@ -174,7 +275,7 @@ ${ATENDIMENTO}
     <p class="etq etq-claro">Grátis · sem cadastro · nada fica salvo</p>
     <h1>${esc(h1)}</h1>
     <p class="sub">Responda 3 perguntas e veja a semana da sua equipe com <b>2 folgas para cada pessoa</b><span class="so-pc">, domingo em rodízio e as horas dentro da nova lei (EC 141/2026)</span>.</p>
-    <ul class="g-lim" aria-label="Limites da versão grátis"><li>1 semana</li><li>Até 10 pessoas</li><li>Sem nomes</li><li>Imprimir ou baixar imagem</li></ul>
+    <ul class="g-lim" aria-label="Limites da versão grátis"><li>1 semana</li><li>Até 10 pessoas</li><li>Sem nomes</li><li>Cópia no seu e-mail</li></ul>
     <img class="g-masc" src="/img/mascote.svg" width="150" height="177" alt="Zé Folga, o mascote da Sua Escala 5x2">
   </div>`}
   <form id="gerador" class="g-card passo-1" novalidate data-site="${esc(SITE)}" data-pago="${pago('gerador', 'resultado')}" data-checkout="${esc(PLANOS.checkout.mensal)}?utm_source=blog&amp;utm_medium=teste-gratis&amp;utm_campaign=resultado" data-preco="${Planos.reais(PLANOS.mensal)}" data-app="${esc(APP_URL)}">
@@ -212,35 +313,35 @@ ${inicio ? '' : `<section class="wrap faixa">
   <div class="tres">
     <div><b>1</b><h2>Dias e equipe</h2><p>Escolha os dias que abre e quantas pessoas tem em cada função. Sem digitar nomes.</p></div>
     <div><b>2</b><h2>A semana sai pronta</h2><p>Cada pessoa trabalha 5 dias e folga 2. O mínimo de gente por dia é respeitado.</p></div>
-    <div><b>3</b><h2>Imprima ou baixe</h2><p>Cole no mural ou mande a imagem no grupo da equipe.</p></div>
+    <div><b>3</b><h2>Receba no e-mail</h2><p>A semana vai para o seu e-mail. Para imprimir e mandar no grupo da equipe, use o app completo.</p></div>
   </div>
 </section>`}
-${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a escala 5x2</h2><a href="/blog">Ver todos</a></div><div class="cartoes">${LISTA.slice(0, 3).map(cartao).join('')}</div></section>` : `<section class="wrap recentes"><div class="cab"><h2>Para entender a nova lei</h2><a href="/blog">Ver todos os artigos</a></div><div class="cartoes">${['escala-5x2-fim-da-6x1', 'como-fazer-escala-5x2', 'domingo-escala-5x2-comercio'].map(s => POR_SLUG.get(s)).filter(Boolean).map(cartao).join('')}</div></section>`}
-<section class="wrap duvidas"><h2>Perguntas frequentes</h2>${FAQ_G.map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${esc(r)}</p></details>`).join('')}
+${inicio ? emAlta() + guiaLei() : `<section class="wrap recentes"><div class="cab"><h2>Para entender a nova lei</h2><a href="/blog">Ver todos os artigos</a></div><div class="cartoes">${['escala-5x2-fim-da-6x1', 'como-fazer-escala-5x2', 'domingo-escala-5x2-comercio'].map(s => PT.get(s)).filter(Boolean).map(cartao).join('')}</div></section>`}
+<section class="wrap duvidas" id="perguntas"><h2>Perguntas frequentes</h2><div class="duv-grade">${(inicio ? FAQ_G.concat(FAQ_LEI) : FAQ_G).map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${esc(r)}</p></details>`).join('')}</div>
 <p class="aviso-info">Este conteúdo é informativo; confira com seu contador. A convenção coletiva da sua categoria pode ter regras próprias.</p></section>`;
     const dados = [
       { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Gerador de escala 5x2 grátis', url: BLOG_URL + rota, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'pt-BR', isAccessibleForFree: true,
         description: 'Monte grátis uma semana de escala 5x2 para até 10 pessoas, com 2 folgas por semana, rodízio de domingo e as horas dentro da EC 141/2026.', offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' },
         publisher: { '@type': 'Organization', name: 'Sua Escala 5x2', url: APP_URL + '/' } },
-      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ_G.map(([p, r]) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r } })) },
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: (inicio ? FAQ_G.concat(FAQ_LEI) : FAQ_G).map(([p, r]) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r } })) },
       ...(inicio ? [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Blog Sua Escala 5x2', url: BLOG_URL + '/', inLanguage: 'pt-BR' }] : []),
     ];
     return pagina({ aba: inicio ? 'Escala 5x2 grátis: gerador e blog da nova lei' : 'Gerador de escala 5x2 grátis | Sua Escala 5x2', rota,
       desc: 'Gere grátis a escala 5x2 da sua equipe: responda 3 perguntas e veja a semana com 2 folgas para cada um, domingo em rodízio e as horas da EC 141/2026.',
       og: '/img/blog/og-gerador.jpg', ogAlt: 'Gerador de escala 5x2 grátis', dados, corpo,
-      scripts: `<script src="/scheduler.js?v=${v}" defer></script>\n<script src="/gerador.js?v=${v}" defer></script>\n` });
+      scripts: `<script src="/scheduler.js?v=${v}" defer></script>\n<script src="/carregando.js?v=${v}" defer></script>\n<script src="/gerador.js?v=${v}" defer></script>\n` });
   }
 
   // ---------- lista de artigos ----------
   function lista() {
     const corpo = `<section class="cab-blog"><div class="wrap"><nav class="trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">›</span><span aria-current="page">Blog</span></nav>
   <h1>Blog da escala 5x2</h1><p class="sub">O fim da 6x1 explicado sem juridiquês: folgas, domingo, feriado, horas e como montar a escala do seu negócio.</p></div></section>
-<section class="wrap"><div class="cartoes lista">${LISTA.map(cartao).join('')}</div>${blocoGerador}</section>`;
+<section class="wrap"><div class="cartoes lista">${LT.map(cartao).join('')}</div>${blocoGerador}</section>`;
     return pagina({ aba: 'Blog da escala 5x2: o fim da 6x1 sem juridiquês', rota: '/blog', corpo,
       desc: 'Artigos sobre a escala 5x2 e a EC 141/2026: como fazer a escala, domingo no comércio, jornada de 42h, feriados, banco de horas e exemplos por tipo de negócio.',
       dados: [
         { '@context': 'https://schema.org', '@type': 'Blog', name: 'Blog Sua Escala 5x2', url: BLOG_URL + '/blog', inLanguage: 'pt-BR',
-          blogPost: LISTA.map(a => ({ '@type': 'BlogPosting', headline: a.titulo, url: `${BLOG_URL}/blog/${a.slug}`, datePublished: a.publicado, dateModified: a.atualizado })) },
+          blogPost: LT.map(a => ({ '@type': 'BlogPosting', headline: a.titulo, url: `${BLOG_URL}/blog/${a.slug}`, datePublished: a.publicado, dateModified: a.atualizado })) },
         { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Início', item: BLOG_URL + '/' }, { '@type': 'ListItem', position: 2, name: 'Blog', item: BLOG_URL + '/blog' }] },
       ] });
@@ -248,8 +349,8 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
 
   // ---------- artigo ----------
   function artigo(a) {
-    const url = `${BLOG_URL}/blog/${a.slug}`, og = `/img/blog/og-${a.slug}.jpg`;
-    const rel = (a.relacionados || []).map(s => POR_SLUG.get(s)).filter(Boolean);
+    const url = `${BLOG_URL}/blog/${a.slug}`, og = a.foto || `/img/blog/og-${a.slug}.jpg`;
+    const rel = (a.relacionados || []).map(s => PT.get(s)).filter(Boolean);
     const corpo = `<article class="artigo">
 <header class="cab-art"><div class="wrap estreito">
   <nav class="trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">›</span><a href="/blog">Blog</a><span aria-hidden="true">›</span><span aria-current="page">${esc(a.curto || a.titulo)}</span></nav>
@@ -258,6 +359,7 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
   <p class="sub">${esc(a.resumo)}</p>
   <p class="meta">Equipe Sua Escala 5x2 · <time datetime="${a.atualizado}">Atualizado em ${dataBr(a.atualizado)}</time> · ${a.minutos} min de leitura</p>
 </div></header>
+${a.foto ? `<figure class="art-foto wrap estreito"><img src="${a.foto}" width="1200" height="630" alt="${esc(a.foto_alt || '')}" fetchpriority="high" decoding="async">${a.foto_credito ? `<figcaption>${esc(a.foto_credito)}</figcaption>` : ''}</figure>` : ''}
 <div class="wrap estreito texto">
   <nav class="indice" aria-label="Neste artigo"><p>Neste artigo</p><ol>${a.indice.map(i => `<li><a href="#${i.id}">${esc(i.t)}</a></li>`).join('')}<li><a href="#perguntas">Perguntas frequentes</a></li></ol></nav>
   ${a.corpo}
@@ -283,12 +385,11 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
 
   function naoAchou(res) {
     res.status(404).type('html').set('Cache-Control', 'no-store').send(pagina({ aba: 'Página não encontrada | Blog Sua Escala 5x2', rota: '/404', robots: 'noindex',
-      desc: 'Esta página não existe.', corpo: `<section class="cab-blog"><div class="wrap"><h1>Esta página não existe</h1><p class="sub">O endereço pode ter mudado. Veja os artigos ou gere sua escala grátis.</p></div></section><section class="wrap"><div class="cartoes lista">${LISTA.slice(0, 3).map(cartao).join('')}</div>${blocoGerador}</section>` }));
+      desc: 'Esta página não existe.', corpo: `<section class="cab-blog"><div class="wrap"><h1>Esta página não existe</h1><p class="sub">O endereço pode ter mudado. Veja os artigos ou gere sua escala grátis.</p></div></section><section class="wrap"><div class="cartoes lista">${LT.slice(0, 3).map(cartao).join('')}</div>${blocoGerador}</section>` }));
   }
 
   // ---------- rotas (só no Host do blog) ----------
   const r = express.Router({ strict: false });
-  const cache = new Map();
   const html = (chave, fn) => (req, res) => {
     const k = chave + (chave.startsWith('g:') ? h1Para(req.query) : '');
     let h = PRODUCAO && cache.get(k);
@@ -300,9 +401,16 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
   r.get('/blog', html('lista', lista));
   r.get('/blog/', (req, res) => res.redirect(301, '/blog'));
   r.get('/blog/:slug', (req, res) => {
-    const a = POR_SLUG.get(String(req.params.slug).toLowerCase());
+    const a = PT.get(String(req.params.slug).toLowerCase());
     if (!a) return naoAchou(res);
     html('a:' + a.slug, () => artigo(a))(req, res);
+  });
+  r.get('/blog/foto/:arq', async (req, res) => {
+    const slug = String(req.params.arq).replace(/\.webp$/, '');
+    if (!q || !/^[a-z0-9-]{3,80}$/.test(slug)) return res.status(404).end();
+    const { rows } = await q("select foto, foto_tipo from blog_posts where slug=$1 and status='publicado' and foto is not null", [slug]).catch(() => ({ rows: [] }));
+    if (!rows[0]) return res.status(404).end();
+    res.type(rows[0].foto_tipo || 'image/webp').set('Cache-Control', 'public, max-age=86400').send(rows[0].foto);
   });
   r.get('/gerador.js', (_req, res) => res.type('application/javascript').set('Cache-Control', PRODUCAO ? 'public, max-age=600' : 'no-store').send(JS_GERADOR));
   const naoCopiar = (seg ? seg.ROBOTS_BLOQUEADOS : []).map(b => `User-agent: ${b}\nDisallow: /\n\n`).join('');
@@ -317,22 +425,23 @@ ${inicio ? `<section class="wrap recentes"><div class="cab"><h2>Artigos sobre a 
 - [Teste grátis da escala 5x2](${BLOG_URL}/#teste): 1 semana, até 10 pessoas, sem cadastro e sem nomes de funcionários.
 
 ## Artigos
-${LISTA.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('\n')}
+${LT.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('\n')}
 `));
   r.get('/sitemap.xml', (_req, res) => {
-    const hoje = LISTA.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
-    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LISTA.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7'])];
+    const hoje = LT.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
+    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7'])];
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${itens.map(([u, d, p]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`);
   });
   // o que o blog usa do app (imagens, motor da escala, rastreio, API) segue normal; o resto das páginas do app fica no domínio principal
-  const DO_APP = /^\/(api\/|img\/|video\/|rastreio\.js$|pixel\.js$|scheduler\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;
+  const DO_APP = /^\/(api\/|img\/|video\/|rastreio\.js$|pixel\.js$|scheduler\.js$|carregando\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;
   r.use((req, res, next) => {
     if (DO_APP.test(req.path) || !['GET', 'HEAD'].includes(req.method)) return next();
     if (req.path.startsWith('/blog/')) return naoAchou(res);
     res.redirect(301, APP_URL + req.originalUrl);
   });
 
-  return { rotas: (req, res, next) => (ehBlog(req) ? r(req, res, next) : next()), ehBlog, ARTIGOS: LISTA, h1Para };
+  recarrega(); setInterval(recarrega, 5 * 60e3).unref();
+  return { rotas: (req, res, next) => (ehBlog(req) ? r(req, res, next) : next()), ehBlog, get ARTIGOS() { return LT; }, h1Para, recarrega, BLOG_URL };
 };
 module.exports.ARTIGOS = LISTA;
 module.exports.h1Para = h1Para;

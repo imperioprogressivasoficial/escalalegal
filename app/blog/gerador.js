@@ -198,9 +198,31 @@
     if (r.erro) { $('#gErro').textContent = r.erro; return; }
     ultimo = r;
     rastrear('GerouEscala', { pessoas: r.linhas.length, setor: r.setor });
-    if (jaCadastrou()) mostra(r); else abreLead(r);
+    if (jaCadastrou()) gerando(r); else abreLead(r);
   });
 
+  // animação do Zé Folga correndo enquanto a escala "sai do forno" (a conta é na hora; a espera é só para a pessoa ver o que está acontecendo)
+  function gerando(r) {
+    var sec = $('#resultado'), n = r.linhas.length;
+    sec.innerHTML = '<div class="g-gerando" role="status"><div class="ze-giro g-ze">' + (window.Carregando ? Carregando.svg('correndo') : '<img src="/img/mascote.svg" width="80" height="94" alt="">') + '</div>'
+      + '<h2>Gerando a sua escala…</h2><p id="gGerTxt">Distribuindo as folgas de ' + n + (n === 1 ? ' pessoa' : ' pessoas') + ' dentro da lei.</p><div class="g-barra"><i></i></div></div>';
+    sec.hidden = false; sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var fases = ['Conferindo as 2 folgas de cada pessoa…', 'Garantindo o mínimo de gente por dia…', 'Colocando o domingo em rodízio…'];
+    fases.forEach(function (t, i) { setTimeout(function () { var el = $('#gGerTxt'); if (el) el.textContent = t; }, 550 * (i + 1)); });
+    setTimeout(function () { mostra(r); }, 2200);
+  }
+  // semanas seguintes com cadeado: mostram que a escala continua (o domingo muda de pessoa) e que isso está no app completo
+  function trancadas(r) {
+    var D = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], linhas = r.linhas.slice(0, 4);
+    var bloco = function (k) {
+      return '<div class="tr-sem"><p>Semana ' + (k + 2) + '</p><table aria-hidden="true"><tr><th></th>' + D.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr>'
+        + linhas.map(function (l, i) { return '<tr><th>' + esc(l.nome) + '</th>' + l.dias.map(function (c, d) { var j = (d + (k + 1) * (i + 2)) % 7; var cc = l.dias[j]; return '<td><i class="' + (cc === 'T' ? 'c-t' : 'c-f') + '"></i></td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+    };
+    return '<section class="trancadas nao-imprime" aria-labelledby="tTranc"><div class="tr-grade">' + bloco(0) + bloco(1) + bloco(2) + '</div>'
+      + '<div class="tr-capa"><svg width="34" height="40" viewBox="0 0 24 28" aria-hidden="true"><rect x="2" y="12" width="20" height="15" rx="3" fill="#1351b4"/><path d="M7 12V8a5 5 0 0 1 10 0v4" fill="none" stroke="#1351b4" stroke-width="3"/><circle cx="12" cy="19" r="2.2" fill="#ffcd07"/></svg>'
+      + '<h3 id="tTranc">As próximas semanas estão no app completo</h3><p>Na semana 2 o domingo de folga passa para outras pessoas, e assim por diante. No app, o mês inteiro sai pronto, com o nome de cada um, e o rodízio fica certo sozinho.</p>'
+      + '<a class="btn btn-amarelo" data-pago href="' + esc(window.linkPago ? linkPago(form.dataset.checkout) : form.dataset.checkout) + '">Ver o mês inteiro por R$ ' + esc(form.dataset.preco) + '</a></div></section>';
+  }
   function mostra(r) {
     var sec = $('#resultado'), s = Escala.SETORES[r.setor];
     var cab = r.dias.map(function (d) { return '<th scope="col"' + (d.feriado ? ' class="fer"' : '') + '>' + d.nome + '<small>' + d.br + (d.feriado ? ' · feriado' : '') + '</small></th>'; }).join('');
@@ -230,8 +252,8 @@
       + '<div class="legenda"><span><i class="c-t"></i>Trabalha</span><span><i class="c-f"></i>Folga</span><span><i class="c-x"></i>Fechado</span><span>' + r.horasSemana + 'h na semana por pessoa · limite ' + r.limite + 'h</span></div>'
       + '<p class="marca-dagua">Feito grátis em ' + esc(form.dataset.site) + ' · confira com seu contador</p>'
       + '<ul class="checks">' + checks.join('') + '</ul>'
-      + '<div class="acoes nao-imprime"><button type="button" class="btn btn-sec" id="gImprimir">Imprimir</button><button type="button" class="btn btn-sec" id="gPng">Baixar imagem</button></div>'
-      + '<p class="gratis-nota nao-imprime">Versão grátis: 1 semana, até 10 pessoas, sem nomes e nada fica salvo. A imagem sai com a marca "feito em ' + esc(form.dataset.site) + '".</p>'
+      + trancadas(r)
+      + '<p class="gratis-nota nao-imprime">Versão grátis: 1 semana, até 10 pessoas, sem nomes e nada fica salvo. Imprimir, baixar e mandar no WhatsApp ficam no app completo.</p>'
       + '<p class="g-enviado nao-imprime">Uma cópia desta escala foi para o seu e-mail.</p>'
       + '<section class="funil nao-imprime" aria-labelledby="tFunil"><p class="etq etq-claro">Gostou do teste?</p>'
       + '<h2 id="tFunil">Agora veja a escala completa, do jeito que a sua empresa precisa</h2>'
@@ -246,9 +268,7 @@
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('#gEditar').onclick = function () { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); vaiPara(1); };
     [].forEach.call(sec.querySelectorAll('[data-vai]'), function (b) { b.onclick = function () { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); vaiPara(+b.dataset.vai); }; });
-    $('#gImprimir').onclick = function () { window.print(); };
-    $('#gPng').onclick = function () { png(r); };
-    var cta = sec.querySelector('.funil a[data-pago]'); if (cta) cta.addEventListener('click', function () { rastrear('InitiateCheckout', { origem: 'blog-gerador' }); });
+    [].forEach.call(sec.querySelectorAll('.funil a[data-pago], .trancadas a[data-pago]'), function (a) { a.addEventListener('click', function () { rastrear('InitiateCheckout', { origem: 'blog-gerador' }); }); });
   }
 
   // antes de ver a escala: nome, WhatsApp e e-mail (uma vez por aparelho)
@@ -294,50 +314,12 @@
       .then(function (x) { return x.json().then(function (j) { if (!x.ok) throw new Error(j.erro || 'Não deu certo. Tente de novo.'); }); })
       .then(function () {
         try { localStorage.setItem('se_teste_lead', '1'); } catch (e) {}
-        rastrear('Lead', { origem: 'blog-gerador' }); fecha(); mostra(r);
+        rastrear('Lead', { origem: 'blog-gerador' }); fecha(); gerando(r);
       })
       .catch(function (err) { erro.textContent = err.message; b.disabled = false; b.textContent = 'Ver minha escala'; });
   }
 
-  // imagem da semana (PNG), desenhada no aparelho, com a marca "feito em ..."
-  function png(r) {
-    var esq = 150, col = 92, alt = 46, topo = 120, n = r.linhas.length, W = esq + col * 7 + 40, H = topo + alt * (n + 2) + 70, k = 2;
-    var c = document.createElement('canvas'); c.width = W * k; c.height = H * k;
-    var x = c.getContext('2d'); x.scale(k, k);
-    var F = function (p, w) { return (w || 600) + ' ' + p + 'px "Public Sans", system-ui, sans-serif'; };
-    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#061533'; x.fillRect(0, 0, W, 64);
-    x.fillStyle = '#fff'; x.font = '800 24px "Archivo", Arial, sans-serif'; x.fillText('Escala 5x2', 20, 40);
-    x.fillStyle = '#cfe0ff'; x.font = F(15); x.fillText('Semana de ' + r.dias[0].br + ' a ' + r.dias[6].br + '/' + r.fim.slice(0, 4) + ' · ' + r.horasDia + 'h por dia', 160, 40);
-    r.dias.forEach(function (d, i) {
-      var cx = esq + i * col + col / 2;
-      x.textAlign = 'center'; x.fillStyle = '#0c1b33'; x.font = F(15, 800); x.fillText(d.nome, cx, topo - 26);
-      x.fillStyle = d.feriado ? '#b3141a' : '#5b6678'; x.font = F(12); x.fillText(d.br + (d.feriado ? ' feriado' : ''), cx, topo - 10);
-    });
-    r.linhas.forEach(function (l, j) {
-      var y = topo + j * alt;
-      x.textAlign = 'left'; x.fillStyle = '#0c1b33'; x.font = F(15, 700); x.fillText(l.nome, 20, y + 29);
-      l.dias.forEach(function (cel, i) {
-        var fechado = !r.dias[i].aberto, cx = esq + i * col + 6;
-        x.fillStyle = fechado ? '#eef1f5' : cel === 'T' ? '#e3f5e1' : '#fff3bf';
-        x.beginPath(); if (x.roundRect) x.roundRect(cx, y + 7, col - 12, alt - 14, 8); else x.rect(cx, y + 7, col - 12, alt - 14); x.fill();
-        x.fillStyle = fechado ? '#8a94a6' : cel === 'T' ? '#0f5e17' : '#6b5300'; x.font = F(13, 800); x.textAlign = 'center';
-        x.fillText(fechado ? 'Fechado' : cel === 'T' ? 'Trabalha' : 'Folga', cx + (col - 12) / 2, y + 28);
-      });
-      x.fillStyle = '#dde4ef'; x.fillRect(20, y + alt - 1, W - 40, 1);
-    });
-    var yp = topo + n * alt;
-    x.textAlign = 'left'; x.fillStyle = '#5b6678'; x.font = F(13, 700); x.fillText('Trabalhando', 20, yp + 28);
-    r.presentes.forEach(function (p, i) { x.textAlign = 'center'; x.fillText(r.dias[i].aberto ? p + ' de ' + r.minimo[i] : '—', esq + i * col + col / 2, yp + 28); });
-    x.textAlign = 'left'; x.fillStyle = '#5b6678'; x.font = F(13);
-    x.fillText('2 folgas por semana para cada pessoa · ' + r.horasSemana + 'h na semana (limite ' + r.limite + 'h). Confira com seu contador.', 20, H - 46);
-    x.textAlign = 'right'; x.fillStyle = '#1351b4'; x.font = F(13, 800); x.fillText('feito em ' + form.dataset.site, W - 20, H - 20);
-    x.textAlign = 'left'; x.fillStyle = '#168821'; x.fillRect(0, H - 6, W / 3, 6); x.fillStyle = '#ffcd07'; x.fillRect(W / 3, H - 6, W / 3, 6); x.fillStyle = '#1351b4'; x.fillRect(2 * W / 3, H - 6, W / 3, 6);
-    c.toBlob(function (b) {
-      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'escala-5x2-semana-' + r.inicio + '.png';
-      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    }, 'image/png');
-  }
+
 
   aplicaSetor($('#gSetor').value);
 })(typeof window !== 'undefined' ? window : this);

@@ -54,7 +54,7 @@ app.use(seg.bloqueiaCopiadores);
 app.use(seg.protegeArquivos);
 app.use(seg.confereOrigem);
 // blog + gerador grátis (só responde no Host do blog; o resto segue para o app)
-const blog = require('./blog')({ APP_URL, BLOG_URL, BLOG_HOST, PRODUCAO, seg });
+const blog = require('./blog')({ APP_URL, BLOG_URL, BLOG_HOST, PRODUCAO, seg, q });
 app.use(blog.rotas);
 // endereço antigo (ou www): páginas vão para o domínio principal. API e webhook seguem funcionando onde chegarem.
 // O host do blog nunca é redirecionado.
@@ -64,6 +64,7 @@ app.use((req, res, next) => {
     return res.redirect(301, `https://${DOMAIN}${req.originalUrl}`);
   next();
 });
+app.use('/api/blog/posts', express.json({ limit: '1600kb' })); // artigo automático leva a foto junto
 app.use(express.json({ limit: '300kb' }));
 // ---------- limite por IP ----------
 const hits = new Map();
@@ -603,6 +604,8 @@ const admin = [limite(120), adminAuth];
 const extrasMod = require('./extras.js')({ app, q, erro, limpa, logado, fila, modelo, APP_URL, rodapeSuporte, admin, emailValido });
 // suporte: dúvidas frequentes, assistente de IA (n8n) e chamados no /admin
 require('./suporte.js')({ app, q, erro, limpa, logado, limite, admin, LIBERAR_TUDO, seg });
+// artigos automáticos do blog (tabela blog_posts): publicação com BLOG_TOKEN e controle no /admin
+require('./blog/posts.js')({ app, q, limite, admin, erro, blog, slugsFixos: new Set(require('./blog/artigos.js').map(a => a.slug)) });
 // API de Conversões da Meta: o token fica guardado no banco (nunca volta para a tela)
 app.get('/api/admin/meta', admin, erro(async (_req, res) => {
   const t = await site.tokenMeta();
@@ -694,6 +697,16 @@ app.get('/api/admin/resumo', admin, erro(async (_req, res) => {
 }));
 
 // painel Uso do sistema: ativos, cadastros, escalas e quem mais usa (só contas de verdade, sem empresa extra)
+// leads: teste grátis do blog e formulário da página de vendas
+app.get('/api/admin/leads', admin, erro(async (_req, res) => {
+  const { rows } = await q(`select l.id, l.criado_em, l.nome, l.empresa, l.whatsapp, l.email, l.setor, l.funcionarios, coalesce(l.origem,'pagina') origem,
+      l.novidades, l.consentimento_em is not null consentiu, l.utm, l.escala,
+      exists(select 1 from usuarios u where lower(u.email)=lower(l.email) and l.email<>'' and u.acesso_liberado) comprou
+    from leads l order by l.id desc limit 500`);
+  const { rows: [t] } = await q(`select count(*)::int total, count(*) filter (where origem='blog-gerador')::int gerador,
+      count(*) filter (where criado_em > now() - interval '24 hours')::int hoje, count(*) filter (where criado_em > now() - interval '7 days')::int semana from leads`);
+  res.json({ ...t, leads: rows });
+}));
 app.get('/api/admin/uso', admin, erro(async (_req, res) => {
   const HOJE = "(now() at time zone 'America/Sao_Paulo')::date";
   const [tot, dias, rank, parados] = await Promise.all([

@@ -17,6 +17,13 @@ input{padding:9px;border:1px solid #c9d0db;border-radius:8px;font:inherit}.barra
 <h2>Pagaram e ainda não geraram escala</h2>
 <p class="mut" style="margin-top:-4px">Vale chamar no WhatsApp: quem não monta a primeira escala não renova.</p>
 <div class="rol"><table><thead><tr><th>Cadastro</th><th>Nome</th><th>Empresa</th><th>E-mail</th><th>WhatsApp</th><th>Senha</th><th>Último acesso</th></tr></thead><tbody id="up"></tbody></table></div>
+<h2 id="leads">Leads (teste grátis do blog e página)</h2>
+<div class="k" id="lk"></div>
+<div class="barra"><button type="button" data-lf="blog-gerador" class="p">Teste grátis do blog</button><button type="button" data-lf="">Todos</button><input id="lb" placeholder="Buscar nome, e-mail ou WhatsApp" style="width:280px"></div>
+<div class="rol"><table><thead><tr><th>Data</th><th>Nome</th><th>WhatsApp</th><th>E-mail</th><th>Negócio</th><th>Pessoas</th><th>Folgas que gerou</th><th>Aceita novidades</th><th>Origem</th><th>Comprou</th></tr></thead><tbody id="ll"></tbody></table></div>
+<h2 id="artigos">Artigos automáticos do blog</h2>
+<p class="mut" style="margin-top:-4px">Publicados pela tarefa diária. Tirar do ar some do blog na hora (fica guardado).</p>
+<div class="rol"><table><thead><tr><th>Publicado</th><th>Título</th><th>Assunto</th><th>Situação</th><th></th></tr></thead><tbody id="ba"></tbody></table></div>
 <h1 style="margin-top:36px">Clientes — Sua Escala 5x2</h1>
 <div class="k" id="k"></div>
 <div id="smtp"></div>
@@ -93,5 +100,13 @@ ug.innerHTML=u.dias.map(x=>`<div style="height:${x.ativos/mx*100}%" data-n="${br
 ue.innerHTML=`<span>${br(u.dias[0].dia)}</span><span>hoje</span>`;
 ur.innerHTML=u.ranking.map((x,i)=>`<tr><td>${i+1}</td><td>${e(x.nome)}</td><td>${e(x.empresa)}</td><td>${e(x.email)}</td><td>${zap(x.whatsapp)}</td><td>${x.dias}</td><td>${tempo(x.blocos)}</td><td>${x.escalas}</td><td>${x.colaboradores}</td><td>${dt(x.ultimo_acesso)}</td></tr>`).join('')||'<tr><td colspan=10 class="mut">Ninguém usou ainda nos últimos 30 dias (a contagem começou agora).</td></tr>';
 up.innerHTML=u.parados.map(x=>`<tr><td>${dt(x.criado_em)}</td><td>${e(x.nome)}</td><td>${e(x.empresa)}</td><td>${e(x.email)}</td><td>${zap(x.whatsapp)}</td><td class="${x.tem_senha?'':'no'}">${x.tem_senha?'criada':'falta'}</td><td>${dt(x.ultimo_acesso)}</td></tr>`).join('')||'<tr><td colspan=7 class="mut">Todo mundo que pagou já gerou escala.</td></tr>'}
-b.oninput=r;uso();c();indic();suporte();
+let LEADS=[],leadF='blog-gerador';
+const folgas=x=>{const D=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],l=(x&&x.linhas)||[];return l.slice(0,4).map(r=>e(r.nome)+': '+[...r.dias].map((c,i)=>c==='F'?D[i]:'').filter(Boolean).join('/')).join('<br>')+(l.length>4?'<br>…':'')};
+function pintaLeads(){const t=(lb.value||'').toLowerCase();const L=LEADS.filter(x=>(!leadF||x.origem===leadF)&&(!t||[x.nome,x.email,x.whatsapp].join(' ').toLowerCase().includes(t)));
+ll.innerHTML=L.map(x=>`<tr><td>${dt(x.criado_em)}</td><td>${e(x.nome)}</td><td>${zap(x.whatsapp)}</td><td>${e(x.email||'')}</td><td>${e(x.setor||'')}</td><td>${x.funcionarios??''}</td><td style="white-space:normal;font-size:12px">${folgas(x.escala)}</td><td>${x.novidades?'<span class="ok">sim</span>':'não'}</td><td>${x.origem==='blog-gerador'?'Teste grátis':e(x.origem)}</td><td>${x.comprou?'<span class="ok">sim</span>':''}</td></tr>`).join('')||'<tr><td colspan=10 class="mut">Nenhum lead ainda.</td></tr>'}
+async function leads(){const r=await api('/api/admin/leads');LEADS=r.leads;lk.innerHTML=`<div><b>${r.hoje}</b>nas últimas 24h</div><div><b>${r.semana}</b>em 7 dias</div><div><b>${r.gerador}</b>do teste grátis</div><div><b>${r.total}</b>no total</div>`;pintaLeads()}
+document.querySelectorAll('[data-lf]').forEach(x=>x.onclick=()=>{leadF=x.dataset.lf;document.querySelectorAll('[data-lf]').forEach(y=>y.classList.toggle('p',y===x));pintaLeads()});lb.oninput=pintaLeads;
+async function artigos(){const r=await api('/api/admin/blog');ba.innerHTML=r.posts.map(x=>`<tr><td>${dt(x.publicado)}</td><td><a target=_blank href="${e(r.url)}/blog/${e(x.slug)}">${e(x.titulo)}</a></td><td>${e(x.etiqueta||'')}</td><td class="${x.status==='publicado'?'ok':'no'}">${x.status==='publicado'?'no ar':'fora do ar'}</td><td><button data-art="${e(x.slug)}" data-v="${x.status==='publicado'?'fora':'publicado'}">${x.status==='publicado'?'Tirar do ar':'Publicar de novo'}</button></td></tr>`).join('')||'<tr><td colspan=5 class="mut">Nenhum artigo automático ainda.</td></tr>'}
+ba.onclick=async ev=>{const bt=ev.target.closest('[data-art]');if(!bt)return;bt.disabled=true;try{const r=await fetch('/api/admin/blog/'+encodeURIComponent(bt.dataset.art),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:bt.dataset.v})});if(!r.ok)throw new Error('Não deu certo.');toast(bt.dataset.v==='fora'?'Artigo fora do ar.':'Artigo publicado.');artigos()}catch(err){toast(err.message);bt.disabled=false}};
+b.oninput=r;uso();leads();artigos();c();indic();suporte();
 </script></body></html>

@@ -352,3 +352,14 @@ create table if not exists uso_diario (
   primary key (usuario_id, dia)
 );
 create index if not exists uso_diario_dia_idx on uso_diario (dia);
+
+-- artigos do blog publicados pelo artigo automático diário (somam aos de blog/artigos.js)
+create table if not exists blog_posts (
+  slug text primary key,
+  titulo text not null, curto text, h1 text, etiqueta text not null default 'Nova lei',
+  resumo text not null, descricao text not null, corpo text not null,
+  faq jsonb not null default '[]'::jsonb, base text, relacionados jsonb not null default '[]'::jsonb,
+  foto bytea, foto_tipo text, foto_alt text, foto_credito text,
+  status text not null default 'publicado',
+  publicado timestamptz not null default now(), atualizado timestamptz not null default now(), criado_em timestamptz not null default now()
+);
