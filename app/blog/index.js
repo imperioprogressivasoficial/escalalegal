@@ -44,12 +44,35 @@ const FIGURAS = {
   'feriados-escala-5x2': [[2, 'feriado-regra', 'Quem trabalha no feriado recebe em dobro ou ganha outra folga'], [7, 'dezembro-2026', 'Calendário de dezembro de 2026 com a regra nova no dia 16 e o Natal na sexta-feira 25'], [0, 'app-saidas', 'Formas de mandar a escala para a equipe pelo app']],
   'escala-5x2-6x1-12x36': [[3, 'tres-escalas', 'Comparação de uma semana na 6x1, na 5x2 e na 12x36'], [9, 'app-semana', 'Tela do app Sua Escala 5x2 com a escala da semana pronta']],
 };
+// foto real (Pexels) e vídeo de cada artigo fixo; os automáticos usam a foto que vier e, sem foto, uma destas
+const MIDIA = {
+  'escala-5x2-fim-da-6x1': ['Atendente sorrindo no caixa de um restaurante', 'blog-lei', 'A nova lei em 47 segundos'],
+  'como-fazer-escala-5x2': ['Mulher anotando a escala da equipe num calendário de papel', 'aula-03', 'Aula: as 2 folgas por semana'],
+  'domingo-escala-5x2-comercio': ['Atendentes no balcão de uma cafeteria atendendo um cliente', 'aula-05', 'Aula: o domingo na escala 5x2'],
+  'jornada-42-horas': ['Mulher fazendo contas na calculadora em frente ao computador', 'blog-lei', 'A nova lei em 47 segundos'],
+  'escala-5x2-farmacia-mercado-restaurante': ['Farmacêutico de braços cruzados no balcão da farmácia', 'aula-08', 'Aula: MEI, micro e pequena empresa'],
+  'banco-de-horas-hora-extra-5x2': ['Homem conferindo papéis na mesa do escritório', 'aula-09', 'Aula: onde a empresa perde dinheiro'],
+  'feriados-escala-5x2': ['Atendente de avental conversando com uma cliente no restaurante', 'aula-06', 'Aula: feriado na escala 5x2'],
+  'escala-5x2-6x1-12x36': ['Dois colegas conferindo a escala no notebook', 'aula-07', 'Aula: descanso entre jornadas'],
+};
+const FOTOS_RESERVA = Object.keys(MIDIA);
+// notícias reais sobre a EC 141/2026 (prints em /img/noticias, link para a fonte)
+const NOTICIAS = [
+  ['https://www.camara.leg.br/noticias/1311797-congresso-promulga-emenda-que-acaba-com-escala-6x1-e-estabelece-jornada-maxima-de-40-horas-semanais', 'camara', 'Câmara dos Deputados', '16/10/2026', 'Congresso promulga emenda que acaba com escala 6x1 e estabelece jornada máxima de 40 horas semanais'],
+  ['https://agenciabrasil.ebc.com.br/politica/noticia/2026-10/saiba-quando-comeca-valer-o-fim-da-escala-6-por-1', 'agbr-quando', 'Agência Brasil', '16/10/2026', 'Saiba quando começa a valer o fim da escala 6x1 (a data foi depois confirmada para 16/12/2026)'],
+  ['https://www.brasildefato.com.br/2026/10/16/promulgada-escala-5x2-passa-a-valer-na-semana-anterior-ao-natal/', 'brasildefato', 'Brasil de Fato', '16/10/2026', 'Promulgada: escala 5x2 passa a valer na semana anterior ao Natal'],
+];
+const blocoNoticias = (titulo = 'Na imprensa') => `<section class="noticias" aria-labelledby="tNot"><h2 id="tNot">${titulo}</h2><div class="not-lista">${NOTICIAS.map(([u, img, fonte, data, t]) => `<a class="not" href="${u}" target="_blank" rel="noopener"><img src="/img/noticias/${img}.webp" width="1100" height="550" alt="" loading="lazy" decoding="async"><span><small>${fonte} · ${data}</small><b>${esc(t)}</b></span></a>`).join('')}</div></section>`;
+const blocoVideo = (v, t) => `<figure class="video"><video controls preload="none" playsinline poster="/video/${v}.jpg" width="1280" height="720"><source src="/video/${v}.mp4" type="video/mp4">${v.startsWith('aula') ? `<track kind="captions" src="/video/${v}.vtt" srclang="pt" label="Português" default>` : ''}</video><figcaption>${esc(t)}</figcaption></figure>`;
 const TAM = { 'linha-tempo': 482, '6x1-5x2': 467, 'tres-escalas': 552, passos: 603, 'conta-pessoas': 415, 'rodizio-domingo': 556, 'conta-horas': 557, 'dois-turnos': 497, 'dezembro-2026': 729, 'feriado-regra': 423, 'hora-extra': 470, 'registro-mes': 503 };
 const figura = ([, f, alt]) => `<figure class="fig"><img src="/img/blog/fig-${f}.webp" width="1200" height="${TAM[f] || 641}" alt="${alt}" loading="lazy" decoding="async"></figure>`;
 function comFiguras(slug, corpo) {
   const figs = FIGURAS[slug] || [];
+  const [, vid = 'blog-lei', vt = 'A nova lei em 47 segundos'] = MIDIA[slug] || [];
   let n = 0;
-  corpo = corpo.replace(/<h2>/g, m => { n++; return figs.filter(x => x[0] === n).map(figura).join('\n') + m; });
+  // o vídeo entra antes do 2º intertítulo
+  corpo = corpo.replace(/<h2>/g, m => { n++; return figs.filter(x => x[0] === n).map(figura).join('\n') + (n === 2 ? blocoVideo(vid, vt) : '') + m; });
+  if (n < 2) corpo += blocoVideo(vid, vt);
   return corpo + figs.filter(x => x[0] === 0).map(figura).join('\n');
 }
 
@@ -58,7 +81,13 @@ function montaArtigo(a) {
   const indice = [];
   const corpo = comFiguras(a.slug, a.corpo).replace(/<h2>([\s\S]*?)<\/h2>/g, (_, t) => { const id = slugDe(t); indice.push({ id, t: t.replace(/<[^>]+>/g, '') }); return `<h2 id="${id}">${t}</h2>`; });
   const aba = (a.titulo + ' | Blog Sua Escala 5x2').length <= 60 ? a.titulo + ' | Blog Sua Escala 5x2' : a.titulo;
-  return { ...a, corpo, indice, aba, minutos: Math.max(3, Math.round(palavras(a.corpo) / 200)), palavras: palavras(a.corpo) };
+  // toda matéria tem foto real: a própria, a do artigo fixo ou uma de reserva
+  let foto = a.foto, foto_alt = a.foto_alt, foto_credito = a.foto_credito, miniatura = a.foto;
+  if (!foto) {
+    const s = MIDIA[a.slug] ? a.slug : FOTOS_RESERVA[[...a.slug].reduce((h, c) => h + c.charCodeAt(0), 0) % FOTOS_RESERVA.length];
+    foto = `/img/blog/foto-${s}.webp`; miniatura = `/img/blog/foto-${s}-p.webp`; foto_alt = MIDIA[s][0]; foto_credito = 'Foto: Pexels';
+  }
+  return { ...a, foto, foto_alt, foto_credito, miniatura, corpo, indice, aba, minutos: Math.max(3, Math.round(palavras(a.corpo) / 200)), palavras: palavras(a.corpo) };
 }
 const LISTA = ARTIGOS.map(montaArtigo).sort((x, y) => y.publicado.localeCompare(x.publicado));
 const POR_SLUG = new Map(LISTA.map(a => [a.slug, a]));
@@ -126,8 +155,8 @@ ${dados.map(ld).join('\n')}
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <header class="topo"><div class="wrap">
   <a class="marca" href="/" aria-label="Blog Sua Escala 5x2, página inicial"><img src="/img/mascote.svg" width="30" height="35" alt=""><span>SuaEscala<b>5x2</b></span><em>· Blog</em></a>
-  <nav aria-label="Principal"><a class="so-pc" href="/blog">Artigos</a><a class="so-pc" href="${APP_URL}/ajuda">A lei</a><a class="btn-topo" href="/#teste">Teste grátis</a></nav>
-</div></header>
+  <a class="btn-topo" href="/gerador">Gerar escala grátis</a>
+</div><nav class="menu" aria-label="Principal"><div class="wrap"><a href="/">Início</a><a href="/blog">Artigos</a><a href="/#lei">A nova lei</a><a href="/blog/domingo-escala-5x2-comercio">Domingo</a><a href="/blog/jornada-42-horas">42 horas</a><a href="/gerador">Gerador grátis</a></div></nav></header>
 <main id="conteudo">
 ${corpo}
 </main>
@@ -154,7 +183,9 @@ ${ATENDIMENTO}
   <img src="/img/iphone-escala.webp" width="675" height="1380" alt="Tela do app Sua Escala 5x2 com a escala da semana" loading="lazy" decoding="async">
 </aside>`;
   const blocoGerador = `<aside class="cta-g"><img src="/img/mascote.svg" width="64" height="76" alt="" loading="lazy"><div><h2>Monte a semana da sua equipe agora</h2><p>Grátis, sem cadastro, até 10 pessoas. 2 folgas para cada um e domingo em rodízio.</p><a class="btn" href="/gerador">Gerar escala 5x2 grátis</a></div></aside>`;
-  const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><img class="cartao-img" src="${a.foto || `/img/blog/og-${a.slug}.jpg`}" width="1200" height="630" alt="" loading="lazy" decoding="async"><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais">Ler em ${a.minutos} min</span></a></article>`;
+  const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><img class="cartao-img" src="${a.miniatura}" width="480" height="252" alt="${esc(a.foto_alt || '')}" loading="lazy" decoding="async"><div><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais">${dataBr(a.atualizado)} · ${a.minutos} min de leitura</span></div></a></article>`;
+  const miniLista = (lst, titulo) => `<section class="lado-bloco"><h2>${titulo}</h2><ol class="mini">${lst.map(a => `<li><a href="/blog/${a.slug}"><img src="${a.miniatura}" width="480" height="252" alt="" loading="lazy" decoding="async"><span>${esc(a.curto || a.titulo)}</span></a></li>`).join('')}</ol></section>`;
+  const ladoGerador = `<section class="lado-bloco lado-cta"><h2>Gerador grátis</h2><p>Monte a semana da sua equipe com 2 folgas para cada um. Sem cadastro.</p><a class="btn" href="/gerador">Gerar escala grátis</a></section>`;
 
   // ---------- gerador (início e /gerador) ----------
   const SET = Object.entries(Escala.SETORES);
@@ -186,8 +217,8 @@ ${ATENDIMENTO}
     const [d, ...resto] = LT;
     if (!d) return '';
     return `<section class="wrap alta" id="artigos"><div class="cab"><h2>Em alta no blog</h2><a href="/blog">Lista completa</a></div>
-<a class="destaque" href="/blog/${d.slug}"><img src="${d.foto || `/img/blog/og-${d.slug}.jpg`}" width="1200" height="630" alt="" loading="lazy" decoding="async"><div><p class="etq">${esc(d.etiqueta)}${d.automatico ? ' · novo' : ''}</p><h3>${esc(d.titulo)}</h3><p>${esc(d.resumo)}</p><span class="cartao-mais">Ler em ${d.minutos} min</span></div></a>
-<div class="cartoes">${resto.slice(0, 11).map(cartao).join('')}</div>${resto.length > 11 ? `<p class="mais-art"><a class="btn btn-sec" href="/blog">Ver os ${LT.length} artigos</a></p>` : ''}</section>`;
+<a class="destaque" href="/blog/${d.slug}"><img src="${d.foto}" width="1200" height="630" alt="${esc(d.foto_alt || '')}" loading="lazy" decoding="async"><div><p class="etq">${esc(d.etiqueta)}${d.automatico ? ' · novo' : ''}</p><h3>${esc(d.titulo)}</h3><p>${esc(d.resumo)}</p><span class="cartao-mais">Ler em ${d.minutos} min</span></div></a>
+<div class="cartoes">${resto.slice(0, 11).map(cartao).join('')}</div>${blocoNoticias('A nova lei na imprensa')}${resto.length > 11 ? `<p class="mais-art"><a class="btn btn-sec" href="/blog">Ver os ${LT.length} artigos</a></p>` : ''}</section>`;
   };
   const guiaLei = () => `<section class="lei" id="lei"><div class="wrap">
   <p class="etq">Guia completo · atualizado em dezembro de 2026</p>
@@ -208,6 +239,7 @@ ${ATENDIMENTO}
   </ol>
   <figure class="fig"><img src="/img/blog/fig-linha-tempo.webp" width="1200" height="482" alt="Linha do tempo: 44 horas até 15/12/2026, 42 horas a partir de 16/12/2026 e 40 horas a partir de 16/12/2027" loading="lazy" decoding="async"></figure></div>
 
+  ${blocoVideo('blog-lei', 'A nova lei em 47 segundos')}
   <div class="lei-bloco" id="lei-oque"><h3>O que muda para a sua empresa</h3>
   <div class="lei-cartoes">
     <div><b>2 folgas por semana</b><p>Cada pessoa trabalha 5 dias e folga 2. Uma das folgas cai no domingo sempre que possível.</p></div>
@@ -336,7 +368,8 @@ ${inicio ? emAlta() + guiaLei() : `<section class="wrap recentes"><div class="ca
   function lista() {
     const corpo = `<section class="cab-blog"><div class="wrap"><nav class="trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">›</span><span aria-current="page">Blog</span></nav>
   <h1>Blog da escala 5x2</h1><p class="sub">O fim da 6x1 explicado sem juridiquês: folgas, domingo, feriado, horas e como montar a escala do seu negócio.</p></div></section>
-<section class="wrap"><div class="cartoes lista">${LT.map(cartao).join('')}</div>${blocoGerador}</section>`;
+<div class="wrap duas"><section><div class="cartoes lista">${LT.map(cartao).join('')}</div>${blocoNoticias()}</section>
+<aside class="lado">${ladoGerador}${blocoVideo('blog-lei', 'A nova lei em 47 segundos')}</aside></div>`;
     return pagina({ aba: 'Blog da escala 5x2: o fim da 6x1 sem juridiquês', rota: '/blog', corpo,
       desc: 'Artigos sobre a escala 5x2 e a EC 141/2026: como fazer a escala, domingo no comércio, jornada de 42h, feriados, banco de horas e exemplos por tipo de negócio.',
       dados: [
@@ -349,25 +382,28 @@ ${inicio ? emAlta() + guiaLei() : `<section class="wrap recentes"><div class="ca
 
   // ---------- artigo ----------
   function artigo(a) {
-    const url = `${BLOG_URL}/blog/${a.slug}`, og = a.foto || `/img/blog/og-${a.slug}.jpg`;
+    const url = `${BLOG_URL}/blog/${a.slug}`, og = MIDIA[a.slug] ? `/img/blog/og-${a.slug}.jpg` : a.foto;
     const rel = (a.relacionados || []).map(s => PT.get(s)).filter(Boolean);
     const corpo = `<article class="artigo">
-<header class="cab-art"><div class="wrap estreito">
+<div class="wrap duas"><div class="art-main">
+<header class="cab-art">
   <nav class="trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">›</span><a href="/blog">Blog</a><span aria-hidden="true">›</span><span aria-current="page">${esc(a.curto || a.titulo)}</span></nav>
   <p class="etq">${esc(a.etiqueta)}</p>
   <h1>${esc(a.h1 || a.titulo)}</h1>
   <p class="sub">${esc(a.resumo)}</p>
   <p class="meta">Equipe Sua Escala 5x2 · <time datetime="${a.atualizado}">Atualizado em ${dataBr(a.atualizado)}</time> · ${a.minutos} min de leitura</p>
-</div></header>
-${a.foto ? `<figure class="art-foto wrap estreito"><img src="${a.foto}" width="1200" height="630" alt="${esc(a.foto_alt || '')}" fetchpriority="high" decoding="async">${a.foto_credito ? `<figcaption>${esc(a.foto_credito)}</figcaption>` : ''}</figure>` : ''}
-<div class="wrap estreito texto">
+</header>
+<figure class="art-foto"><img src="${a.foto}" width="1200" height="630" alt="${esc(a.foto_alt || '')}" fetchpriority="high" decoding="async"><figcaption>${esc(a.foto_alt ? a.foto_alt + '. ' : '')}${esc(a.foto_credito || 'Foto: Pexels')}</figcaption></figure>
+<div class="texto">
   <nav class="indice" aria-label="Neste artigo"><p>Neste artigo</p><ol>${a.indice.map(i => `<li><a href="#${i.id}">${esc(i.t)}</a></li>`).join('')}<li><a href="#perguntas">Perguntas frequentes</a></li></ol></nav>
   ${a.corpo}
+  ${blocoNoticias('A nova lei na imprensa')}
   <section class="faq" aria-labelledby="perguntas"><h2 id="perguntas">Perguntas frequentes</h2>${a.faq.map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${r}</p></details>`).join('')}</section>
   <p class="aviso-info">Este conteúdo é informativo; confira com seu contador. A convenção coletiva da sua categoria pode ter regras próprias. Base: ${esc(a.base)}.</p>
-  ${blocoGerador}
   ${blocoPago('artigo', a.slug)}
   ${rel.length ? `<section class="relacionados"><h2>Leia também</h2><div class="cartoes">${rel.map(cartao).join('')}</div></section>` : ''}
+</div></div>
+<aside class="lado">${ladoGerador}${miniLista(LT.filter(x => x.slug !== a.slug).slice(0, 5), 'Mais lidos')}</aside>
 </div>
 </article>`;
     return pagina({ aba: a.aba, desc: a.descricao, rota: `/blog/${a.slug}`, og, ogAlt: a.titulo, tipo: 'article', corpo,
