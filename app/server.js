@@ -231,14 +231,24 @@ async function registraIndicacao(email, comprador, codigo) {
   await q(`insert into comissoes (afiliado_id, comprador_email, valor) values ($1,$2,$3)
     on conflict (comprador_email) do update set status='devida', criado_em=now() where comissoes.status='cancelada'`, [af[0].id, email, VALOR_COMISSAO]);
 }
-async function liberarCompra({ email, nome, whatsapp, transacao, origem, ref, plano = 'vitalicio', assinatura_id, valor, acesso_ate }) {
+// um pedido por vez para o mesmo e-mail: o mensal e o ano inteiro (complemento) chegam quase juntos e os dois precisam somar
+const filaCompra = new Map();
+function liberarCompra(dados) {
+  const k = String(dados.email || '').toLowerCase();
+  const antes = filaCompra.get(k) || Promise.resolve();
+  const agora = antes.catch(() => {}).then(() => liberarCompraJa(dados));
+  filaCompra.set(k, agora);
+  agora.finally(() => { if (filaCompra.get(k) === agora) filaCompra.delete(k); }).catch(() => {});
+  return agora;
+}
+async function liberarCompraJa({ email, nome, whatsapp, transacao, origem, ref, plano = 'vitalicio', assinatura_id, valor, acesso_ate }) {
   const agora = new Date();
-  const { rows: cr } = await q('select status, transacao, pedido_em, acesso_ate from compras where email=$1', [email]);
+  const { rows: cr } = await q('select status, transacao, pedido_em, acesso_ate, plano from compras where email=$1', [email]);
   const { rows: ur } = await q('select * from usuarios where email=$1', [email]);
   const c = cr[0], atual = ur[0];
   const semFim = !!(atual && atual.acesso_liberado && !atual.acesso_ate && (!atual.plano || atual.plano === 'vitalicio')); // acesso sem vencimento (compra antiga)
   // o mesmo pedido chegando duas vezes (approved + renewed, ou reenvio da plataforma) não soma dois períodos
-  const duplicado = plano !== 'vitalicio' && !!transacao && c?.transacao === transacao && c.status === 'aprovada' && c.pedido_em && agora - new Date(c.pedido_em) < 2 * 864e5;
+  const duplicado = plano !== 'vitalicio' && !!transacao && c?.transacao === transacao && c.plano === plano && c.status === 'aprovada' && c.pedido_em && agora - new Date(c.pedido_em) < 2 * 864e5;
   let planoFinal = plano, ate;
   if (acesso_ate !== undefined) ate = acesso_ate;
   else if (plano === 'vitalicio') ate = null;

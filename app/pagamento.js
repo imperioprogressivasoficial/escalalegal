@@ -84,6 +84,9 @@ function classificaPlano(b) {
     || texto(b.product_type) === 'subscription' || typeof b.plano === 'string' || typeof b.plan === 'string');
   if (produto === ID_PRODUTO_ANTIGO) return { plano: 'vitalicio', assinatura_id: '', proximo: null, valor };
   // planos de pagamento único: 1 mês ou 1 ano de acesso, sem assinatura
+  // o ano inteiro como complemento (order bump de R$ 78,00) no checkout do mensal: se vier no mesmo corpo, vale o ano
+  let corpo = ''; try { corpo = JSON.stringify(b); } catch {}
+  if (corpo.includes(ID_PRODUTO_ANUAL_UNICO)) return { plano: 'anual', assinatura_id: '', proximo: null, valor };
   if (produto === ID_PRODUTO_MENSAL_UNICO) return { plano: 'mensal', assinatura_id: '', proximo: null, valor };
   if (produto === ID_PRODUTO_ANUAL_UNICO) return { plano: 'anual', assinatura_id: '', proximo: null, valor };
   if (!temAssinatura) return { plano: valor && valor < 30 ? 'mensal' : 'vitalicio', assinatura_id: '', proximo: null, valor };

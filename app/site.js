@@ -77,7 +77,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       .replace(/<html(\s|>)/, `<html data-se="${seg ? seg.MARCA : ''}"$1`)
       .replaceAll('{{EMPRESA_LINHA}}', linhaEmpresa).replaceAll('{{EMPRESA_NOME}}', esc(empresa.nome))
       .replaceAll('{{EMPRESA_CNPJ}}', empresa.cnpj ? `, CNPJ ${esc(empresa.cnpj)}` : '').replaceAll('{{CONTATO}}', contato)
-      .replaceAll('{{PRECO_MENSAL}}', Planos.reais(PLANOS.mensal)).replaceAll('{{PRECO_ANUAL}}', Planos.reais(PLANOS.anual).replace(',00', ''))
+      .replaceAll('{{PRECO_MENSAL}}', Planos.reais(PLANOS.mensal)).replaceAll('{{PRECO_UPGRADE}}', Planos.reais(Math.round((PLANOS.anual - PLANOS.mensal) * 100) / 100)).replaceAll('{{PRECO_ANUAL}}', Planos.reais(PLANOS.anual).replace(',00', ''))
       .replaceAll('{{VALOR_MENSAL}}', valorHtml(PLANOS.mensal)).replaceAll('{{VALOR_ANUAL}}', valorHtml(PLANOS.anual))
       .replaceAll('{{NUM_MENSAL}}', String(PLANOS.mensal)).replaceAll('{{NUM_ANUAL}}', String(PLANOS.anual))
       .replaceAll('{{POR_MES}}', Planos.reais(PLANOS.por_mes_anual)).replaceAll('{{ECONOMIA}}', Planos.reais(PLANOS.economia)).replaceAll('{{ECONOMIA_PCT}}', String(PLANOS.economia_pct))
