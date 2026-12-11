@@ -235,6 +235,10 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .inclui .itens{margin:0;color:#e6edf7}
 .cmp-tela{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;align-items:center}.cmp-tela img{width:100%;height:auto;filter:drop-shadow(0 18px 26px rgba(6,21,51,.25))}
 @media(max-width:560px){.cmp-tela{grid-template-columns:minmax(0,1fr)}.cmp-tela img{width:min(240px,70%);margin:6px auto 0}}
+body:not(.chat-on) .sp-fab{opacity:0;pointer-events:none;transform:translateY(24px)}
+.sp-fab{transition:opacity .3s ease,transform .3s ease}
+.selo-ag{color:var(--amarelo);flex:0 0 auto}
+.ctas .play-selo{flex-basis:100%;margin:2px 0 0}
 .play-selo{display:flex;width:max-content;max-width:100%;align-items:center;gap:12px;margin:14px 0 0;color:#d3def2;text-decoration:none;font-weight:600;font-size:.95rem}.play-selo img{height:44px;width:auto;display:block}
 .planos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}.planos:has(>:only-child){grid-template-columns:minmax(0,1fr);max-width:460px}
 .plano{display:flex;flex-direction:column}
@@ -372,7 +376,11 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
   .fixo{display:flex}.rodape{padding-bottom:110px}
   .passos{grid-template-columns:1fr;gap:28px}.passos::before{left:31px;right:auto;top:10px;bottom:10px;width:3px;height:auto}
   .passos li{text-align:left;display:grid;grid-template-columns:64px 1fr;gap:16px;align-items:start;padding:0}.passos b{margin:0}
-  .heroi{padding-top:118px}
+  .heroi{padding-top:84px}
+  .heroi h1{font-size:clamp(1.9rem,8.4vw,2.6rem);margin:14px 0 14px}
+  .heroi .lead{font-size:1.02rem}
+  .heroi .ctas{margin-top:22px}
+  .aviso{font-size:min(.9rem,2.75vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:7px 8px;letter-spacing:-.01em}
   .chip{font-size:.8rem;padding:8px 11px}.chip b{width:28px;height:28px}
   .chip.c2{left:4px;bottom:0}
   .celular{width:36%}
@@ -391,7 +399,7 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
 <header class="topo" id="topo">
   <div class="wrap">
     <a class="marca" href="#"><img src="img/mascote.svg?v=20261115b" alt="">SuaEscala<span>5x2</span></a>
-    <nav class="menu" aria-label="Principal"><a href="#video">Vídeo</a><a href="#como">Como funciona</a><a href="#app">O sistema</a><a href="#formatos">Formatos</a><a href="#lei">A lei</a><a href="#duvidas">Dúvidas</a><a href="/app">Entrar</a><a class="btn btn-p" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero por R$&nbsp;{{PRECO_MENSAL}}</a></nav>
+    <nav class="menu" aria-label="Principal"><a href="#video">Vídeo</a><a href="#como">Como funciona</a><a href="#app">O sistema</a><a href="#formatos">Formatos</a><a href="#lei">A lei</a><a href="#duvidas">Dúvidas</a><a href="/app">Entrar</a><a class="btn btn-p" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></nav>
   </div>
 </header>
 
@@ -399,13 +407,12 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
   <div class="brilho-h bh1"></div><div class="brilho-h bh2"></div>
   <div class="wrap heroi-grid">
     <div>
-      <p class="selo" data-e><i></i><span id="seloTxt">Nova regra da escala 5x2 em vigor em 16/12/2026</span></p>
-      <a class="play-selo" data-e style="--d:1" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener"><img src="img/google-play.svg?v=1" width="180" height="53" alt="Disponível no Google Play"><span>O app já está na Google Play</span></a>
-      <h1 data-e style="--d:1">A escala 6x1 acabou. <span class="g">Responda umas perguntas e sua escala sai pronta.</span></h1>
-      <p class="lead" data-e style="--d:2">Sem planilha e sem juridiquês. Você conta como é o seu negócio e quem trabalha com você. A Sua Escala 5x2 entrega a escala 5x2 dentro da lei, com duas folgas para cada um e nenhum dia descoberto.</p>
+      <p class="selo" data-e><svg class="selo-ag" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="7" y="13" width="4" height="4" rx="1" fill="currentColor"/></svg><span id="seloTxt">Nova regra da escala 5x2 em vigor em 16/12/2026</span></p>
+      <h1 data-e style="--d:1">Sua empresa precisa sair da 6x1. <span class="g">A gente monta a escala 5x2 para você, dentro da lei.</span></h1>
+      <p class="lead" data-e style="--d:2">Responda umas perguntas e a escala sai pronta. A gente ainda ensina a nova lei e te dá suporte quando precisar.</p>
       <div class="ctas" data-e style="--d:3">
-        <a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_MENSAL}} · 1 mês, sem assinatura</small></a>
-        <a class="btn-sec" href="#app">Ver o sistema por dentro</a>
+        <a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a>
+        <a class="play-selo" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener"><img src="img/google-play.svg?v=1" width="180" height="53" alt="Disponível no Google Play"></a>
       </div>
       <div class="formatos-mini" data-e style="--d:4"><span class="bolinhas"><i title="WhatsApp"><img src="img/formatos/whatsapp.svg?v=20261115b" alt="WhatsApp" width="30" height="30"></i><i title="PDF"><img src="img/formatos/pdf.svg?v=20261115b" alt="PDF" width="30" height="30"></i><i title="Word"><img src="img/formatos/word.svg?v=1" alt="Word" width="30" height="30"></i><i title="Excel"><img src="img/formatos/excel.svg?v=20261115b" alt="Excel" width="30" height="30"></i><i title="PowerPoint"><img src="img/formatos/powerpoint.svg?v=1" alt="PowerPoint" width="30" height="30"></i></span><span class="fm-txt"><b>Baixe ou envie em + de 10 formatos</b>WhatsApp, PDF, Word, Excel, PowerPoint e mais</span></div>
     </div>
@@ -445,7 +452,7 @@ v.addEventListener('pause',function(){if(ligado&&!v.ended)pausa.hidden=false});
 v.addEventListener('play',function(){pausa.hidden=true});
 pausa.addEventListener('click',function(){v.play()});
 v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=v.currentTime/v.duration;if(q>=.5)ev('VSL50');if(q>=.9)ev('VSL90')});})()</script>
-    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_MENSAL}} · 1 mês, sem assinatura</small></a></div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -468,6 +475,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <h2>Cada funcionário perde um dia de trabalho. Sua loja continua abrindo sete.</h2>
       <p>Com seis pessoas em 6x1 você tinha 36 turnos por semana. Na 5x2 são 30. Montar isso na mão é onde a escala quebra.</p>
     </div>
+    <div class="centro-cta" style="margin:0 0 30px"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
     <div class="compara">
       <div class="lado ruim" data-r>
         <h3>Na planilha</h3>
@@ -491,6 +499,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
         </div>
       </div>
     </div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -506,6 +515,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <article class="pilar" data-r style="--d:1"><span class="n num">2</span><h3>Receba dentro da lei</h3><p>Duas folgas para cada um, nenhum dia descoberto, rodízio de domingo e aviso de feriado trabalhado. Se faltar gente, o sistema diz quantas pessoas.</p></article>
       <article class="pilar" data-r style="--d:2"><span class="n num">3</span><h3>Baixe ou envie</h3><p>PDF, Excel, Google Planilhas, imagem ou direto no WhatsApp. Cada funcionário vê a própria folga pelo link, sem instalar nada.</p></article>
     </div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -532,6 +542,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
         </div>
       </div>
     </div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -552,6 +563,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <div class="formato" data-r><img src="img/formatos/imprimir.svg?v=20261115b" alt="" width="56" height="56"><h3>Imprimir</h3><p>Direto da tela, sem instalar nada.</p></div>
       <div class="formato" data-r><img src="img/formatos/celular.svg?v=20261115b" alt="" width="56" height="56"><h3>App no celular</h3><p>Android: <a href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">baixe na Google Play</a>. iPhone: coloque na tela inicial.</p></div>
     </div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -577,6 +589,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <div class="setor" data-r style="--d:1"><h3>Escritórios</h3><p>Atendimento de segunda a sexta com equipe enxuta.</p><span class="tg">Segunda a sexta</span></div>
       <div class="setor" data-r style="--d:2"><h3>Portaria e segurança</h3><p>Posto que precisa de alguém todos os dias.</p><span class="tg">Posto 7 dias</span></div>
     </div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -597,6 +610,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
         <div class="contador" id="contador" hidden><div><b id="cdD">0</b><span>dias</span></div><div><b id="cdH">00</b><span>horas</span></div><div><b id="cdM">00</b><span>min</span></div><div><b id="cdS">00</b><span>seg</span></div></div></li>
       <li data-r><time>16 de dezembro de 2027</time><p>Limite semanal cai para 40 horas.</p></li>
     </ol>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -611,7 +625,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <div class="setor" data-r style="--d:1"><h3>Fechamento para o contador</h3><p>No fim do mês, dias trabalhados, folgas, domingos, feriados e faltas de cada pessoa em uma planilha. O contador acessa de graça.</p><span class="tg">Todo mês</span></div>
       <div class="setor" data-r style="--d:2"><h3>A lei continua mudando</h3><p>Depois da emenda já saíram decreto, portaria e decisão do STF. Em 16/12/2027 o limite cai para 40 horas. O sistema é atualizado a cada mudança.</p><span class="tg">Atualizado em dezembro de 2026</span></div>
     </div>
-    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_MENSAL}} · 1 mês, sem assinatura</small></a></div>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -629,7 +643,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
         <p class="valor"><span>R$</span>{{VALOR_MENSAL}}</p>
         <p class="por-mes">1 mês de acesso</p>
         <p class="economia">Sem assinatura</p>
-        <a class="btn" href="{{CHECKOUT_MENSAL}}" id="btnCheckout" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero a Sua Escala 5x2</a>
+        <a class="btn" href="{{CHECKOUT_MENSAL}}" id="btnCheckout" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a>
         <p class="oferta-pe">Pagamento único no Pix ou no cartão. Nada é cobrado sozinho depois: só paga de novo se quiser renovar. Quer o ano inteiro? Marque no pagamento por mais R$&nbsp;{{PRECO_UPGRADE}}.</p>
       </div>
     </div>
@@ -652,6 +666,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <li data-r style="--d:1"><b>2</b><span>Mande no WhatsApp para outros empresários<i><img src="img/formatos/whatsapp.svg?v=20261115b" alt="" width="26" height="26"></i></span></li>
       <li data-r style="--d:2"><b>3</b><span>Ele monta a escala dele em uns 2 minutos</span></li>
     </ol>
+    <div class="centro-cta"><a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a></div>
   </div>
 </section>
 
@@ -683,7 +698,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <div>
         <h2 id="finalTit">Deixe a escala nova pronta antes de 16 de dezembro</h2>
         <p>Responda as perguntas. Receba a escala dentro da lei. Mande no WhatsApp.</p>
-        <a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero a Sua Escala 5x2 <small>R$&nbsp;{{PRECO_MENSAL}} · 1 mês, sem assinatura</small></a>
+        <a class="btn" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala por R$&nbsp;{{PRECO_MENSAL}}</a>
       </div>
       <div class="ze-final"><p class="balao">Deixa que a escala eu monto. Você cuida da loja.</p><img src="img/mascote.svg?v=20261115b" alt="Zé Folga, o mascote da Sua Escala 5x2"></div>
     </div>
@@ -699,7 +714,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
   </div>
 </footer>
 
-<div class="fixo" id="fixo"><div><b>R$&nbsp;{{PRECO_MENSAL}} por 1 mês</b><small>sem assinatura, sem cobrança automática</small></div><a class="btn btn-p" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Quero agora</a></div>
+<div class="fixo" id="fixo"><div><b>R$&nbsp;{{PRECO_MENSAL}} por 1 mês</b><small>sem assinatura, sem cobrança automática</small></div><a class="btn btn-p" href="{{CHECKOUT_MENSAL}}" data-checkout="mensal" data-valor="{{NUM_MENSAL}}">Monte sua escala</a></div>
 
 
 <script>
@@ -749,6 +764,13 @@ planosBt.forEach(bt => bt.addEventListener('click', e => {
   if (window.rastrear) rastrear('InitiateCheckout', {value: valor, currency: 'BRL', content_name: 'Sua Escala 5x2 ' + (bt.dataset.checkout === 'anual' ? 'anual' : 'mensal')});
   location.href = linkCheckout(bt);
 }));
+
+// chat de atendimento: o botão só aparece quando a pessoa chega no preço
+(() => {
+  const pr = document.getElementById('preco'); if (!pr) return document.body.classList.add('chat-on');
+  const ve = () => { if (pr.getBoundingClientRect().top < innerHeight * .9) { document.body.classList.add('chat-on'); removeEventListener('scroll', ve); } };
+  addEventListener('scroll', ve, {passive: true}); ve();
+})();
 
 // carrossel das notícias: passa sozinho, para quando a pessoa mexe
 (() => {
