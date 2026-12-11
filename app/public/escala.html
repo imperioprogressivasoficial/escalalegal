@@ -6,9 +6,7 @@
 <!-- sem zoom com os dedos (pinça) nem com toque duplo: no Safari, no Chrome e no app da tela inicial -->
 <style>html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}body{touch-action:pan-x pan-y}
 @media(max-width:860px){input,select,textarea{font-size:16px!important}}</style>
-<script>(function(){var p=function(e){e.preventDefault()},o={passive:false};
-['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,o)});
-document.addEventListener('touchmove',function(e){if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},o);})()</script>
+<script src="/sem-zoom.js?v=1"></script>
 <meta name="robots" content="noindex">
 <title>Escala da equipe — Sua Escala 5x2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">

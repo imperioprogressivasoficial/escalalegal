@@ -783,10 +783,33 @@ async function wizGerar() {
     conta = await api('/api/conta');
     gravar('unidade', r.equipe.id); await carregaEquipes();
     if (!r.escala) return telaPagar();
-    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; ir('escala');
+    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; telaFimQuiz();
   } catch (err) {
     wz.i = perguntas().length - 1; wizDesenha(); $('#wzErro').textContent = err.message;
   }
+}
+// fim do primeiro acesso: a escala ficou pronta. Antes de abrir, o app da Google Play e os materiais (os antigos order bumps do checkout)
+const CAPA_MAT_FIM = {kit_rh: 'mat-kit', calculadora: 'mat-calc', plaquinhas: 'mat-placas'};
+const QUERO_FIM = {kit_rh: 'Quero o Kit RH', calculadora: 'Quero a Calculadora', plaquinhas: 'Quero as Plaquinhas'};
+async function telaFimQuiz() {
+  const playStore = !window.APP_ANDROID && !/iphone|ipad|ipod/i.test(navigator.userAgent);
+  let mats = [];
+  if (!window.APP_ANDROID && conta?.papel === 'dono') mats = await api('/api/extras').then(l => (Array.isArray(l) ? l : []).filter(x => !x.comprado && x.checkout)).catch(() => []);
+  if (!playStore && !mats.length) return ir('escala');
+  const reaisX = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+  const play = playStore ? `<a class="fim-play" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">
+      <img src="/img/icone-192.png?v=20261115b" alt="" width="52" height="52"><span><b>Baixe o app na Google Play</b><small>A escala no celular, como aplicativo. É só entrar com o mesmo e-mail.</small></span><i>Baixar</i></a>` : '';
+  const lista = mats.length ? `<h2 class="fim-tit">Para deixar tudo pronto na loja</h2><div class="fim-mats">${mats.map(x => `<article class="fim-mat">
+      <img src="/img/capas/${CAPA_MAT_FIM[x.extra] || 'mat-kit'}.webp?v=1" alt="" width="960" height="540" loading="lazy">
+      <div><b>${esc(x.nome)}</b><p>${esc(x.resumo)}</p>
+      <a class="btn pq" href="${esc(x.checkout)}" target="_blank" rel="noopener" data-mat="${esc(x.extra)}">${esc(QUERO_FIM[x.extra] || 'Quero')} · ${reaisX(x.preco)}</a></div></article>`).join('')}</div>
+      <p class="dica" style="text-align:center">Pagamento único. Os arquivos aparecem em Menu → Seus materiais logo depois do pagamento.</p>` : '';
+  $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card fim-quiz">
+    <div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Sua escala está pronta, dentro da lei.</b><span>Falta só conferir e publicar para a equipe.</span></div></div>
+    ${play}${lista}
+    <button class="btn cheio" id="fimVerEscala" style="margin-top:16px">Ver minha escala</button></div></div>`;
+  $('#fimVerEscala').onclick = () => ir('escala');
+  document.querySelectorAll('[data-mat]').forEach(a => a.addEventListener('click', () => { if (window.rastrear) rastrear('InitiateCheckout', {value: +(mats.find(m => m.extra === a.dataset.mat)?.preco || 0), currency: 'BRL', content_name: a.dataset.mat}); }));
 }
 function telaPagar() {
   $('#v-comecar').innerHTML = `<div class="vazio quiz-oi"><img src="/img/mascote.svg" alt=""><h1>Tudo pronto!</h1>
@@ -804,7 +827,8 @@ function botoesPlano(comPlanoAtual) {
   const atualMensal = comPlanoAtual && conta?.plano === 'mensal';
   return `<div class="planos-bt"><a class="btn cheio" href="${esc(c.anual)}" target="_blank" rel="noopener">Plano anual: ${reaisPlano(p.anual)} por ano</a>
     <small>${reaisPlano(p.por_mes_anual)} por mês. Você economiza ${reaisPlano(p.economia)}.</small>
-    <a class="btn sec cheio" href="${esc(c.mensal)}" target="_blank" rel="noopener">Plano mensal: ${reaisPlano(p.mensal)} por mês${atualMensal ? ' (o seu atual)' : ''}</a></div>`;
+    <a class="btn sec cheio" href="${esc(c.mensal)}" target="_blank" rel="noopener">1 mês: ${reaisPlano(p.mensal)}${atualMensal ? ' (o seu atual)' : ''}</a>
+    <small>Pagamento único, sem cobrança automática.</small></div>`;
 }
 // aviso calmo no topo quando o plano venceu: o que já foi feito continua salvo e pode ser baixado
 function pintaAvisoPlano() {

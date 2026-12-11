@@ -14,7 +14,7 @@ const PRODUTO_PRINCIPAL = String(process.env.KIWIFY_PRODUTO_ID || '6f254d50-e0a4
 
 const CATALOGO = {
   kit_rh: {
-    nome: 'Kit RH da 5x2', preco: 37, frase: { seu: 'Seu', o: 'O', esta: 'está', liberado: 'liberado' }, pasta: 'kit-rh',
+    nome: 'Kit RH da 5x2', preco: 19.9, frase: { seu: 'Seu', o: 'O', esta: 'está', liberado: 'liberado' }, pasta: 'kit-rh',
     ids: [process.env.KIWIFY_KIT_RH_ID || '7d899720-e0a9-11f1-9205-439bc5ce1992', 'dr2f74k'],
     porNome: /kit\s*(de\s*|do\s*)?rh/i,
     checkout: 'https://pay.kiwify.com.br/dr2f74k',
@@ -33,7 +33,7 @@ const CATALOGO = {
     ],
   },
   calculadora: {
-    nome: 'Calculadora de Custo da 5x2', preco: 27, frase: { seu: 'Sua', o: 'A', esta: 'está', liberado: 'liberada' }, pasta: 'calculadora',
+    nome: 'Calculadora de Custo da 5x2', preco: 14.9, frase: { seu: 'Sua', o: 'A', esta: 'está', liberado: 'liberada' }, pasta: 'calculadora',
     ids: [process.env.KIWIFY_CALC_ID || '7ed59f20-e0a9-11f1-9ed5-1d1ad40effc1', 'ref1qgh'],
     porNome: /calculadora/i,
     checkout: 'https://pay.kiwify.com.br/Ref1Qgh',
@@ -43,7 +43,7 @@ const CATALOGO = {
     ],
   },
   plaquinhas: {
-    nome: 'Plaquinhas de Aviso da Escala', preco: 19, frase: { seu: 'Suas', o: 'As', esta: 'estão', liberado: 'liberadas' }, pasta: 'plaquinhas',
+    nome: 'Plaquinhas de Aviso da Escala', preco: 9.9, frase: { seu: 'Suas', o: 'As', esta: 'estão', liberado: 'liberadas' }, pasta: 'plaquinhas',
     ids: [process.env.KIWIFY_PLAQUINHAS_ID || 'e8736ed0-e0a9-11f1-9ed5-1d1ad40effc1', '8vf4bas'],
     porNome: /plaquinha|placas?\s+de\s+aviso/i,
     checkout: 'https://pay.kiwify.com.br/8VF4Bas',

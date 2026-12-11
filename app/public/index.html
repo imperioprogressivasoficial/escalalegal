@@ -3,7 +3,8 @@
 <head>
 <link rel="preconnect" href="https://pay.kiwify.com.br">
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<script src="/sem-zoom.js?v=1"></script>
 <title>Sua Escala 5x2 — gerador de escala 5x2</title>
 <meta name="description" content="A escala 6x1 acaba em 16 de dezembro de 2026. Responda umas perguntas e a Sua Escala 5x2 entrega a escala 5x2 da sua empresa dentro da lei, em PDF, Excel, Google Planilhas ou no WhatsApp. R$ {{PRECO_MENSAL}} por 1 mês, sem assinatura e sem cobrança automática.">
 <meta name="theme-color" content="#061533">
@@ -232,6 +233,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .preco-txt p{font-size:1.18rem;margin-top:16px}
 .inclui h3{color:#fff;font-size:1.05rem;margin-bottom:12px}
 .inclui .itens{margin:0;color:#e6edf7}
+.cmp-tela{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;align-items:center}.cmp-tela img{width:100%;height:auto;filter:drop-shadow(0 18px 26px rgba(6,21,51,.25))}
+@media(max-width:560px){.cmp-tela{grid-template-columns:minmax(0,1fr)}.cmp-tela img{width:min(240px,70%);margin:6px auto 0}}
+.play-selo{display:flex;width:max-content;max-width:100%;align-items:center;gap:12px;margin:14px 0 0;color:#d3def2;text-decoration:none;font-weight:600;font-size:.95rem}.play-selo img{height:44px;width:auto;display:block}
 .planos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}.planos:has(>:only-child){grid-template-columns:minmax(0,1fr);max-width:460px}
 .plano{display:flex;flex-direction:column}
 .plano .btn{margin-top:auto}
@@ -396,6 +400,7 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
   <div class="wrap heroi-grid">
     <div>
       <p class="selo" data-e><i></i><span id="seloTxt">Nova regra da escala 5x2 em vigor em 16/12/2026</span></p>
+      <a class="play-selo" data-e style="--d:1" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener"><img src="img/google-play.svg?v=1" width="180" height="53" alt="Disponível no Google Play"><span>O app já está na Google Play</span></a>
       <h1 data-e style="--d:1">A escala 6x1 acabou. <span class="g">Responda umas perguntas e sua escala sai pronta.</span></h1>
       <p class="lead" data-e style="--d:2">Sem planilha e sem juridiquês. Você conta como é o seu negócio e quem trabalha com você. A Sua Escala 5x2 entrega a escala 5x2 dentro da lei, com duas folgas para cada um e nenhum dia descoberto.</p>
       <div class="ctas" data-e style="--d:3">
@@ -406,8 +411,8 @@ dialog::backdrop{background:rgba(6,21,51,.7);backdrop-filter:blur(4px)}
     </div>
     <div class="vitrine" data-e style="--d:2">
       <img class="ze-espia" src="img/mascote.svg?v=20261115b" alt="Zé Folga, o mascote da Sua Escala 5x2">
-      <img class="mac-real" src="img/mac-tabela.webp?v=20261204" width="1544" height="1016" alt="A Sua Escala 5x2 num MacBook Pro: a escala da semana com as folgas de cada colaborador e o aviso de escala dentro da lei.">
-      <img class="iphone-real" src="img/iphone-escala.webp?v=20261204" width="675" height="1380" alt="A Sua Escala 5x2 num iPhone 17 Pro: quem trabalha e quem folga no dia, dentro da lei.">
+      <img class="mac-real" src="img/mac-tabela.webp?v=20261211" width="1544" height="1016" alt="A Sua Escala 5x2 num MacBook Pro: a escala da semana com as folgas de cada colaborador e o aviso de escala dentro da lei.">
+      <img class="iphone-real" src="img/iphone-escala.webp?v=20261211" width="675" height="1380" alt="A Sua Escala 5x2 num iPhone 17 Pro: quem trabalha e quem folga no dia, dentro da lei.">
       <div class="chip c1"><b>✓</b><div>Dentro da lei<small>conferido antes de entregar</small></div></div>
       <div class="chip c2"><b>2</b><div>folgas por funcionário<small>como manda a nova lei</small></div></div>
     </div>
@@ -480,8 +485,10 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
         <span class="rotulo">Com a Sua Escala 5x2</span>
         <h3>Na Sua Escala 5x2</h3>
         <p>Você responde umas perguntas. O sistema entrega a escala pronta e conferida.</p>
-        <div class="mini-ok" aria-hidden="true"><i>4<small>Seg</small></i><i>4<small>Ter</small></i><i>4<small>Qua</small></i><i>4<small>Qui</small></i><i>5<small>Sex</small></i><i>5<small>Sáb</small></i><i>4<small>Dom</small></i></div>
-        <ul><li>Duas folgas para cada um, juntas sempre que a operação permite.</li><li>Nenhum dia fica abaixo do mínimo de pessoas que você definiu.</li><li>Domingo de folga em rodízio, justo para a equipe.</li><li>Escala pronta em PDF, Excel, Google Planilhas ou direto no grupo do WhatsApp.</li></ul>
+        <div class="cmp-tela">
+          <ul><li>Duas folgas para cada um, juntas sempre que a operação permite.</li><li>Nenhum dia fica abaixo do mínimo de pessoas que você definiu.</li><li>Domingo de folga em rodízio, justo para a equipe.</li><li>Escala pronta em PDF, Excel, Google Planilhas ou direto no grupo do WhatsApp.</li></ul>
+          <img src="img/iphone-semana.webp?v=20261211" width="675" height="1380" loading="lazy" alt="A semana pronta no app Sua Escala 5x2, num iPhone 17 Pro: cada colaborador com T de trabalha e F de folga.">
+        </div>
       </div>
     </div>
   </div>
@@ -518,10 +525,10 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       </div>
       <div class="fundo-app" data-r>
         <div class="iphone-troca tela-img">
-          <img class="on" src="img/iphone-quiz.webp?v=20261204" width="675" height="1380" alt="O quiz num iPhone 17 Pro: quantos colaboradores em cada função, só com números.">
-          <img src="img/iphone-escala.webp?v=20261204" width="675" height="1380" alt="A escala pronta num iPhone 17 Pro: quem trabalha e quem folga no dia, separado por setor." loading="lazy">
-          <img src="img/iphone-semana.webp?v=20261204" width="675" height="1380" alt="A semana inteira num iPhone 17 Pro: cada colaborador com T de trabalha e F de folga, de segunda a domingo." loading="lazy">
-          <img src="img/iphone-saidas.webp?v=20261204" width="675" height="1380" alt="Publicar e compartilhar num iPhone 17 Pro: WhatsApp, link da equipe, PDF, Word, Excel e PowerPoint." loading="lazy">
+          <img class="on" src="img/iphone-quiz.webp?v=20261211" width="675" height="1380" alt="O quiz num iPhone 17 Pro: quantos colaboradores em cada função, só com números.">
+          <img src="img/iphone-escala.webp?v=20261211" width="675" height="1380" alt="A escala pronta num iPhone 17 Pro: quem trabalha e quem folga no dia, separado por setor." loading="lazy">
+          <img src="img/iphone-semana.webp?v=20261211" width="675" height="1380" alt="A semana inteira num iPhone 17 Pro: cada colaborador com T de trabalha e F de folga, de segunda a domingo." loading="lazy">
+          <img src="img/iphone-saidas.webp?v=20261211" width="675" height="1380" alt="Publicar e compartilhar num iPhone 17 Pro: WhatsApp, link da equipe, PDF, Word, Excel e PowerPoint." loading="lazy">
         </div>
       </div>
     </div>
@@ -641,7 +648,7 @@ v.addEventListener('timeupdate',function(){if(!ligado||!v.duration)return;var q=
       <p>Toda empresa com funcionário vai ter que mudar a escala até 15 de dezembro. Mande o link para quem você conhece: o dono da loja vizinha, o grupo da associação, os amigos empresários.</p>
     </div>
     <ol class="indique-passos">
-      <li data-r><b>1</b><span>Pegue o link em <strong>Mais › Indique para quem conhece</strong></span></li>
+      <li data-r><b>1</b><span>Pegue o link em <strong>Menu › Indique para empresários</strong></span></li>
       <li data-r style="--d:1"><b>2</b><span>Mande no WhatsApp para outros empresários<i><img src="img/formatos/whatsapp.svg?v=20261115b" alt="" width="26" height="26"></i></span></li>
       <li data-r style="--d:2"><b>3</b><span>Ele monta a escala dele em uns 2 minutos</span></li>
     </ol>

@@ -6,9 +6,7 @@
 <!-- sem zoom com os dedos (pinça) nem com toque duplo: no Safari, no Chrome e no app da tela inicial -->
 <style>html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}body{touch-action:pan-x pan-y}
 @media(max-width:860px){input,select,textarea{font-size:16px!important}}</style>
-<script>(function(){var p=function(e){e.preventDefault()},o={passive:false};
-['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,o)});
-document.addEventListener('touchmove',function(e){if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},o);})()</script>
+<script src="/sem-zoom.js?v=1"></script>
 <meta name="theme-color" content="#071d41">
 <script>(function(){var a=false;try{if(/[?&]origem=android\b/.test(location.search)||document.referrer.indexOf('android-app://')===0)localStorage.setItem('appAndroid','1');a=localStorage.getItem('appAndroid')==='1'}catch(e){a=/[?&]origem=android\b/.test(location.search)}window.APP_ANDROID=a;if(a)document.documentElement.classList.add('app-android')})()</script>
 <script>try{var t=localStorage.getItem('tema');if(t==='escuro'||t==='auto')document.documentElement.dataset.tema=t}catch(e){}</script>
@@ -131,6 +129,8 @@ main.larga{max-width:1180px}
 .aviso.azul{background:var(--azul-claro);color:var(--azul-esc-tx)}
 .aviso.verde{background:var(--verde-claro);color:var(--verde-esc-tx)}
 .aviso .btn{margin-top:10px}
+.fim-quiz{padding:22px 18px}.fim-play{display:flex;align-items:center;gap:12px;margin:16px 0;padding:12px 14px;border:1px solid var(--linha,#dfe5ee);border-radius:14px;text-decoration:none;color:inherit;background:#fff}.fim-play img{border-radius:12px;flex:none}.fim-play span{flex:1;display:grid;gap:2px}.fim-play small{color:var(--texto,#555);font-weight:500}.fim-play i{font-style:normal;font-weight:700;color:#fff;background:#168821;border-radius:999px;padding:8px 14px;flex:none}
+.fim-tit{font-size:1.15rem;margin:20px 0 10px}.fim-mats{display:grid;gap:12px}.fim-mat{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:start;border:1px solid var(--linha,#dfe5ee);border-radius:14px;padding:10px;background:#fff}.fim-mat img{width:100%;height:auto;border-radius:10px}.fim-mat p{margin:4px 0 8px;font-size:.9rem;color:var(--texto,#555)}@media(max-width:420px){.fim-mat{grid-template-columns:1fr}}
 .planos-bt{display:grid;gap:8px;margin-top:12px;max-width:420px;margin-inline:auto}.planos-bt small{text-align:center;color:var(--texto);font-weight:500}
 .aviso-plano b{color:inherit}.plano-nome{font-size:1.1rem;margin:2px 0 4px}.plano-sit{margin:6px 0}.plano-sit.aviso-fraco{color:var(--amarelo-tx);font-weight:600}
 #v-conta #mcPlano a:not(.btn){color:var(--azul);font-weight:700}
