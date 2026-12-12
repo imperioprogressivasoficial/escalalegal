@@ -556,7 +556,7 @@ function pintaLateral() {
   const el = $('#lateral'); if (!el) return;
   const mc = ehModoContador(), { principal, recursos, config, meu } = itensMenu(), abertos = gruposAbertos();
   // subitem: só texto; item de topo: ícone + texto (o texto vira dica quando o menu está recolhido)
-  const sub = ([r, t, brilho]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}${brilho ? '<i class="lat-brilho" title="Você tem acesso" aria-label="comprado"></i>' : ''}</button>`;
+  const sub = ([r, t, brilho]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}${brilho ? '<svg class="lat-brilho" viewBox="0 0 24 24" role="img" aria-label="comprado"><title>Você tem acesso</title><path d="M12 2.5l2.8 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17.4l-6 3.5 1.5-6.8-5.2-4.6 6.9-.7z"/></svg>' : ''}</button>`;
   const item = x => {
     const [r, t, subs] = x;
     if (!Array.isArray(subs)) return `<button type="button" class="lat-item" data-ir="${r}" data-lat="${r}" data-tip="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span></button>`;
@@ -798,7 +798,7 @@ function tourInterface() {
     ['[data-grupo="escala"]', 'Escala', 'Dia, Semana e Mês, a tela de Feriados e o Enviar escala, com a escala individual de cada colaborador.'],
     ['[data-grupo="colaboradores"]', 'Colaboradores', 'Cadastro da equipe, Ausências e férias, Funções, Setores e Banco de horas.'],
     ['[data-grupo="fechamento"]', 'Fechamento', 'Feche o mês e dê acesso à contabilidade, sem custo.'],
-    ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso. O que você comprou fica com um brilho.'],
+    ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso. O que você comprou fica com uma estrelinha.'],
     ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos de 1 minuto.'],
     ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto no seu plano a cada empresa indicada que comprar.'],
     ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento (com a logo de cada unidade), Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],

@@ -110,6 +110,21 @@
   .sp-tit{margin-top:12px}
   .sp-topo::before{content:"";position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:rgba(255,255,255,.35)}
 }
+.sp-fab.sp-app{background:transparent;padding:0;width:54px;height:54px;justify-content:center;border-radius:50%;box-shadow:none;right:16px}
+.sp-fab.sp-app:hover{background:transparent;transform:scale(1.06)}
+.sp-fab.sp-app img{width:54px;height:54px;border-radius:14px;filter:drop-shadow(0 8px 14px rgba(7,29,65,.4));animation:spZe 4.5s ease-in-out infinite;transform-origin:50% 90%}
+.sp-fab.sp-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@keyframes spZe{0%,62%,100%{transform:translateY(0) rotate(0)}68%{transform:translateY(-6px) rotate(-8deg)}74%{transform:translateY(-6px) rotate(8deg)}80%{transform:translateY(-3px) rotate(-5deg)}86%{transform:translateY(0) rotate(0)}}
+.sp-bal{position:fixed;right:80px;bottom:calc(24px + var(--sp-baixo,0px) + env(safe-area-inset-bottom));z-index:70;max-width:250px;background:#fff;color:#1b2333;border-radius:16px 16px 4px 16px;padding:10px 34px 11px 13px;box-shadow:0 14px 34px -10px rgba(7,29,65,.45);font:400 14px/1.4 'Public Sans',system-ui,sans-serif;cursor:pointer;animation:spBal .3s cubic-bezier(.2,.8,.2,1) both}
+.sp-bal b{display:block;font:800 12.5px/1.2 Archivo,'Public Sans',sans-serif;color:#1351b4;margin-bottom:3px}
+.sp-bal b small{font:500 11.5px 'Public Sans',sans-serif;color:#6b7488;margin-left:5px}
+.sp-bal .sp-dig{padding:4px 0 2px;background:none}
+.sp-bal .sp-x{position:absolute;top:5px;right:6px;width:24px;height:24px;border:0;background:none;color:#6b7488;font-size:18px;line-height:1;cursor:pointer;border-radius:50%}
+.sp-bal .sp-x:hover{background:#f0f2f6}
+@keyframes spBal{from{opacity:0;transform:translateY(8px) scale(.96)}}
+.sp-aberto .sp-bal,body:has(dialog[open]) .sp-bal,body.modo-foco .sp-bal{display:none}
+@media(max-width:640px){.sp-fab.sp-app{width:50px;height:50px;right:12px}.sp-fab.sp-app img{width:50px;height:50px}.sp-bal{right:70px;max-width:220px}}
+@media(prefers-reduced-motion:reduce){.sp-fab.sp-app img,.sp-bal{animation:none}}
 @media(prefers-reduced-motion:reduce){.sp-p,.sp-fundo,.sp-fab,.sp-seta{transition:none}.sp-dig i{animation:none}}
 `;
 
@@ -176,6 +191,7 @@
     fab.setAttribute('aria-label', M.fabAria);
     fab.onclick = () => abrir();
     d.body.appendChild(fab);
+    if (!SITE) { fab.classList.add('sp-app'); fab.querySelector('img').src = '/img/mascote.svg'; balaoDepois(fab); }
     // no app, no celular: rolando para baixo o botão sai da frente do conteúdo; volta ao rolar para cima ou no fim da tela
     if (!SITE) {
       let y0 = window.scrollY;
@@ -232,6 +248,33 @@
       }
     });
     painel = { fundo, p };
+  }
+
+  // no app: depois de um tempo mexendo, o Zé (Escalinha) "digita" e oferece ajuda, uma vez por sessão
+  function balaoDepois(fab) {
+    let vist = false; try { vist = sessionStorage.getItem('sp-balao') === '1'; } catch {}
+    if (vist) return;
+    let ativo = 0, ultimo = Date.now();
+    ['pointerdown', 'keydown', 'scroll'].forEach(ev => window.addEventListener(ev, () => { ultimo = Date.now(); }, { passive: true, capture: true }));
+    const t = setInterval(() => {
+      // só conta o tempo com a tela à vista e a pessoa mexendo (parada há menos de 1 min)
+      if (d.visibilityState === 'visible' && Date.now() - ultimo < 60000) ativo += 5;
+      if (ativo < 120 || d.documentElement.classList.contains('sp-aberto') || fab.classList.contains('sp-recua') || d.body.classList.contains('modo-foco')) return;
+      clearInterval(t); try { sessionStorage.setItem('sp-balao', '1'); } catch {}
+      const b = d.createElement('div');
+      b.className = 'sp-bal'; b.setAttribute('role', 'status');
+      b.innerHTML = '<b>Escalinha <small>digitando…</small></b><div class="sp-dig" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="sp-x" aria-label="Fechar">×</button>';
+      d.body.appendChild(b);
+      const fecha = () => b.remove();
+      b.querySelector('.sp-x').onclick = e => { e.stopPropagation(); fecha(); };
+      b.onclick = () => { fecha(); abrir(); };
+      setTimeout(() => {
+        if (!b.isConnected) return;
+        b.querySelector('small').remove(); b.querySelector('.sp-dig').remove();
+        b.querySelector('b').insertAdjacentHTML('afterend', '<span>Tá montando a escala? Se travar em alguma coisa, é só me chamar aqui.</span>');
+      }, 2200);
+      setTimeout(fecha, 30000);
+    }, 5000);
   }
 
   async function abrir(op = {}) {
