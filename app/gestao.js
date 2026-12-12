@@ -17,7 +17,7 @@ const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10
 const PAPEL_NOME = { dono: 'Dono', gestor: 'Gestor', contador: 'Contador' };
 
 const { jornada } = require('./jornada.js');
-module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, CHECKOUTS = {}, criaLink, fila, modelo, APP_URL, rodapeSuporte, VALOR_COMISSAO = 0 }) {
+module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, CHECKOUTS = {}, criaLink, fila, modelo, APP_URL, rodapeSuporte, PCT_COMISSAO = 0, CUPOM_INDICACAO = '' }) {
   // ---------- conta e permissões ----------
   const naConta = erro(async (req, res, next) => {
     const cid = +req.get('x-conta') || req.u.id;
@@ -80,7 +80,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // setores da unidade (mínimo por setor; tabela própria em db/setores.sql)
   const Setores = require('./setores.js');
   const setores = Setores({ app, q, erro, L, LE, minhaEquipe, auditar });
-  const logo = require('./logo.js')({ app, q, erro, L, soDono, auditar });
+  const logo = require('./logo.js')({ app, q, erro, L, LE, soDono, auditar, minhaEquipe });
 
   // ---------- ocorrências na escala ----------
   // ocorrências de dia inteiro dos funcionários no período [de, ate]
@@ -172,6 +172,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const fixosDias = v => [...new Set((Array.isArray(v) ? v : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d < 7))].slice(0, 6);
   app.get('/api/equipes', L, erro(async (req, res) => {
     const { rows } = await q(`select e.*, (select count(*)::int from funcionarios f where f.equipe_id=e.id and f.ativo) total,
+      (select l.em from equipe_logo l where l.equipe_id=e.id) logo_em,
       (select max(criado_em) from escalas s where s.equipe_id=e.id) ultima,
       (e.link_token is not null or exists (select 1 from escalas s where s.equipe_id=e.id and s.inicio <= current_date)
         or exists (select 1 from empresa_config c where c.conta_id=e.usuario_id and c.escala_enviada_em is not null)) publicada
@@ -1013,11 +1014,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const r = await q('update usuarios set ref_codigo=$1 where id=$2 and ref_codigo is null and not exists (select 1 from usuarios where ref_codigo=$1) returning ref_codigo', [c, req.u.id]);
       codigo = r.rows[0]?.ref_codigo || (await q('select ref_codigo from usuarios where id=$1', [req.u.id])).rows[0].ref_codigo;
     }
+    // desconto: liberado depois de 7 dias (prazo de arrependimento do indicado); 'paga' = desconto já usado
     const { rows } = await q(`select count(*) filter (where status<>'cancelada')::int vendas,
-        coalesce(sum(valor) filter (where status='devida'), 0) a_receber, coalesce(sum(valor) filter (where status='paga'), 0) recebido
+        count(*) filter (where status='devida' and criado_em < now() - interval '7 days')::int liberados,
+        count(*) filter (where status='devida' and criado_em >= now() - interval '7 days')::int em_espera,
+        count(*) filter (where status='paga')::int usados
       from comissoes where afiliado_id=$1`, [req.u.id]);
-    const { rows: pix } = await q('select pix from usuarios where id=$1', [req.u.id]);
-    res.json({ codigo, link: `${APP_URL}/?ind=${codigo}`, valor_por_venda: VALOR_COMISSAO, ...rows[0], pix: pix[0]?.pix || '' });
+    res.json({ codigo, link: `${APP_URL}/?ind=${codigo}`, percentual: PCT_COMISSAO, ...rows[0], cupom: rows[0].liberados && CUPOM_INDICACAO ? CUPOM_INDICACAO : null });
   }));
   app.put('/api/indicacao/pix', logado, erro(async (req, res) => {
     await q('update usuarios set pix=$1 where id=$2', [limpa(req.body?.pix, 120) || null, req.u.id]);

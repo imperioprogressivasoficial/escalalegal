@@ -216,7 +216,7 @@ function botoesExportar() {
 function folhaExportar() {
   folha(`<h2>Enviar escala</h2><p style="margin-top:4px" class="dica">${modoEsc === 'mes' ? 'O mês inteiro numa página só, com o resumo da lei.' : `4 semanas a partir de ${dm(semData)}, com o resumo da lei.`}</p>
     <button class="previa" data-ir="escala/mes"><img id="previaImg" alt="Prévia da escala"><span>Ver o mês ›</span></button>
-    <p class="saida-tit">Para um colaborador</p><div class="tiles"><button class="tile tile-larga" data-x="individual"><img class="logo" src="/img/formatos/whatsapp.svg?v=20261115b" alt=""><span><b>Escala individual</b><small>Só a escala da pessoa, para mandar no WhatsApp dela</small></span></button></div>
+    <p class="saida-tit">Para um colaborador</p><div class="tiles"><button class="tile tile-larga" data-x="individual"><img class="logo" src="/img/formatos/whatsapp.svg?v=20261115b" alt=""><span><b>Escala individual</b><small>A agenda do mês de cada colaborador, para mandar no WhatsApp dele</small></span></button></div>
     ${botoesExportar()}
     <p class="saida-tit">Todas as unidades juntas</p><div class="tiles">
       <button class="tile" data-x="todas-jpg"><img class="logo" src="/img/formatos/jpg.svg?v=20261115b" alt=""><span><b>Todas em uma imagem</b><small>As escalas de todas as unidades num JPG só</small></span></button>
@@ -384,6 +384,7 @@ function desenhaBloco(ctx, x0, y0, W, w) {
     });
     y += linH;
   });
+  if (w.individual) return y + 10 - y0; // escala de uma pessoa: sem a linha de cobertura da equipe
   ctx.font = '700 15px "Public Sans", Arial, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#6b778a'; ctx.fillText('Trabalhando (mín.)', x0 + 8, y + 20);
   DIAS.forEach((_, d) => {
     if (!w.abertos[d]) return; const p = w.linhas.filter(x => x[d] === 'T').length, ok = p >= w.minimo[d];
@@ -456,13 +457,13 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
 }
 function arred(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.fill(); }
 function quebra(ctx, texto, larg) { const palavras = texto.split(' '), linhas = []; let l = ''; for (const p of palavras) { const t = l ? l + ' ' + p : p; if (ctx.measureText(t).width > larg && l) { linhas.push(l); l = p; } else l = t; } if (l) linhas.push(l); return linhas; }
-async function canvasDaEscala(sems, comLei = true) {
+async function canvasDaEscala(sems, comLei = true, titulo = nomeVisao()) {
   try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
   const W = 1240, M = 40, esc2 = 2, r = resumoPeriodo(sems);
   const medir = document.createElement('canvas').getContext('2d'); medir.font = '500 17px "Public Sans", Arial, sans-serif';
   const leiLinhas = comLei ? [...(r.problemas.length ? r.problemas.map(p => '! ' + p.titulo) : ['✓ Dentro da lei']), ...r.regras.map(t => '• ' + t),
     ...(r.ferTrab ? [`• Neste período: ${plural(r.ferTrab, 'dia trabalhado', 'dias trabalhados')} em feriado. Pague em dobro ou dê outra folga (Lei 605/49).`] : [])].flatMap(t => quebra(medir, t, W - 2 * M)) : [];
-  const altBlocos = sems.map(w => 48 + 48 + w.linhas.length * 46 + 40 + 30);
+  const altBlocos = sems.map(w => 48 + 48 + w.linhas.length * 46 + (w.individual ? 40 : 70));
   const H = 90 + altBlocos.reduce((a, b) => a + b, 0) + (comLei ? 50 + leiLinhas.length * 26 : 0) + 50;
   const cv = document.createElement('canvas'); cv.width = W * esc2; cv.height = H * esc2;
   const ctx = cv.getContext('2d'); ctx.scale(esc2, esc2);
@@ -474,12 +475,12 @@ async function canvasDaEscala(sems, comLei = true) {
     const k = Math.min(260 / logo.naturalWidth, 54 / logo.naturalHeight), lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
     ctx.drawImage(logo, M, 35 - lh / 2, lw, lh);
     ctx.fillStyle = corMarca() || '#d5dce6'; ctx.fillRect(M, 68, W - 2 * M, corMarca() ? 3 : 1);
-    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+    ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(titulo, W - M, 35);
   } else {
     ctx.fillStyle = corMarca() ? escuroDe(corMarca()) : '#071d41'; ctx.fillRect(0, 0, W, 70);
     ctx.textAlign = 'left'; ctx.font = '800 26px Archivo, Arial, sans-serif';
     ctx.fillStyle = '#fff'; ctx.fillText('SuaEscala', M, 35); const lx = M + ctx.measureText('SuaEscala').width; ctx.fillStyle = '#7be08a'; ctx.fillText('5x2', lx, 35);
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(nomeVisao(), W - M, 35);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '700 20px "Public Sans", Arial, sans-serif'; ctx.fillText(titulo, W - M, 35);
   }
   let y = 90;
   sems.forEach((w, i) => { desenhaBloco(ctx, M, y, W - 2 * M, w); y += altBlocos[i]; });
@@ -642,43 +643,149 @@ function csvDaEscala(sems) {
   return new Blob(['\ufeff' + L.map(l => l.map(c).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
 }
 
-// Enviar escala › Escala individual: escolhe o colaborador e manda só a escala dele (4 semanas), em texto
+// Enviar escala › Escala individual: a agenda do MÊS de um colaborador, com o banner "Agenda de junho · Maria, segue sua agenda".
+// Sai como imagem (WhatsApp), PDF, link pessoal (abre no celular dele) ou texto.
+const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const maiusc = t => t.charAt(0).toUpperCase() + t.slice(1);
+// dias do mês da pessoa: [{data, c, rot, sub, tipo, fer}]
+async function agendaDoMes(f, ano, mes) {
+  const sems = await carregaMes(ano, mes), q = quadroMes(sems, ano, mes);
+  const k = q.funcs.findIndex(x => x.id === f.id);
+  return q.dias.map((d, i) => {
+    const c = k < 0 ? null : q.linhas[k][i];
+    const fer = d.feriado || null;
+    let tipo, rot, sub = '';
+    if (c === null || c === undefined) { tipo = 'nada'; rot = ''; }
+    else if (c === 'T') { tipo = 'T'; rot = 'Trabalha'; sub = f.horario || ''; }
+    else if (c === 'F') { tipo = 'F'; rot = 'Folga'; }
+    else if (c === 'X' || c === 'P') { tipo = 'X'; rot = fer ? 'Feriado' : 'Fechado'; }
+    else { tipo = 'A'; rot = COD[c] || c; }
+    return { data: d.data, c, tipo, rot, sub, fer };
+  });
+}
+const resumoAgenda = ds => ({ trab: ds.filter(d => d.tipo === 'T').length, folgas: ds.filter(d => d.tipo === 'F').length, aus: ds.filter(d => d.tipo === 'A').length });
+function textoAgenda(f, ano, mes, ds) {
+  const r = resumoAgenda(ds), folgas = ds.filter(d => d.tipo === 'F').map(d => d.data.slice(8, 10) + '/' + d.data.slice(5, 7));
+  const linhas = [`Olá, ${nomeCurto(f.nome)}! Segue sua agenda de ${MES_NOME[mes - 1]}${conta?.empresa ? ' na ' + conta.empresa : ''}${atual ? ' (' + atual.nome + ')' : ''}.`, '',
+    `Trabalha ${r.trab} ${r.trab === 1 ? 'dia' : 'dias'}${f.horario ? ', das ' + f.horario.replace('–', ' às ') : ''}.`,
+    folgas.length ? `*Folgas:* ${folgas.join(', ')}` : 'Sem folga registrada neste mês.'];
+  const aus = ds.filter(d => d.tipo === 'A'); if (aus.length) linhas.push(`*${aus[0].rot}:* ${aus.map(d => d.data.slice(8, 10) + '/' + d.data.slice(5, 7)).join(', ')}`);
+  const fer = ds.filter(d => d.fer); if (fer.length) linhas.push(`Feriados: ${fer.map(d => `${d.data.slice(8, 10)}/${d.data.slice(5, 7)} ${d.fer}`).join(', ')}`);
+  linhas.push('', 'Qualquer dúvida, fale com a gente.');
+  return linhas.join('\n');
+}
+// ilustração do feriado dentro do canvas
+const imgFer = {};
+function carregaIcoFer(nome) {
+  const svg = (window.icoFer ? icoFer(nome) : '').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  if (!svg) return Promise.resolve(null);
+  return imgFer[svg] ||= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+}
+async function canvasAgenda(f, ano, mes, ds) {
+  await Promise.all([document.fonts?.load('900 64px Archivo'), document.fonts?.load('700 24px "Public Sans"')].map(p => p && p.catch(() => {})));
+  const W = 1080, cel = 140, gap = 8, x0 = (W - (cel * 7 + gap * 6)) / 2;
+  const off = (new Date(ds[0].data + 'T12:00:00').getDay() + 6) % 7, linhas = Math.ceil((off + ds.length) / 7), celH = 124;
+  const topo = 330, H = topo + 150 + 50 + linhas * (celH + gap) + 120;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'), ret = (a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
+  x.fillStyle = '#f3f5f8'; x.fillRect(0, 0, W, H);
+  // banner
+  const g = x.createLinearGradient(0, 0, W, topo); g.addColorStop(0, '#061533'); g.addColorStop(.6, '#0b2d6b'); g.addColorStop(1, '#1351b4');
+  x.fillStyle = g; x.fillRect(0, 0, W, topo);
+  x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 2; for (let i = 0; i < W; i += 48) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, topo); x.stroke(); } for (let j = 0; j < topo; j += 48) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  const logo = await logoEmpresa().catch(() => null), masc = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = '/img/mascote.svg'; });
+  if (logo) { const h = 70, w = Math.min(220, logo.width * h / logo.height); x.fillStyle = '#fff'; ret(60, 46, w + 28, h + 20, 16); x.fill(); x.drawImage(logo, 74, 56, w, h); }
+  else { x.fillStyle = '#ffcd07'; x.font = '800 26px "Public Sans"'; x.fillText('Sua Escala 5x2', 60, 80); }
+  if (masc) x.drawImage(masc, W - 250, 70, 190, 190);
+  x.fillStyle = '#ffcd07'; x.font = '800 30px "Public Sans"'; x.fillText(`${nomeCurto(f.nome)}, segue sua agenda`, 60, 190);
+  x.fillStyle = '#fff'; x.font = '900 76px Archivo'; x.fillText(`${maiusc(MES_NOME[mes - 1])} de ${ano}`, 60, 266);
+  x.fillStyle = '#b7c8e6'; x.font = '600 24px "Public Sans"'; x.fillText([atual?.nome, conta?.empresa].filter(Boolean).join(' · ').slice(0, 60), 60, 306);
+  // resumo
+  const r = resumoAgenda(ds), chips = [[`${r.trab}`, r.trab === 1 ? 'dia de trabalho' : 'dias de trabalho', '#e8f0fb', '#1351b4'], [`${r.folgas}`, r.folgas === 1 ? 'folga' : 'folgas', '#ffcd07', '#4a3a00']];
+  if (f.horario) chips.push([f.horario, 'horário', '#e3f5e1', '#0f5c17']);
+  if (r.aus) chips.push([`${r.aus}`, (ds.find(d => d.tipo === 'A')?.rot || 'ausência').toLowerCase(), '#ece7fb', '#4b2a9a']);
+  let cx = 60; const cy = topo + 30, cw = (W - 120 - (chips.length - 1) * 14) / chips.length;
+  for (const [n, t, bg, tx] of chips) { x.fillStyle = bg; ret(cx, cy, cw, 96, 18); x.fill(); x.fillStyle = tx; x.font = '900 40px Archivo'; x.fillText(n, cx + 20, cy + 50); x.font = '700 20px "Public Sans"'; x.fillText(t, cx + 20, cy + 80); cx += cw + 14; }
+  // calendário
+  let y = topo + 160;
+  x.font = '800 20px "Public Sans"'; x.fillStyle = '#566173'; x.textAlign = 'center';
+  ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach((d, i) => x.fillText(d, x0 + i * (cel + gap) + cel / 2, y + 22));
+  y += 40;
+  const cores = { T: corTrabalho(), F: corFolga(), A: ['#ece7fb', '#4b2a9a'], X: ['#e3e7ee', '#7a8496'], nada: ['#ffffff', '#c2c8d2'] };
+  for (let i = 0; i < ds.length; i++) {
+    const d = ds[i], p = off + i, col = p % 7, lin = Math.floor(p / 7), cx2 = x0 + col * (cel + gap), cy2 = y + lin * (celH + gap);
+    const [bg, tx] = cores[d.tipo]; x.fillStyle = bg; ret(cx2, cy2, cel, celH, 16); x.fill();
+    if (d.tipo === 'nada') { x.strokeStyle = '#dfe3ea'; x.lineWidth = 2; x.stroke(); }
+    x.textAlign = 'left'; x.fillStyle = tx; x.font = '900 34px Archivo'; x.fillText(String(+d.data.slice(8)), cx2 + 14, cy2 + 42);
+    x.font = '800 21px "Public Sans"'; x.fillText(d.rot, cx2 + 14, cy2 + 84);
+    if (d.sub) { x.font = '600 16px "Public Sans"'; x.fillText(d.sub, cx2 + 14, cy2 + 108); }
+    if (d.fer) { const ic = await carregaIcoFer(d.fer); if (ic) x.drawImage(ic, cx2 + cel - 50, cy2 + 10, 40, 40); if (!d.sub) { x.font = '600 15px "Public Sans"'; x.fillText(d.fer.slice(0, 16), cx2 + 14, cy2 + 108); } }
+  }
+  x.textAlign = 'center'; x.fillStyle = '#566173'; x.font = '600 20px "Public Sans"';
+  x.fillText('Feita na Sua Escala 5x2 · dentro da nova lei (EC 141/2026)', W / 2, H - 50);
+  return cv;
+}
+// escolher o colaborador
 async function folhaIndividual() {
   let sems;
   try { sems = await carregaPeriodo(); } catch (err) { return toast(err.message); }
   if (!sems.length) return toast('Ainda não tem escala para enviar.');
-  const pessoas = sems[0].funcionarios.map((f, i) => ({f, i})).filter(o => typeof naVisao !== 'function' || naVisao(o.f));
-  folha(`<h2>Escala individual</h2><p class="dica" style="margin-top:4px">Escolha o colaborador. Ele recebe só a escala dele, de ${br(sems[0].inicio)} a ${br(fimSemana(sems[sems.length - 1]))}.</p>
-    <ul class="ind-lista">${pessoas.map(o => `<li><button type="button" data-ind="${o.i}">${typeof avc === 'function' ? avc(o.f.nome) : ''}<span><b>${esc(o.f.nome)}</b><small>${esc([o.f.cargo, o.f.horario].filter(Boolean).join(' · ') || 'Toque para ver a escala dele')}</small></span><span class="seta">›</span></button></li>`).join('')}</ul>
+  const pessoas = sems[0].funcionarios.filter(f => typeof naVisao !== 'function' || naVisao(f));
+  folha(`<h2>Escala individual</h2><p class="dica" style="margin-top:4px">Escolha o colaborador. Ele recebe a agenda do mês, só com os dias dele.</p>
+    <ul class="ind-lista">${pessoas.map((f, i) => `<li><button type="button" data-ind="${i}">${typeof avc === 'function' ? avc(f.nome) : ''}<span><b>${esc(f.nome)}</b><small>${esc([f.cargo, f.horario].filter(Boolean).join(' · ') || 'Toque para montar a agenda dele')}</small></span><span class="seta">›</span></button></li>`).join('')}</ul>
     <button class="link" id="indVolta" style="margin-top:12px">‹ Outras formas de enviar</button>`);
   $('#indVolta').onclick = folhaExportar;
-  $$('[data-ind]').forEach(b => b.onclick = () => individual(sems, +b.dataset.ind));
+  $$('[data-ind]').forEach(b => b.onclick = () => individual(pessoas[+b.dataset.ind]));
 }
-function textoIndividual(sems, fi) {
-  const f = sems[0].funcionarios[fi], linhas = [`Olá, ${nomeCurto(f.nome)}! Esta é a sua escala${conta?.empresa ? ' na ' + conta.empresa : ''}${atual ? ' (' + atual.nome + ')' : ''}:`];
-  for (const w of sems) {
-    const k = w.funcionarios.findIndex(x => x.id === f.id); if (k < 0) continue;
-    linhas.push('', `*Semana de ${br(w.inicio).slice(0, 5)} a ${br(fimSemana(w)).slice(0, 5)}*`);
-    w.linhas[k].forEach((c, d) => {
-      const data = soma(w.inicio, d);
-      const st = !w.abertos[d] || c === 'P' ? 'fechado' : c === 'T' ? 'trabalha' + (f.horario ? ' ' + f.horario : '') : c === 'F' ? '*FOLGA*' : (COD[c] || c).toLowerCase();
-      linhas.push(`${DIAS[d]} ${br(data).slice(0, 5)}: ${st}`);
-    });
-  }
-  linhas.push('', 'Qualquer dúvida, fale com a gente.');
-  return linhas.join('\n');
-}
-function individual(sems, fi) {
-  const f = sems[0].funcionarios[fi], txt = textoIndividual(sems, fi);
+async function individual(f, ano, mes) {
+  const hoje = hojeIso(); ano ||= +hoje.slice(0, 4); mes ||= +hoje.slice(5, 7);
+  const opMes = [0, 1, 2].map(n => { const m = (+hoje.slice(5, 7) - 1 + n) % 12 + 1, a = +hoje.slice(0, 4) + Math.floor((+hoje.slice(5, 7) - 1 + n) / 12); return [a, m]; });
   const tel = String((typeof funcs !== 'undefined' ? funcs.find(x => x.id === f.id)?.telefone : '') || '').replace(/\D/g, '');
-  const num = tel.length >= 10 ? (tel.length <= 11 ? '55' + tel : tel) : '';
-  window.marcaEnviada?.();
-  folha(`<h2>Escala de ${esc(nomeCurto(f.nome))}</h2>
-    <pre class="ind-txt">${esc(txt)}</pre>
-    <div class="opcoes-grandes"><a class="btn cheio btn-zap" href="https://wa.me/${num}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><img src="/img/formatos/whatsapp-branco.svg" alt="" width="26" height="26">${num ? 'Enviar no WhatsApp dele' : 'Enviar no WhatsApp'}</a>
-    <button id="indCopiar">Copiar o texto</button></div>
+  const num = tel.length >= 10 ? (tel.length <= 11 ? '55' + tel : tel) : '', nm = nomeCurto(f.nome);
+  folha(`<h2>Agenda de ${esc(nm)}</h2>
+    <div class="ag-meses" role="group" aria-label="Mês">${opMes.map(([a, m]) => `<button type="button" class="chip ${a === ano && m === mes ? 'on' : ''}" data-am="${a}-${m}" aria-pressed="${a === ano && m === mes}">${maiusc(MES_NOME[m - 1])}</button>`).join('')}</div>
+    <div class="ag-prev" id="agPrev"><p class="dica">Montando a agenda de ${MES_NOME[mes - 1]}…</p></div>
+    <div class="opcoes-grandes" id="agBts" hidden><button class="btn cheio btn-zap" id="agZap"><img src="/img/formatos/whatsapp-branco.svg" alt="" width="26" height="26">${num ? `Enviar no WhatsApp de ${esc(nm)}` : 'Enviar no WhatsApp'}</button>
+      <button id="agPdf">PDF da agenda</button><button id="agImg">Baixar a imagem</button><button id="agLink">Link da escala dele (abre no celular)</button><button id="agTxt">Copiar em texto</button></div>
     ${num ? '' : '<p class="dica" style="margin-top:8px">Para abrir direto a conversa dele, cadastre o telefone no cadastro do colaborador.</p>'}
     <button class="link" id="indOutro" style="margin-top:12px">‹ Escolher outro colaborador</button>`);
-  $('#indCopiar').onclick = () => copiar(txt, 'Copiado. Cole na conversa do colaborador.');
   $('#indOutro').onclick = folhaIndividual;
+  $$('[data-am]').forEach(b => b.onclick = () => { const [a, m] = b.dataset.am.split('-').map(Number); individual(f, a, m); });
+  let ds, cv, jpg;
+  try { ds = await agendaDoMes(f, ano, mes); cv = await canvasAgenda(f, ano, mes, ds); jpg = await jpgBlob(cv); }
+  catch (e) { if ($('#agPrev')) $('#agPrev').innerHTML = `<p class="erro">Não deu para montar a agenda. ${esc(e.message || '')}</p>`; return; }
+  if (!$('#agPrev')) return;
+  const url = URL.createObjectURL(jpg);
+  $('#agPrev').innerHTML = `<img src="${url}" alt="Agenda de ${esc(nm)} em ${MES_NOME[mes - 1]}">`;
+  $('#agBts').hidden = false; window.marcaEnviada?.();
+  const base = `agenda-${String(nm).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}-${MES_NOME[mes - 1].normalize('NFD').replace(/[^a-z]/g, '')}`;
+  const txt = textoAgenda(f, ano, mes, ds), arqJpg = new File([jpg], base + '.jpg', { type: 'image/jpeg' });
+  const pdf = async () => new File([pdfDeJpegs([{ bytes: new Uint8Array(await jpg.arrayBuffer()), w: cv.width, h: cv.height }])], base + '.pdf', { type: 'application/pdf' });
+  const manda = async (arq, aviso) => {
+    if (navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ files: [arq], text: txt.split('\n')[0] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    baixar(arq, arq.name); toast(aviso);
+  };
+  $('#agZap').onclick = async () => {
+    // no celular: compartilha a imagem direto no WhatsApp; no computador: baixa a imagem e abre a conversa com o texto
+    if (navigator.canShare?.({ files: [arqJpg] })) { try { await navigator.share({ files: [arqJpg], text: txt.split('\n')[0] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    baixar(jpg, arqJpg.name); open(`https://wa.me/${num}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+    toast('Imagem baixada. Anexe na conversa que abriu.');
+  };
+  $('#agPdf').onclick = async () => manda(await pdf(), 'PDF baixado. Anexe na conversa do colaborador.');
+  $('#agImg').onclick = () => manda(arqJpg, 'Imagem baixada. Anexe na conversa do colaborador.');
+  $('#agTxt').onclick = () => copiar(txt, 'Copiado. Cole na conversa do colaborador.');
+  // link pessoal: o colaborador abre no celular e vê só os dias dele (hoje, próxima folga, 4 semanas), sem login
+  $('#agLink').onclick = async ev => {
+    const bt = ev.currentTarget; bt.disabled = true;
+    try {
+      const r = await api(`/api/equipes/${atual.id}/link`, { method: 'POST', body: {} });
+      const u = `${r.link}?eu=${encodeURIComponent(f.nome)}`, msg = `Olá, ${nm}! Aqui você vê a sua escala sempre atualizada, quando trabalha e quando folga: ${u}`;
+      folha(`<h2>Link da escala de ${esc(nm)}</h2><p class="dica" style="margin-top:4px">Abre no celular dele, sem senha, e mostra hoje, a próxima folga e as próximas semanas. Se a escala mudar, o link mostra a nova.</p>
+        <div class="ind-link" style="margin-top:12px"><input readonly value="${esc(u)}" onclick="this.select()" aria-label="Link da escala"><button class="btn pq sec" id="ilCop">Copiar</button></div>
+        <div class="opcoes-grandes" style="margin-top:12px"><a class="btn cheio btn-zap" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><img src="/img/formatos/whatsapp-branco.svg" alt="" width="26" height="26">${num ? 'Mandar no WhatsApp dele' : 'Mandar no WhatsApp'}</a><a href="${esc(u)}" target="_blank" rel="noopener">Ver como ele vê</a></div>
+        <button class="link" id="ilVolta" style="margin-top:12px">‹ Voltar para a agenda</button>`);
+      $('#ilCop').onclick = () => copiar(u, 'Link copiado.');
+      $('#ilVolta').onclick = () => individual(f, ano, mes);
+    } catch (e) { toast(e.message); bt.disabled = false; }
+  };
 }

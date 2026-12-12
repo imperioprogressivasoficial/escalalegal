@@ -10,7 +10,7 @@ const SQL = `create table if not exists empresa_logo (
   conta_id integer primary key references usuarios(id) on delete cascade,
   logo bytea not null, tipo text not null, em timestamptz not null default now())`;
 
-module.exports = function logo({ app, q, erro, L, soDono, auditar }) {
+module.exports = function logo({ app, q, erro, L, LE, soDono, auditar, minhaEquipe }) {
   let pronto = null;
   const garante = () => (pronto ||= q(SQL).catch(e => { pronto = null; throw e; }));
   const corpo = express.raw({ type: () => true, limit: MAX });
@@ -47,6 +47,32 @@ module.exports = function logo({ app, q, erro, L, soDono, auditar }) {
     res.type(r.tipo).send(r.logo);
   }));
 
+
+  // logomarca de cada unidade (Configurações › Funcionamento): quem edita a escala pode trocar
+  if (minhaEquipe) {
+    app.put('/api/equipes/:id/logo', ...LE, minhaEquipe, recebe, erro(async (req, res) => {
+      const b = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!b || !b.length) return res.status(400).json({ erro: 'Envie a imagem da logomarca.' });
+      if (b.length > MAX) return res.status(413).json({ erro: 'A logomarca passa de 300 KB.' });
+      const tipo = tipoDaImagem(b);
+      if (!tipo) return res.status(415).json({ erro: 'Use uma imagem em PNG, JPEG ou WebP.' });
+      const { rows: [r] } = await q(`insert into equipe_logo (equipe_id, logo, tipo, em) values ($1, $2, $3, now())
+        on conflict (equipe_id) do update set logo=excluded.logo, tipo=excluded.tipo, em=now() returning em`, [req.equipe.id, b, tipo]);
+      auditar?.(req, `Trocou a logomarca da unidade ${req.equipe.nome}`);
+      res.json({ ok: true, logo_em: r.em });
+    }));
+    app.delete('/api/equipes/:id/logo', ...LE, minhaEquipe, erro(async (req, res) => {
+      const { rowCount } = await q('delete from equipe_logo where equipe_id=$1', [req.equipe.id]);
+      if (rowCount) auditar?.(req, `Tirou a logomarca da unidade ${req.equipe.nome}`);
+      res.json({ ok: true });
+    }));
+    app.get('/api/equipes/:id/logo', ...L, minhaEquipe, erro(async (req, res) => {
+      const { rows: [r] } = await q('select logo, tipo from equipe_logo where equipe_id=$1', [req.equipe.id]);
+      if (!r) return res.status(404).json({ erro: 'Sem logomarca.' });
+      res.set({ 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+      res.type(r.tipo).send(r.logo);
+    }));
+  }
   // para o /api/conta dizer se há logo (e qual versão), sem carregar a imagem
   const logoEm = async contaId => { await garante(); return (await q('select em from empresa_logo where conta_id=$1', [contaId])).rows[0]?.em || null; };
   return { garante, logoEm };

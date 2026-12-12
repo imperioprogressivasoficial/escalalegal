@@ -1,4 +1,4 @@
-// Indique e ganhe (comissão por compra indicada) e várias empresas na mesma conta.
+// Indique e ganhe (desconto no plano por compra indicada) e várias empresas na mesma conta.
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -6,9 +6,8 @@ const pular = !process.env.DATABASE_URL && 'defina DATABASE_URL para rodar';
 process.env.WEBHOOK_TOKEN ||= 'tk-teste';
 process.env.ADMIN_PASS ||= 'adm-teste';
 process.env.SESSION_SECRET ||= 'segredo-teste';
-process.env.COMISSAO_PERCENT ||= '30'; // a comissão vem desligada; o teste liga para conferir o mecanismo
 
-test('indicação vira comissão, reembolso cancela; empresa extra usa o acesso de quem criou', { skip: pular }, async t => {
+test('indicação vira desconto, reembolso cancela; empresa extra usa o acesso de quem criou', { skip: pular }, async t => {
   const { app, migrar, pool } = require('../server.js');
   await migrar();
   const srv = app.listen(0), base = `http://127.0.0.1:${srv.address().port}`;
@@ -23,9 +22,8 @@ test('indicação vira comissão, reembolso cancela; empresa extra usa o acesso 
   const { rows: [mAna] } = await pool.query('select texto from emails where para=$1 order by id desc limit 1', [`ana${id}@t.com`]);
   const a = (await chama('/api/senha/definir', { method: 'POST', body: { token: /acesso=([\w-]+)/.exec(mAna.texto)[1], senha: 'senha123', empresa: 'Loja Ana' } })).cookie;
   const ind = (await chama('/api/indicacao', { cookie: a })).json;
-  assert.match(ind.codigo, /^[a-z0-9]{6,7}$/); assert.ok(ind.link.endsWith('/?ind=' + ind.codigo)); assert.ok(ind.valor_por_venda > 0);
+  assert.match(ind.codigo, /^[a-z0-9]{6,7}$/); assert.ok(ind.link.endsWith('/?ind=' + ind.codigo)); assert.ok(ind.percentual > 0);
   assert.equal((await chama('/api/indicacao', { cookie: a })).json.codigo, ind.codigo, 'o código não muda');
-  await chama('/api/indicacao/pix', { method: 'PUT', cookie: a, body: { pix: 'ana@pix.com' } });
 
   // 1) indicado pelo formulário da página de vendas (lead com o código) e compra aprovada
   const b = `bruno${id}@t.com`;
@@ -37,26 +35,36 @@ test('indicação vira comissão, reembolso cancela; empresa extra usa o acesso 
   // 3) sem indicação
   await webhook({ email: `diego${id}@t.com` });
   let r = (await chama('/api/indicacao', { cookie: a })).json;
-  assert.equal(r.vendas, 2); assert.equal(+r.a_receber, 2 * ind.valor_por_venda); assert.equal(r.pix, 'ana@pix.com');
+  assert.equal(r.vendas, 2); assert.equal(r.em_espera, 2); assert.equal(r.liberados, 0); assert.equal(r.cupom, null, 'sem desconto liberado, sem cupom');
 
   // reembolso antes de pagar: cancela a comissão
   await webhook({ email: c, evento: 'refunded', status: 'refunded' });
   r = (await chama('/api/indicacao', { cookie: a })).json;
-  assert.equal(r.vendas, 1); assert.equal(+r.a_receber, ind.valor_por_venda);
+  assert.equal(r.vendas, 1); assert.equal(r.em_espera, 1);
 
-  // admin vê o afiliado (a comissão fica em espera por 7 dias antes de liberar para pagar)
+  // o desconto fica 7 dias em espera; depois aparece o cupom
   const lista = (await chama('/api/admin/indicacoes', { h: adm })).json;
   const ana = lista.afiliados.find(x => x.email === `ana${id}@t.com`);
-  assert.equal(ana.vendas, 1); assert.equal(+ana.em_espera, ind.valor_por_venda); assert.equal(+ana.liberado, 0);
+  assert.equal(ana.vendas, 1); assert.ok(lista.cupom);
   await pool.query("update comissoes set criado_em=now() - interval '8 days' where afiliado_id=$1", [ana.id]);
-  const pg = (await chama(`/api/admin/indicacoes/${ana.id}/pagar`, { method: 'POST', h: adm })).json;
-  assert.equal(pg.pagas, 1);
   r = (await chama('/api/indicacao', { cookie: a })).json;
-  assert.equal(+r.a_receber, 0); assert.equal(+r.recebido, ind.valor_por_venda);
-  // ninguém ganha comissão por si mesmo
+  assert.equal(r.liberados, 1); assert.equal(r.cupom, lista.cupom);
+  // Ana paga o mês com o cupom (10% a menos): gasta o desconto; pagando o preço cheio, não gasta
+  await webhook({ email: `ana${id}@t.com`, transacao: 'cheio-' + id, valor: 19.9 });
+  assert.equal((await chama('/api/indicacao', { cookie: a })).json.liberados, 1);
+  await webhook({ email: `ana${id}@t.com`, transacao: 'cupom-' + id, valor: 17.91 });
+  r = (await chama('/api/indicacao', { cookie: a })).json;
+  assert.equal(r.liberados, 0); assert.equal(r.usados, 1); assert.equal(r.cupom, null);
+  // ninguém ganha desconto por si mesmo
   await chama('/api/leads', { method: 'POST', h: { origin: base }, body: { nome: 'Ana', whatsapp: '71999990000', email: `ana${id}@t.com`, ref: ind.codigo } });
   await webhook({ email: `ana${id}@t.com` });
   assert.equal((await chama('/api/indicacao', { cookie: a })).json.vendas, 1);
+
+  // cada renovação de quem foi indicado gera outro desconto (um por pedido)
+  await webhook({ email: b, transacao: 'ren1-' + id, valor: 19.9 });
+  await webhook({ email: b, transacao: 'ren1-' + id, valor: 19.9 });
+  r = (await chama('/api/indicacao', { cookie: a })).json;
+  assert.equal(r.vendas, 2, 'a renovação conta uma vez'); assert.equal(r.em_espera, 1);
 
   // várias empresas: Ana (agora paga) cria outra empresa e é dona dela, com o mesmo acesso
   const e = (await chama('/api/empresas', { method: 'POST', cookie: a, body: { nome: 'Padaria da Ana' } })).json;

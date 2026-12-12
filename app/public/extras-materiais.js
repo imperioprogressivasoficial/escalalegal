@@ -305,7 +305,7 @@
       <a class="mat-comprar" href="${esc(x.checkout)}" target="_blank" rel="noopener">${esc(QUERO[x.extra] || 'Quero este material')}</a></div></article>`;
   }
 
-  async function renderizarMateriais(container) {
+  async function renderizarMateriais(container, so) {
     if (!container) return;
     containerMat = container; dadosMatPromise = null;
     estilo();
@@ -321,9 +321,10 @@
       container.innerHTML = '<div class="mat"><div class="mat-erro">Não deu para carregar os materiais. Confira a internet e tente de novo.</div></div>';
       return;
     }
+    if (so && lista.some(x => x.extra === so)) lista = lista.filter(x => x.extra === so);
     const tem = lista.filter(x => x.comprado), falta = lista.filter(x => !x.comprado);
     container.innerHTML = `<div class="mat">
-      <div class="mat-topo"><h1>Seus materiais</h1><p>${tem.length ? 'Baixe quando quiser, quantas vezes precisar.' : 'Materiais prontos para usar junto com a sua escala.'}</p></div>
+      <div class="mat-topo"><h1>${so && lista.length === 1 ? esc(lista[0].nome) : 'Ferramentas'}</h1><p>${tem.length ? 'Baixe quando quiser, quantas vezes precisar.' : 'Materiais prontos para usar junto com a sua escala.'}</p></div>
       ${tem.map(x => cartao(x, cid)).join('')}
       ${falta.length && tem.length ? '<p class="mat-nota" style="margin-top:6px">Também pode ajudar:</p>' : ''}
       ${falta.map(x => cartao(x, cid)).join('')}

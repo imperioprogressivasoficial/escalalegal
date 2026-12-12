@@ -357,15 +357,15 @@ async function telaInicio() {
     !cont && { k: 'enviar', ir: 'escala/publicar', alt: 'Publique a escala por WhatsApp, PDF, Excel ou link. Cada colaborador vê as próprias folgas no celular.' },
     { k: 'kit', ir: 'materiais', alt: 'Kit RH, calculadora e plaquinhas: termo aditivo, folha de ponto e avisos prontos para imprimir.' },
     dono && { k: 'contador', ir: 'fechamento/contabilidade', alt: 'Acesso da contabilidade, sem custo: acompanha a escala e recebe o fechamento.' },
+    dono && !window.APP_ANDROID && { k: 'indique', ir: 'indique', alt: 'Indique e ganhe 10% de desconto no seu plano. Empreendedor ajuda empreendedor.' },
   ].filter(b => b && !(ps && b.ir === ps.ir) && !(b.k === 'contador' && (!p.escala_enviada || p.contador))
     // banner de passo já feito não aparece: quem já gerou não vê "Gerar escala", quem já publicou não vê "Publique"
     && !(b.k === 'escala' && p.unidades) && !(b.k === 'enviar' && p.escala_enviada));
-  let faixaFechada = false; try { faixaFechada = sessionStorage.getItem('faixaFechada') === '1'; } catch {}
-  const carrosselImg = faixaFechada ? '' : `<section class="bn-car" aria-roledescription="carrossel" aria-label="Destaques">
+  const carrosselImg = !bannersImg.length ? '' : `<section class="bn-car" aria-roledescription="carrossel" aria-label="Destaques">
       <div class="bn-trilho" id="bnTrilho">${bannersImg.map((b, i) => `<a class="bn-item" href="#${b.ir}" data-ir="${b.ir}" aria-roledescription="slide" aria-label="${i + 1} de ${bannersImg.length}">
         <picture><source media="(max-width:760px)" srcset="/img/banners/${b.k}-cel.webp?v=4" width="1200" height="400">
         <img src="/img/banners/${b.k}-pc.webp?v=4" alt="${esc(b.alt)}" width="2400" height="300" ${i ? 'loading="lazy"' : 'loading="eager" fetchpriority="high"'} decoding="async"></picture></a>`).join('')}</div>
-      <div class="bn-ctl"><span id="bnN" aria-live="polite">1/${bannersImg.length}</span><button type="button" id="bnAnt" aria-label="Destaque anterior">‹</button><button type="button" id="bnProx" aria-label="Próximo destaque">›</button><button type="button" class="bn-x" id="bnX" aria-label="Esconder os destaques">×</button></div>
+      <div class="bn-ctl"><span id="bnN" aria-live="polite">1/${bannersImg.length}</span><button type="button" id="bnAnt" aria-label="Destaque anterior">‹</button><button type="button" id="bnProx" aria-label="Próximo destaque">›</button></div>
     </section>`;
   // um cartão de próximo passo, com a capa do passo
   const passo = ps ? `<section class="prox" aria-labelledby="tProx"><span class="prox-capa">${capa('passo-' + ps.capa, true)}</span>
@@ -380,38 +380,101 @@ async function telaInicio() {
     ...(x.comprado ? { ir: 'materiais' } : { href: x.checkout, alvo: true }),
     img: capa(CAPA_MAT[x.extra] || 'mat-kit'), tit: x.nome, sub: x.comprado ? 'Liberado' : reais(x.preco) }));
   v.innerHTML = `<div class="nf">
+    ${carrosselImg}
     <header class="nf-oi"><p>Olá, <b>${esc(nomeCurto(eu.nome))}</b></p><h1>${esc(conta.empresa || 'Sua empresa')}</h1>
-      <p class="nf-data">${dataLonga(hojeIso())}${atual ? ` · ${esc(atual.nome)}` : ''}</p></header>
-    ${atual && p.unidades && !ehModoContador() ? '<section class="ini-hoje" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Escala do mês</h2><p class="dica">Carregando…</p></section>' : ''}
-    ${carrosselImg}${passo}
-    ${fileira('fAula', 'Aulas', aulas, '<button class="nf-ver" data-ir="aula">Ver aulas</button>')}
-    ${fileira('fMat', 'Seus materiais', mats, '<button class="nf-ver" data-ir="materiais">Ver todos</button>')}
+      <p class="nf-data">${dataLonga(hojeIso())}</p></header>
+    ${!ehModoContador() ? htmlEscalinha() : ''}
+    ${passo}
+    ${atual && p.unidades && !ehModoContador() ? `<div class="ini-baixo"><section class="ih2" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Hoje</h2><p class="dica">Carregando…</p></section>${htmlProxFeriados()}</div>` : ''}
+    ${fileira('fAula', 'Aprenda mais', aulas, '<button class="nf-ver" data-ir="aula">Ver todas</button>')}
+    ${fileira('fMat', 'Ferramentas', mats, '<button class="nf-ver" data-ir="materiais">Ver todas</button>')}
   </div>`;
   ligaCarrosselImg(); animaContadores(v);
-  pintaHoje();
+  pintaHoje(); ligaEscalinha(v); setTimeout(() => { if (!novaInterface()) avisoFeriado(); }, 900);
 }
-// Início: a escala do mês de todas as unidades (cada uma no próprio quadro), com atalho para a escala
+// Início: quem trabalha e quem folga hoje em cada unidade (um resumo, não o quadro inteiro)
 async function pintaHoje() {
   const el = $('#iniHoje'); if (!el || !atual) return;
   const hoje = hojeIso(), ano = +hoje.slice(0, 4), mes = +hoje.slice(5, 7);
-  const nomeMes = MES[mes - 1];
-  const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
-  const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
   const lista = [atual, ...equipes.filter(x => x.id !== atual.id)];
-  const blocos = [];
-  for (const u of lista) {
-    let q = null;
-    try { const ss = await carregaMes(ano, mes, u.id); if (ss.length) q = quadroMes(ss, ano, mes, ctxU(u)); } catch {}
-    blocos.push(`<div class="im-uni"><div class="im-cab"><h3>${esc(u.nome)}</h3><button type="button" class="btn-mini" data-im-un="${u.id}">Abrir</button></div>
-      ${q ? `<div class="cores-mes" style="${cores}">${htmlQuadroMes(q, false)}</div>` : '<p class="dica">A escala deste mês ainda não foi montada.</p>'}</div>`);
-    if (!$('#iniHoje')) return;
-  }
-  el.innerHTML = `<header><h2 id="tHoje">Escala de ${nomeMes}</h2><span>${lista.length > 1 ? plural(lista.length, 'unidade', 'unidades') : esc(atual.nome)}</span></header>
-    ${blocos.join('')}
-    <p class="legenda"><span><i style="background:${cT}"></i>Trabalha</span><span><i style="background:${cF}"></i>Folga</span><span><i class="c-M"></i>Ausência</span></p>
-    <div class="ih-bts"><button class="btn" data-ir="escala/mes">Ver a escala</button>${podeEditar() ? '<button class="btn sec" data-ir="escala/publicar">Enviar escala</button>' : ''}</div>`;
-  $$('#iniHoje [data-im-un]').forEach(b => b.onclick = async () => { const id = +b.dataset.imUn; if (id !== atual.id) await trocaUnidade(id); ir('escala/mes'); });
-  $$('#iniHoje .tab-mes').forEach(t => { const r = t.closest('.rolagem'), alvo = t.querySelector('th.hoje'); if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 40); });
+  const linhas = await Promise.all(lista.map(async u => {
+    try {
+      const ss = await carregaMes(ano, mes, u.id); if (!ss.length) return { u };
+      const q = quadroMes(ss, ano, mes, ctxU(u)), k = q.dias.findIndex(d => d.data === hoje);
+      if (k < 0) return { u };
+      const fer = q.dias[k].feriado, fechado = !q.dias[k].aberto || q.dias[k].ferFechado;
+      const t = [], f = [], a = [];
+      q.funcs.forEach((p, fi) => { const c = q.linhas[fi][k]; if (c === 'T') t.push(p.nome); else if (c === 'F') f.push(p.nome); else if (COD[c]) a.push(p.nome); });
+      return { u, t, f, a, fer, fechado };
+    } catch { return { u }; }
+  }));
+  if (!$('#iniHoje')) return;
+  const fotos = l => `<span class="ih2-av">${l.slice(0, 5).map(n => avc(n, 'pq')).join('')}${l.length > 5 ? `<i class="ih2-mais">+${l.length - 5}</i>` : ''}</span>`;
+  el.innerHTML = `<h2 id="tHoje">Hoje</h2>
+    ${linhas.map(({ u, t, f, a, fer, fechado }) => `<button type="button" class="ih2-uni" data-im-un="${u.id}" title="${t && !fechado ? esc('Trabalham: ' + t.join(', ')) : ''}">
+      <span class="ih2-nome"><b>${esc(u.nome)}</b><small>${!t ? 'sem escala neste mês' : fechado ? `${fer ? esc(fer) + ' · ' : ''}fechada hoje` : `${t.length} ${t.length === 1 ? 'trabalha' : 'trabalham'} · ${f.length} de folga${a.length ? ` · ${a.length} ${a.length === 1 ? 'ausente' : 'ausentes'}` : ''}`}</small></span>
+      ${t && !fechado ? fotos(t) : fer ? `<span class="ih2-fer">${icoFer(fer)}</span>` : ''}<i class="ih2-seta" aria-hidden="true">›</i></button>`).join('')}`;
+  $$('#iniHoje [data-im-un]').forEach(b => b.onclick = async () => { const id = +b.dataset.imUn; if (id !== atual.id) await trocaUnidade(id); ir('escala'); });
+}
+// próximos feriados da unidade (com o ícone); o aviso aparece quando falta uma semana
+function proximosFeriados(dias = 400, u = atual) {
+  if (!u) return [];
+  const ctx = ctxU(u);
+  return Escala.feriadosEntre(hojeIso(), soma(hojeIso(), dias), ctx).filter(f => f.tipo !== 'facultativo' && !f.removido)
+    .map(f => ({ ...f, abre: Escala.feriadoAberto(f.data, ctx), ico: icoFer(f.nome) }));
+}
+const diasAte = d => Math.round((Date.parse(d + 'T12:00:00') - Date.parse(hojeIso() + 'T12:00:00')) / 864e5);
+const quandoFer = d => { const n = diasAte(d); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`; };
+const diaSemFer = d => DIA_LONGO[(new Date(d + 'T12:00:00').getDay() + 6) % 7];
+// Início: os próximos 3 feriados, com a ilustração de cada um
+function htmlProxFeriados() {
+  const l = proximosFeriados().slice(0, 3); if (!l.length) return '';
+  return `<section class="pf" aria-labelledby="tPf"><div class="pf-topo"><h2 id="tPf">Próximos feriados</h2><button type="button" class="nf-ver" data-ir="feriados">Ver todos</button></div>
+    <ul>${l.map(f => `<li><span class="pf-ico">${f.ico}</span><span class="pf-tx"><b>${esc(f.nome)}</b><small>${diaSemFer(f.data)}, ${dm(f.data)} · ${f.abre ? 'abre' : 'fecha'}</small></span><em>${quandoFer(f.data)}</em></li>`).join('')}</ul></section>`;
+}
+// Escalinha: a IA da escala, ainda bloqueada (prévia do que vai fazer)
+function htmlEscalinha(folhaInteira = false) {
+  const u = atual?.nome || 'sua unidade';
+  return `<section class="esh ${folhaInteira ? 'esh-folha' : ''}" aria-labelledby="tEsh${folhaInteira ? 'F' : ''}">
+    <div class="esh-tx"><span class="esh-selo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Em breve</span>
+      <h2 id="tEsh${folhaInteira ? 'F' : ''}">Escalinha, o sócio da sua escala</h2>
+      <p>Converse com a IA para montar a agenda. A Escalinha lê a escala e traz o resumo: dias com furo, banco de horas, férias, ausências e quem está perto do limite de domingos.</p>
+      ${folhaInteira ? '<p class="dica">Estamos terminando a Escalinha. Quando ela chegar, aparece aqui no seu menu, sem custo a mais no seu plano.</p>' : '<button type="button" class="btn sec esh-bt" data-escalinha>Ver o que ela vai fazer</button>'}</div>
+    <div class="esh-chat" aria-hidden="true"><img class="esh-masc" src="/img/mascote.svg" alt="" width="64" height="64">
+      <p class="esh-b eu">Como está a escala desta semana?</p>
+      <p class="esh-b ela"><b>Resumo de ${esc(u)}</b>Quinta tem um furo: 1 pessoa abaixo do mínimo. O Junior tem 6h no banco de horas. A Maria sai de férias dia 20.</p>
+      <p class="esh-b ela curta">Quer que eu troque a folga da Ana para cobrir a quinta?</p>
+      <div class="esh-campo"><span>Converse com a IA para montar a agenda</span><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div></div>
+  </section>`;
+}
+function abreEscalinha() { folha(htmlEscalinha(true) + '<button class="btn cheio" data-fecha-folha style="margin-top:14px">Entendi</button>'); $$('#folha [data-fecha-folha]').forEach(b => b.onclick = fechaFolha); }
+window.abreEscalinha = abreEscalinha;
+function ligaEscalinha(raiz) { raiz.querySelectorAll('[data-escalinha]').forEach(b => b.onclick = abreEscalinha); }
+function avisoFeriado() {
+  if (!atual || ehModoContador() || $('#folha')?.open) return;
+  const f = proximosFeriados(7)[0]; if (!f) return;
+  const k = 'ferAvisado:' + atual.id + ':' + f.data; if (ler(k)) return; gravar(k, '1');
+  folha(`<div class="fer-aviso"><span class="fer-aviso-ico" aria-hidden="true">${f.ico}</span><h2>${esc(f.nome)} ${quandoFer(f.data)}</h2>
+    <p>${diaSemFer(f.data)}, ${dm(f.data)}. ${f.abre ? `${esc(atual.nome)} abre neste feriado: quem trabalhar recebe em dobro ou ganha outra folga (Lei 605/49).` : `${esc(atual.nome)} fecha: todos folgam, e as 2 folgas da semana continuam.`}</p>
+    <button class="btn cheio" id="ferVer">Ver a semana</button><button class="btn sec" id="ferTodos" style="margin-top:8px">Todos os feriados</button></div>`);
+  $('#ferVer').onclick = () => { fechaFolha(); semData = segundaDe(f.data); semana = null; ir('escala/semana'); };
+  $('#ferTodos').onclick = () => { fechaFolha(); ir('feriados'); };
+}
+// Escala › Feriados: o calendário de feriados da unidade, com o ícone, quanto falta e se abre ou fecha
+function telaFeriados() {
+  const el = $('#ferCorpo'); if (!el) return;
+  if (!atual) return ir('comecar');
+  const lista = proximosFeriados(400);
+  // agrupa por ano: os feriados se repetem todo ano, então cada ano vira um bloco com o título
+  const anos = [...new Set(lista.map(f => f.data.slice(0, 4)))];
+  const itemFer = f => `<li class="${f.abre ? 'abre' : 'fecha'}"><span class="fer-cal-ico" aria-hidden="true">${f.ico}</span>
+      <div class="fer-cal-tx"><b>${esc(f.nome)}</b><small>${diaSemFer(f.data)}, ${br(f.data)} · ${TIPO_FER[f.tipo] || ''}</small></div>
+      <span class="fer-cal-q">${quandoFer(f.data)}</span><span class="fer-cal-st">${f.abre ? 'Abre' : 'Fecha'}</span>
+      <button type="button" class="btn-mini" data-fer-sem="${f.data}">Ver a semana</button></li>`;
+  el.innerHTML = `${anos.map(a => { const fs = lista.filter(f => f.data.startsWith(a)); return `<h2 class="fer-ano">${a}<small>${plural(fs.length, 'feriado', 'feriados')}${a === hojeIso().slice(0, 4) ? ' até o fim do ano' : ''}</small></h2><ul class="fer-cal">${fs.map(itemFer).join('')}</ul>`; }).join('') || '<p class="dica">Nenhum feriado nos próximos meses.</p>'}
+    <div class="nota" style="margin-top:14px"><b>Semana com feriado:</b> se a unidade fecha, todos folgam no feriado e as 2 folgas da semana continuam (o feriado é um descanso pago à parte, Lei 605/49). Por isso a semana do Natal e a do Ano Novo têm 3 dias sem trabalho. Se precisar de gente, marque que a unidade abre no feriado: quem trabalhar recebe em dobro ou ganha outra folga. No comércio, abrir em feriado depende da convenção coletiva.</div>
+    ${podeEditar() ? '<p style="margin-top:12px"><button type="button" class="btn sec" data-ir="funcionamento">Escolher em quais feriados a unidade abre</button></p>' : ''}`;
+  $$('[data-fer-sem]').forEach(b => b.onclick = () => { semData = segundaDe(b.dataset.ferSem); semana = null; ir('escala/semana'); });
 }
 // escala mandada para a equipe (qualquer saída: WhatsApp, PDF, Excel, link...) marca o passo do progresso
 let enviadaMarcada = false;
@@ -426,17 +489,28 @@ window.marcaEnviada = () => {
 function itensMenu() {
   const mc = ehModoContador(), cont = conta.papel === 'contador', dono = conta.papel === 'dono', ed = podeEditar();
   // grupo: [rota principal, título, subitens [[rota, título]]]. Os subitens abrem embaixo do item (sanfona), no computador e no celular.
-  const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/mes', 'Mês'],
+  const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/mes', 'Mês'], ['feriados', 'Feriados'],
     ...(ed ? [['escala/publicar', 'Enviar escala']] : [])]];
-  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ['colaboradores/banco', 'Banco de horas']]];
+  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ...(!mc ? [['colaboradores/setores', 'Setores']] : []), ['colaboradores/banco', 'Banco de horas']]];
   const fech = ['fechamento', 'Fechamento', [['fechamento', 'Fechar competência'], ...(dono ? [['fechamento/contabilidade', 'Acesso da contabilidade']] : [])]];
-  const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(!mc ? [['setores', 'Setores']] : []), ...(dono ? [['empresa', 'Dados da empresa']] : []),
+  const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(dono ? [['empresa', 'Dados da empresa']] : []),
     ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta']]];
-  const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, escala, colab] : [['inicio', 'Início'], escala, colab, fech];
-  const recursos = [['aula', 'Aulas'], ['materiais', 'Seus materiais']];
+  // Ferramentas: os materiais vendidos à parte; o que a pessoa comprou ganha um brilho ao lado do nome
+  const ex = (window.extrasMenu || []).filter(x => x.comprado || !window.APP_ANDROID);
+  const ferr = !mc && ex.length ? ['materiais', 'Ferramentas', ex.map(x => [`materiais/${x.extra}`, NOME_FERR[x.extra] || x.nome, x.comprado])] : null;
+  const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, escala, colab] : [['inicio', 'Início'], escala, colab, fech, ...(ferr ? [ferr] : [])];
+  const recursos = [['aula', 'Aprenda mais']];
   // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
-  const meu = mc || cont ? null : ['plano', 'Meu Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indicar para empresários']]];
+  const meu = mc || cont ? null : ['plano', 'Minha Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indique e ganhe']]];
   return { principal, recursos, config, meu };
+}
+const NOME_FERR = { kit_rh: 'Kit RH', calculadora: 'Calculadora de custo', plaquinhas: 'Plaquinhas de aviso' };
+// extras (comprados ou não) para o grupo Ferramentas do menu: carrega uma vez e repinta o menu
+window.extrasMenu = null;
+function carregaExtrasMenu() {
+  if (window.extrasMenu || ehModoContador() || conta?.papel === 'contador') return;
+  window.extrasMenu = [];
+  api('/api/extras').then(l => { window.extrasMenu = Array.isArray(l) ? l : []; pintaLateral(); const [v, e] = (rotaAtual || '').split('/'); if (v) marcaLateral(v, e); }).catch(() => { window.extrasMenu = null; });
 }
 const gruposAbertos = () => { try { return new Set(JSON.parse(ler('menuAberto') || '[]')); } catch { return new Set(); } };
 // ícones de linha do menu (desenho próprio, 24x24, traço)
@@ -447,6 +521,7 @@ const ICO_MENU = {
   colaboradores: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c.6-3.4 3-5.4 6-5.4s5.4 2 6 5.4"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.9c1.9.6 3.1 2.3 3.5 5.1"/>',
   fechamento: '<path d="M7 3.5h7l4.5 4.5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4.5M9 14.5l2 2 4-4.5"/>',
   aula: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10.5 9 4 2.5-4 2.5zM8 21h8"/>',
+  feriados: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5l1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.2-2.2 1.2.4-2.4-1.7-1.7 2.4-.3z"/>',
   materiais: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 10.5v5.5M9.6 13.8 12 16.2l2.4-2.4"/>',
   plano: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
   configuracoes: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
@@ -469,7 +544,7 @@ function pintaLateral() {
   const el = $('#lateral'); if (!el) return;
   const mc = ehModoContador(), { principal, recursos, config, meu } = itensMenu(), abertos = gruposAbertos();
   // subitem: só texto; item de topo: ícone + texto (o texto vira dica quando o menu está recolhido)
-  const sub = ([r, t]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}</button>`;
+  const sub = ([r, t, brilho]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}${brilho ? '<i class="lat-brilho" title="Você tem acesso" aria-label="comprado"></i>' : ''}</button>`;
   const item = x => {
     const [r, t, subs] = x;
     if (!Array.isArray(subs)) return `<button type="button" class="lat-item" data-ir="${r}" data-lat="${r}" data-tip="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span></button>`;
@@ -478,9 +553,10 @@ function pintaLateral() {
       <button type="button" class="lat-item lat-g" data-lat="${r}" aria-expanded="${aberto}" aria-controls="lg-${r}" data-tip="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span><i class="lat-chev" aria-hidden="true"></i></button>
       <div class="lat-sub" id="lg-${r}" role="group" aria-label="${t}" ${aberto ? '' : 'inert'}><div class="lat-sub-in">${subs.map(sub).join('')}</div></div></div>`;
   };
-  el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"><small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + (PAPEL[conta.papel] || 'gestor').toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
+  el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148">${conta.logo_em && !mc ? `<img class="lat-emp-logo" src="/api/empresa/logo?v=${encodeURIComponent(conta.logo_em)}" alt="Logomarca de ${esc(conta.empresa || 'sua empresa')}">` : ''}<small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + (PAPEL[conta.papel] || 'gestor').toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
       <button type="button" class="gav-x so-gaveta" data-fecha-gaveta aria-label="Fechar o menu">×</button></div>
     <div class="lat-busca so-gaveta">${htmlBusca('gav')}</div>
+    ${!mc ? `<button type="button" class="lat-item lat-esh" data-escalinha-menu data-tip="Escalinha, a IA da escala (em breve)"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span><i class="lat-cad" aria-label="em breve"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i></button>` : ''}
     <nav aria-label="Seções">${principal.map(item).join('')}
       <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}
       ${meu ? `<p class="lat-sec">Sua conta</p>${item(meu)}` : ''}</nav>
@@ -498,7 +574,7 @@ function abreGrupo(g, abrir, salvar = true) {
 }
 // destaca o item da tela atual (o subitem exato quando houver) e abre o grupo dela
 function marcaLateral(v, extra) {
-  const grupoDe = { indique: 'plano', funcionamento: 'configuracoes', unidades: 'configuracoes', setores: 'configuracoes', empresa: 'configuracoes', conta: 'configuracoes', instalar: 'configuracoes', comecar: 'inicio', cadastro: 'inicio' };
+  const grupoDe = { indique: 'plano', feriados: 'escala', funcionamento: 'configuracoes', unidades: 'configuracoes', setores: 'colaboradores', empresa: 'configuracoes', conta: 'configuracoes', instalar: 'configuracoes', comecar: 'inicio', cadastro: 'inicio' };
   const exato = extra && extra !== 'dia' && !(v === 'configuracoes' && extra !== 'aparencia') ? `${v}/${extra}` : v;
   const grupo = grupoDe[v] || v;
   $$('#lateral .lat-item').forEach(b => { b.classList.remove('on'); b.removeAttribute('aria-current'); });
@@ -513,13 +589,16 @@ function marcaLateral(v, extra) {
 // Mais › Unidades e empresas: trocar de unidade, criar unidade, trocar ou cadastrar empresa
 function telaUnidades() {
   const v = $('#v-unidades'), ed = podeEditar(), mc = ehModoContador();
-  const item = (attr, t, d) => `<li><button ${attr}><span>${t}${d ? `<small>${d}</small>` : ''}</span><span class="seta">›</span></button></li>`;
+  const marca = (u) => u.logo_em ? `<span class="un-mini"><img src="/api/equipes/${u.id}/logo?v=${encodeURIComponent(u.logo_em)}" alt=""></span>` : `<span class="un-mini">${esc(iniciaisDe(u.nome))}</span>`;
+  const item = (attr, t, d, ini = '') => `<li><button ${attr}>${ini}<span>${t}${d ? `<small>${d}</small>` : ''}</span><span class="seta">›</span></button></li>`;
+  const outras = eu.contas.filter(c => c.id !== conta.id);
+  // uma lista só: as unidades desta empresa, as outras empresas e os botões de criar
   v.innerHTML = `<button class="voltar" data-ir="configuracoes">‹ Configurações</button><h1>Unidades e empresas</h1>
-    <p class="sub">Cada unidade tem os próprios colaboradores e a própria escala.</p>
-    ${mc ? '' : `<p class="menu-tit">Unidades de ${esc(conta.empresa || 'sua empresa')}</p><ul class="menu">${equipes.map(e => item(`data-un="${e.id}"`, esc(e.nome), `${plural(+e.total || 0, 'colaborador', 'colaboradores')}${e.id === atual?.id ? ' · aberta agora' : ''}`)).join('')}
-      ${ed ? item('data-ir="comecar/unidade"', 'Nova unidade', 'Outra loja, filial ou setor') : ''}</ul>`}
-    <p class="menu-tit">Empresas</p><ul class="menu">${eu.contas.length > 1 ? eu.contas.map(c => item(`data-conta="${c.id}"`, esc(c.id === eu.id && eu.contador && !eu.empresa ? 'Meu escritório' : c.empresa || 'Minha empresa'), `${PAPEL[c.papel]}${c.id === conta.id ? ' · aberta agora' : ''}`)).join('') : ''}
-      ${item('id="unOutra"', 'Cadastrar outra empresa', 'Outro CNPJ ou a empresa de um cliente')}</ul>`;
+    <p class="sub">Cada unidade tem os próprios colaboradores e a própria escala. Toque para abrir.</p>
+    <ul class="menu un-lista">${mc ? '' : equipes.map(e => item(`data-un="${e.id}"`, esc(e.nome), `${esc(conta.empresa || 'Sua empresa')} · ${plural(+e.total || 0, 'colaborador', 'colaboradores')}${e.id === atual?.id ? ' · aberta agora' : ''}`, marca(e))).join('')}
+      ${outras.map(c => item(`data-conta="${c.id}"`, esc(c.id === eu.id && eu.contador && !eu.empresa ? 'Meu escritório' : c.empresa || 'Minha empresa'), `Outra empresa · ${PAPEL[c.papel]}`, `<span class="un-mini emp">${esc(iniciaisDe(c.empresa || 'E'))}</span>`)).join('')}
+      ${!mc && ed ? item('data-ir="comecar/unidade"', 'Nova unidade', 'Outra loja ou filial desta empresa', '<span class="un-mini mais">+</span>') : ''}
+      ${item('id="unOutra"', 'Cadastrar outra empresa', 'Outro CNPJ ou a empresa de um cliente', '<span class="un-mini mais">+</span>')}</ul>`;
   $$('#v-unidades [data-un]').forEach(b => b.onclick = () => trocaUnidade(+b.dataset.un));
   $$('#v-unidades [data-conta]').forEach(b => b.onclick = () => { gravar('conta', b.dataset.conta); gravar('unidade', ''); location.hash = ''; location.reload(); });
   $('#unOutra').onclick = folhaOutraEmpresa;
@@ -561,6 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#lateral').addEventListener('click', e => {
     if (e.target.closest('[data-fecha-gaveta]')) fechaGaveta();
     else if (e.target.closest('[data-sair]')) sair();
+    else if (e.target.closest('[data-escalinha-menu]')) { fechaGaveta(false); abreEscalinha(); }
     else if (e.target.closest('[data-recolher]')) { gravar('menuRecolhido', menuRecolhido() ? '' : '1'); aplicaRecolhido(); }
     else if (e.target.closest('.lat-g')) {
       const g = e.target.closest('.lat-grupo');
@@ -677,6 +757,72 @@ function htmlComoMontada(e, si) {
   return `<details class="como"><summary>Como a escala foi montada</summary><div class="res-funcs">${cards}</div>${domingo}${ajustes}</details>`;
 }
 
+// ================= nova interface: aviso uma vez + tour pelo menu =================
+const CHAVE_NOVA = 'novaInterface3';
+function novaInterface() {
+  if (ler(CHAVE_NOVA) || ehModoContador() || conta?.papel === 'contador' || $('#folha')?.open) return false;
+  gravar(CHAVE_NOVA, '1');
+  folha(`<div class="ni"><div class="ni-topo" aria-hidden="true"><img src="/img/mascote.svg" alt="" width="96" height="96"><span class="ni-conf"></span></div>
+    <h2>A Sua Escala 5x2 está de cara nova</h2>
+    <p>Organizamos o menu para você achar tudo mais rápido. O que mudou:</p>
+    <ul class="ni-lista">
+      <li><b>Feriados</b> ganharam uma tela em Escala, com aviso uma semana antes.</li>
+      <li><b>Setores</b> agora ficam em Colaboradores.</li>
+      <li><b>Ferramentas</b>: Kit RH, Calculadora e Plaquinhas, logo abaixo de Fechamento.</li>
+      <li><b>Escala individual</b>: a agenda do mês de cada colaborador, no WhatsApp dele.</li>
+      <li><b>Minha Escala 5x2</b>: seu plano e o Indique e ganhe 10% de desconto.</li>
+    </ul>
+    <button class="btn cheio" id="niTour">Fazer o tour (1 minuto)</button>
+    <button class="btn sec cheio" id="niDepois" style="margin-top:8px">Agora não</button>
+    <p class="dica" style="margin-top:10px;text-align:center">Para ver de novo, busque "tour" no topo.</p></div>`);
+  $('#niTour').onclick = () => { fechaFolha(); setTimeout(tourInterface, 250); };
+  $('#niDepois').onclick = fechaFolha;
+  return true;
+}
+function tourInterface() {
+  const passos = [
+    ['[data-escalinha-menu]', 'Escalinha', 'A IA da sua escala. Ela vai ler a escala e avisar os furos, o banco de horas, as férias e as ausências. Chega em breve.'],
+    ['[data-lat="inicio"]', 'Início', 'Os avisos, o próximo passo, quem trabalha hoje em cada unidade e os próximos feriados.'],
+    ['[data-grupo="escala"]', 'Escala', 'Dia, Semana e Mês, a tela de Feriados e o Enviar escala, com a escala individual de cada colaborador.'],
+    ['[data-grupo="colaboradores"]', 'Colaboradores', 'Cadastro da equipe, Ausências e férias, Funções, Setores e Banco de horas.'],
+    ['[data-grupo="fechamento"]', 'Fechamento', 'Feche o mês e dê acesso à contabilidade, sem custo.'],
+    ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso. O que você comprou fica com um brilho.'],
+    ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos de 1 minuto.'],
+    ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto no seu plano a cada empresa indicada que comprar.'],
+    ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento (com a logo de cada unidade), Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],
+    ['[data-ajuda]', 'Central de ajuda', 'Dúvidas? A assistente responde na hora e, se precisar, chama o suporte no WhatsApp.'],
+  ].filter(([s]) => $('#lateral ' + s));
+  if (!passos.length) return;
+  const cel = celular.matches;
+  if (cel) abreGaveta();
+  if (document.body.classList.contains('menu-recolhido')) { gravar('menuRecolhido', ''); aplicaRecolhido(); }
+  $('#tour')?.remove();
+  const t = document.createElement('div'); t.id = 'tour'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-modal', 'true'); t.setAttribute('aria-labelledby', 'tourTit');
+  t.innerHTML = `<div class="tour-luz"></div><div class="tour-card"><small id="tourN"></small><h3 id="tourTit"></h3><p id="tourTx"></p>
+    <div class="tour-bts"><button type="button" class="btn-link" id="tourSai">Sair do tour</button><span><button type="button" class="btn sec" id="tourVolta">Voltar</button><button type="button" class="btn" id="tourVai">Próximo</button></span></div></div>`;
+  document.body.appendChild(t);
+  let i = 0;
+  const fim = () => { t.remove(); document.removeEventListener('keydown', tecla, true); removeEventListener('resize', mostra); if (cel) fechaGaveta(false); };
+  const mostra = () => {
+    const [sel, tit, tx] = passos[i], alvo = $('#lateral ' + sel); if (!alvo) return fim();
+    alvo.scrollIntoView({ block: 'nearest' });
+    const r = alvo.getBoundingClientRect(), luz = t.querySelector('.tour-luz'), card = t.querySelector('.tour-card');
+    Object.assign(luz.style, { left: r.left - 4 + 'px', top: r.top - 4 + 'px', width: r.width + 8 + 'px', height: Math.min(r.height, 52) + 8 + 'px' });
+    $('#tourN').textContent = `${i + 1} de ${passos.length}`; $('#tourTit').textContent = tit; $('#tourTx').textContent = tx;
+    $('#tourVolta').hidden = i === 0; $('#tourVai').textContent = i === passos.length - 1 ? 'Terminar' : 'Próximo';
+    if (!cel) { card.style.left = Math.min(r.right + 18, innerWidth - 360) + 'px'; card.style.top = Math.max(12, Math.min(r.top - 10, innerHeight - card.offsetHeight - 12)) + 'px'; }
+    card.classList.remove('entra'); void card.offsetWidth; card.classList.add('entra');
+    $('#tourVai').focus({ preventScroll: true });
+  };
+  const tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(); } else if (e.key === 'ArrowRight') $('#tourVai').click(); else if (e.key === 'ArrowLeft' && i) $('#tourVolta').click(); };
+  $('#tourVai').onclick = () => { if (++i >= passos.length) { fim(); toast('Pronto! Busque "tour" no topo para ver de novo.'); } else mostra(); };
+  $('#tourVolta').onclick = () => { i = Math.max(0, i - 1); mostra(); };
+  $('#tourSai').onclick = fim;
+  document.addEventListener('keydown', tecla, true); addEventListener('resize', mostra);
+  setTimeout(mostra, cel ? 320 : 30);
+}
+window.tourInterface = tourInterface;
+
 // carrossel dos banners em imagem: arrasta (scroll-snap), pontos, passa sozinho a cada 6s
 // (para com toque, mouse ou foco; não passa sozinho com movimento reduzido)
 function ligaCarrosselImg() {
@@ -691,7 +837,6 @@ function ligaCarrosselImg() {
   marca();
   $('#bnAnt').onclick = () => vai(idx() - 1);
   $('#bnProx').onclick = () => vai(idx() + 1);
-  $('#bnX').onclick = () => { try { sessionStorage.setItem('faixaFechada', '1'); } catch {} clearInterval(ligaCarrosselImg.t); t.closest('.bn-car').remove(); };
   clearInterval(ligaCarrosselImg.t);
   if (n < 2 || reduz()) return;
   let parado = false;
@@ -823,10 +968,12 @@ const BUSCA_EXTRA = [
   ['funcionamento', 'Funcionamento', 'feriado horario abre fecha dias minimo cobertura domingo'],
   ['fechamento/contabilidade', 'Acesso da contabilidade', 'contador contabilidade escritorio convite'],
   ['plano', 'Meu plano', 'pagamento fatura renovar anual mensal plano vencimento historico compra extras'],
-  ['materiais', 'Seus materiais', 'plaquinha plaquinhas kit rh calculadora modelos'],
-  ['aula', 'Aulas', 'aula video lei 5x2 6x1 curso'],
+  ['materiais', 'Ferramentas', 'plaquinha plaquinhas kit rh calculadora custo modelos materiais'],
+  ['aula', 'Aprenda mais', 'aula aulas video lei 5x2 6x1 curso'],
+  ['feriados', 'Feriados', 'feriado natal ano novo carnaval calendario'],
+  ['colaboradores/setores', 'Setores', 'setor acougue caixa cozinha'],
   ['unidades', 'Unidades e empresas', 'nova unidade filial loja outra empresa trocar empresa'],
-  ['indique', 'Indicar para empresários', 'indicar indicacao link amigo'],
+  ['indique', 'Indique e ganhe', 'indicar indicacao link amigo comissao ganhar'],
 ];
 const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function htmlBusca(id) {
@@ -845,6 +992,7 @@ function paginasBusca() {
   BUSCA_EXTRA.forEach(([r, t, k]) => { if (pode.has(r)) add(r, t, '', k); });
   if (!ehModoContador() && typeof funcs !== 'undefined' && Array.isArray(funcs)) funcs.forEach(f => add('colaboradores', f.nome, 'Colaborador', f.cargo || ''));
   add('#ajuda', 'Central de ajuda', '', 'ajuda suporte duvida whatsapp atendimento');
+  if (!ehModoContador()) add('#tour', 'Tour da nova interface', '', 'tour onde fica menu novo nova interface mudou guia');
   return lista;
 }
 function ligaBusca() {
@@ -855,6 +1003,7 @@ function ligaBusca() {
     const fecha = () => { res.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
     const vai = x => {
       fecha(); inp.value = ''; inp.blur();
+      if (x.r === '#tour') { fechaGaveta(false); tourInterface(); return; }
       if (x.r === '#ajuda') { fechaGaveta(); if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; return; }
       fechaGaveta(); ir(x.r);
     };

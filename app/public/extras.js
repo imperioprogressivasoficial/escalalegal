@@ -44,13 +44,20 @@ async function telaIndique() {
   const v = $('#v-indique');
   v.innerHTML = '<p class="dica" style="text-align:center;padding:30px">Carregando…</p>';
   const r = await api('/api/indicacao');
-  const msg = `Toda empresa vai ter que mudar a escala para a 5x2 até 15 de dezembro. Achei um app que monta a escala dentro da nova lei em 2 minutos, respondendo umas perguntas. Vale a pena: ${r.link}`;
-  v.innerHTML = `    <h1>Indique para quem conhece</h1>
-    <p class="sub">Toda empresa com funcionário vai precisar da escala nova. Ajude outros empresários: o dono da loja vizinha, o grupo da associação, os amigos.</p>
+  const pct = +r.percentual || 0, rs = n => (+n || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+  const msg = `A partir de 16 de dezembro toda empresa tem que sair da 6x1 e usar a escala 5x2. Achei um app que monta a escala dentro da nova lei em 2 minutos, respondendo umas perguntas. Vale a pena: ${r.link}`;
+  v.innerHTML = `<h1>Indique e ganhe</h1>
+    <p class="sub">Mande o seu link para outros empresários: o dono da loja vizinha, o grupo da associação, os amigos.</p>
+    ${pct ? `<div class="ind-ganho"><b>${pct}%</b><div><strong>de desconto no seu plano a cada empresa que comprar pelo seu link</strong><span>Empreendedor ajuda empreendedor: você mostra a ferramenta para quem também precisa sair da 6x1 e paga menos no próximo mês.</span></div></div>` : ''}
+    ${r.cupom ? `<div class="ind-cupom"><div><small>Você tem ${r.liberados} ${r.liberados === 1 ? 'desconto liberado' : 'descontos liberados'}</small><b>${esc(r.cupom)}</b><span>Use este cupom no próximo pagamento: ${pct}% de desconto.</span></div><button class="btn" data-ir="plano">Renovar com desconto</button></div>` : ''}
     <a class="btn cheio btn-zap" style="margin-top:16px" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><img src="/img/formatos/whatsapp-branco.svg?v=20261115b" alt="" width="26" height="26">Mandar no WhatsApp</a>
     ${navigator.share ? '<button class="btn cheio sec" id="indOutros" style="margin-top:8px">Mandar de outro jeito</button>' : ''}
     <label style="margin-top:18px">Ou copie o link</label>
-    <div class="ind-link"><input readonly aria-label="Seu link de indicação" value="${esc(r.link)}" onclick="this.select()"><button class="btn pq sec" id="indCopiar">Copiar</button></div>`;
+    <div class="ind-link"><input readonly aria-label="Seu link de indicação" value="${esc(r.link)}" onclick="this.select()"><button class="btn pq sec" id="indCopiar">Copiar</button></div>
+    ${pct ? `<div class="ind-numeros"><div><b>${+r.vendas || 0}</b><span>compras pelo seu link</span></div><div><b>${+r.liberados || 0}</b><span>${+r.liberados === 1 ? 'desconto liberado' : 'descontos liberados'}</span></div><div><b>${+r.usados || 0}</b><span>já usados</span></div></div>
+    ${+r.em_espera ? `<p class="dica" style="margin-top:8px">${r.em_espera} ${+r.em_espera === 1 ? 'desconto libera' : 'descontos liberam'} em até 7 dias.</p>` : ''}
+    <ol class="ind-passos"><li>Mande o seu link para outro empresário.</li><li>Ele compra o plano de 1 mês ou de 1 ano pelo link.</li><li>Em 7 dias, você ganha ${pct}% de desconto no seu próximo pagamento.</li></ol>
+    <p class="dica" style="margin-top:10px">Um desconto por pagamento seu; indicou mais de uma empresa, os descontos ficam guardados para as próximas renovações. Reembolso do indicado cancela o desconto. <a href="/termos#indique" target="_blank" rel="noopener">Regras completas</a></p>` : ''}`;
   $('#indCopiar').onclick = () => copiar(r.link, 'Link copiado.');
   if ($('#indOutros')) $('#indOutros').onclick = () => navigator.share({text: msg}).catch(() => {});
 }

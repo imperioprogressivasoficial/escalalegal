@@ -13,13 +13,15 @@ const Planos = require('./planos.js');
 const {
   DATABASE_URL, SESSION_SECRET, ADMIN_USER = 'admin', ADMIN_PASS, WEBHOOK_TOKEN, N8N_WEBHOOK_URL, META_PIXEL_ID,
   LIBERAR_TUDO, PORT = 3000, DOMAIN, SUPORTE_WHATSAPP = '', TRUST_PROXY = '1', NODE_ENV,
-  COMISSAO_PERCENT = '0',
+  COMISSAO_PERCENT = '10',
 } = process.env;
 // planos: PRECO_MENSAL (19,90) e PRECO_ANUAL (97,90); links CHECKOUT_URL_MENSAL e CHECKOUT_URL_ANUAL (CHECKOUT_URL antigo = anual)
 const PLANOS = Planos.config(process.env);
 const CHECKOUT_URL = PLANOS.checkout.anual;
-// indicação: o link de indicação só registra quem indicou. Comissão desligada (COMISSAO_PERCENT=0); se um dia ligar, paga COMISSAO_PERCENT % do PRECO_ANUAL por compra aprovada
-const VALOR_COMISSAO = Math.round(PLANOS.anual * (+COMISSAO_PERCENT || 0)) / 100;
+// indicação: 10% (COMISSAO_PERCENT) de cada pagamento de quem veio pelo link, mensal ou anual, sempre que renovar. 0 desliga.
+const PCT_COMISSAO = Math.max(0, Math.min(50, +COMISSAO_PERCENT || 0));
+const CUPOM_INDICACAO = String(process.env.CUPOM_INDICACAO || 'INDICA10').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50);
+const valorComissao = (valor, plano) => Math.round((+valor || PLANOS[plano] || PLANOS.anual || 0) * PCT_COMISSAO) / 100;
 const PRODUCAO = NODE_ENV === 'production';
 const APP_URL = (process.env.APP_URL || (DOMAIN ? `https://${DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/$/, '');
 // blog e gerador grátis no subdomínio (mesmo app, separado pelo Host): BLOG_DOMAIN ou blog.DOMAIN
@@ -232,16 +234,26 @@ function refDoPayload(obj, prof = 0) {
   }
   return null;
 }
-async function registraIndicacao(email, comprador, codigo) {
-  if (!VALOR_COMISSAO) return;
+async function registraIndicacao(email, comprador, codigo, { transacao, valor, plano, duplicado } = {}) {
+  if (!PCT_COMISSAO || duplicado) return;
   if (!codigo) { const { rows } = await q("select ref from leads where lower(email)=$1 and ref is not null order by id desc limit 1", [email]); codigo = rows[0]?.ref; }
   if (!codigo && comprador.indicado_por) { const { rows } = await q('select ref_codigo from usuarios where id=$1', [comprador.indicado_por]); codigo = rows[0]?.ref_codigo; }
   if (!codigo) return;
   const { rows: af } = await q('select id from usuarios where ref_codigo=$1', [codigo]);
   if (!af[0] || af[0].id === comprador.id) return;
   await q('update usuarios set indicado_por=coalesce(indicado_por,$1) where id=$2', [af[0].id, comprador.id]);
-  await q(`insert into comissoes (afiliado_id, comprador_email, valor) values ($1,$2,$3)
-    on conflict (comprador_email) do update set status='devida', criado_em=now() where comissoes.status='cancelada'`, [af[0].id, email, VALOR_COMISSAO]);
+  // uma comissão por pagamento (pedido): a renovação gera outra
+  const pedido = `${transacao || email + ":" + new Date().toISOString().slice(0, 10)}:${plano || ""}`;
+  await q(`insert into comissoes (afiliado_id, comprador_email, valor, pedido, plano, base) values ($1,$2,$3,$4,$5,$6)
+    on conflict (pedido) where pedido is not null do nothing`, [af[0].id, email, valorComissao(valor, plano), pedido, plano || null, +valor || PLANOS[plano] || PLANOS.anual || null]);
+}
+// Indique e ganhe = desconto: cada pagamento de um indicado libera 10% de desconto no próximo pagamento de quem indicou (cupom CUPOM_INDICACAO).
+// Quem indicou paga com o cupom (valor abaixo do preço cheio): gasta o desconto liberado mais antigo.
+async function usaDesconto(uid, valor, plano) {
+  // só o pagamento com o cupom (≈ 10% a menos) gasta o desconto; o ano inteiro como complemento (R$ 78) não conta
+  const cheio = PLANOS[plano], f = +valor / cheio; if (!cheio || !(f >= 0.85 && f <= 0.95)) return;
+  await q(`update comissoes set status='paga', pago_em=now() where id=(select id from comissoes where afiliado_id=$1 and status='devida'
+    and criado_em < now() - interval '7 days' order by criado_em limit 1)`, [uid]);
 }
 // um pedido por vez para o mesmo e-mail: o mensal e o ano inteiro (complemento) chegam quase juntos e os dois precisam somar
 const filaCompra = new Map();
@@ -253,7 +265,7 @@ function liberarCompra(dados) {
   agora.finally(() => { if (filaCompra.get(k) === agora) filaCompra.delete(k); }).catch(() => {});
   return agora;
 }
-async function liberarCompraJa({ email, nome, whatsapp, transacao, origem, ref, plano = 'vitalicio', assinatura_id, valor, acesso_ate }) {
+async function liberarCompraJa({ email, nome, whatsapp, transacao, origem, ref, plano = 'vitalicio', assinatura_id, valor, pago, acesso_ate }) {
   const agora = new Date();
   const { rows: cr } = await q('select status, transacao, pedido_em, acesso_ate, plano from compras where email=$1', [email]);
   const { rows: ur } = await q('select * from usuarios where email=$1', [email]);
@@ -286,7 +298,8 @@ async function liberarCompraJa({ email, nome, whatsapp, transacao, origem, ref, 
   await q(`update usuarios set acesso_liberado=true, liberado_em=case when acesso_liberado then coalesce(liberado_em, now()) else now() end,
     plano=$2, acesso_ate=$3, assinatura_id=coalesce(nullif($4,''), assinatura_id), plano_status='ativa' where id=$1`, [u.id, planoFinal, ate, assinatura_id || '']);
   if (whatsapp && !u.whatsapp) await q('update usuarios set whatsapp=$1 where id=$2', [whatsapp, u.id]);
-  if (origem !== 'manual') await registraIndicacao(email, u, ref).catch(e => console.error('indicação:', e.message));
+  if (origem !== 'manual') await registraIndicacao(email, u, ref, { transacao, valor, plano: planoFinal, duplicado }).catch(e => console.error('indicação:', e.message));
+  if (origem !== 'manual' && !duplicado) await usaDesconto(u.id, pago, plano).catch(e => console.error('desconto:', e.message));
   if (!jaTinha) {
     if (!u.senha_hash) link = await enviaBoasVindas(u);
     else await enviaLiberado(u);
@@ -306,7 +319,7 @@ async function marcaAssinatura(email, status) {
 
 // ---------- conta ----------
 const infoPlanos = () => ({ mensal: PLANOS.mensal, anual: PLANOS.anual, por_mes_anual: PLANOS.por_mes_anual, economia: PLANOS.economia, economia_pct: PLANOS.economia_pct });
-app.get('/api/config', (_req, res) => res.json({ checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: VALOR_COMISSAO }));
+app.get('/api/config', (_req, res) => res.json({ checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO }));
 
 app.post('/api/cadastro', limite(8), erro(async (req, res) => {
   const b = req.body || {};
@@ -471,7 +484,7 @@ app.get('/api/cep/:cep', logado, limite(40), erro(async (req, res) => {
 }));
 
 // ---------- gestão: equipes, funcionários, escalas, ocorrências, acessos, relatórios ----------
-require('./gestao.js')({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, CHECKOUTS: PLANOS.checkout, criaLink, fila, modelo, APP_URL, rodapeSuporte, VALOR_COMISSAO });
+require('./gestao.js')({ app, q, pool, erro, limpa, logado, limite, LIBERAR_TUDO, CHECKOUT_URL, CHECKOUTS: PLANOS.checkout, criaLink, fila, modelo, APP_URL, rodapeSuporte, PCT_COMISSAO, CUPOM_INDICACAO });
 
 // ---------- pagamento: webhook do checkout ----------
 // URL para colar na plataforma (Kiwify, Hotmart, Eduzz, Cakto, Ticto, Clickmax, n8n...):
@@ -518,7 +531,7 @@ app.post('/api/webhook/pagamento', express.urlencoded({ extended: true, limit: '
     }
     await q("update compras set status='reembolsada', plano_status='reembolsada', acesso_ate=null, atualizado_em=now() where email=$1", [p.email]);
     const { rowCount } = await q("update usuarios set acesso_liberado=false, liberado_em=null, acesso_ate=null, plano_status='reembolsada' where email=$1", [p.email]);
-    await q("update comissoes set status='cancelada' where comprador_email=$1 and status='devida'", [p.email]);
+    await q("update comissoes set status='cancelada' where comprador_email=$1 and status='devida' and ($2::text is null or pedido is null or pedido like $2 || ':%')", [p.email, p.transacao || null]);
     // bumps que vieram no mesmo pedido saem junto
     if (pedido.extras.length) await extrasMod.revogar(p.email, pedido.extras, p.transacao);
     await extrasMod.revogarDaTransacao(p.email, p.transacao);
@@ -527,7 +540,7 @@ app.post('/api/webhook/pagamento', express.urlencoded({ extended: true, limit: '
     return res.json({ ok: true, acao: 'bloquear', conta_bloqueada: rowCount > 0 });
   }
   const r = await liberarCompra({ email: p.email, nome: p.nome, whatsapp: p.whatsapp, transacao: p.transacao, origem: p.plataforma, plano: p.plano, assinatura_id: p.assinatura_id,
-    valor: p.plano === 'mensal' ? PLANOS.mensal : p.plano === 'anual' ? PLANOS.anual : undefined, ref: refDoPayload(req.body) || codigoInd(req.query.ref) });
+    valor: p.plano === 'mensal' ? PLANOS.mensal : p.plano === 'anual' ? PLANOS.anual : undefined, pago: p.pago, ref: refDoPayload(req.body) || codigoInd(req.query.ref) });
   const extrasNovos = pedido.extras.length ? await extrasMod.liberar(p.email, pedido.extras, { transacao: p.transacao, origem: p.plataforma }) : [];
   await registra('liberar', pedido.extras.length ? { _extras: pedido.extras } : undefined);
   const { link, ...resto } = r;
@@ -669,7 +682,7 @@ app.get('/api/admin/indicacoes', admin, erro(async (_req, res) => {
       coalesce(sum(c.valor) filter (where c.status='devida' and c.criado_em >= now() - interval '7 days'), 0) em_espera,
       coalesce(sum(c.valor) filter (where c.status='paga'), 0) pago
     from comissoes c join usuarios u on u.id=c.afiliado_id group by u.id order by liberado desc, vendas desc`);
-  res.json({ valor_por_venda: VALOR_COMISSAO, afiliados: rows });
+  res.json({ percentual: PCT_COMISSAO, cupom: CUPOM_INDICACAO, afiliados: rows });
 }));
 app.post('/api/admin/indicacoes/:id/pagar', admin, erro(async (req, res) => {
   const { rows } = await q(`update comissoes set status='paga', pago_em=now() where afiliado_id=$1 and status='devida'

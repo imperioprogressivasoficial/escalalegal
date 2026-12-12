@@ -42,6 +42,17 @@ td.A{background:#ece7fb;color:#4b2a9a;font-size:.72rem}td.X{color:#b0b8c5;font-w
 tr.eu td{box-shadow:inset 0 0 0 2px var(--verde)}tr.eu td:first-child{box-shadow:none;color:var(--verde)}
 .hoje{outline:2px solid var(--azul);outline-offset:-2px}
 .msg{text-align:center;padding:40px 16px}
+.meu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.meu div{border-radius:12px;padding:14px;background:var(--azul-claro)}
+.meu div.f{background:var(--amarelo-claro)}
+.meu small{display:block;color:var(--mut);font-weight:600;font-size:.78rem}
+.meu b{display:block;font:800 1.35rem/1.2 "Archivo",Arial,sans-serif;font-stretch:88%;color:var(--tinta);margin-top:2px}
+.meu span{font-size:.85rem}
+.dias-eu{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.dias-eu i{font-style:normal;text-align:center;border-radius:8px;padding:6px 0;font-size:.74rem;font-weight:700;background:var(--azul-claro);color:var(--azul)}
+.dias-eu i small{display:block;font-weight:500;font-size:.68rem}
+.dias-eu i.F{background:var(--amarelo);color:#4a3a00}.dias-eu i.X{background:#eef0f4;color:#9aa3b2}.dias-eu i.A{background:#ece7fb;color:#4b2a9a}
+.dias-eu i.h{outline:2px solid var(--verde);outline-offset:1px}
 .pe{text-align:center;color:var(--mut);font-size:.8rem;margin-top:18px}
 </style>
 </head>
@@ -56,6 +67,9 @@ const dm = d => d.slice(8) + '/' + d.slice(5, 7);
 const token = location.pathname.split('/').pop();
 let dados, semana = 0, eu = '';
 try { eu = localStorage.getItem('eu-' + token) || ''; } catch {}
+// link pessoal (Enviar escala › Escala individual): /e/TOKEN?eu=Nome abre direto na escala da pessoa
+const euLink = new URLSearchParams(location.search).get('eu');
+if (euLink) { eu = euLink; try { localStorage.setItem('eu-' + token, eu); } catch {} }
 fetch('/api/publico/escala/' + encodeURIComponent(token)).then(async r => {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || 'Não foi possível abrir a escala.');
@@ -63,8 +77,8 @@ fetch('/api/publico/escala/' + encodeURIComponent(token)).then(async r => {
 }).catch(e => { $('#conteudo').innerHTML = `<div class="cartao msg"><h2>Escala indisponível</h2><p style="margin-top:8px">${esc(e.message)}</p></div>`; });
 
 function desenha() {
-  $('#titulo').textContent = dados.equipe;
-  $('#sub').textContent = dados.empresa && dados.empresa !== dados.equipe ? dados.empresa : '';
+  $('#titulo').textContent = eu && dados.pessoas.some(x => x.nome === eu) ? `Escala de ${eu.split(' ')[0]}` : dados.equipe;
+  $('#sub').textContent = eu && dados.pessoas.some(x => x.nome === eu) ? [dados.equipe, dados.empresa].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') : dados.empresa && dados.empresa !== dados.equipe ? dados.empresa : '';
   const p = dados.pessoas.find(x => x.nome === eu);
   const semanas = [0, 1, 2, 3].filter(s => dados.pessoas.some(x => x.dias.slice(s * 7, s * 7 + 7).some(Boolean)));
   if (!semanas.includes(semana)) semana = semanas[0] ?? 0;
@@ -74,11 +88,21 @@ function desenha() {
     return `<div class="sem"><span><b>Semana de ${dm(dados.dias[s * 7].data)}</b>${p.horario ? `<br><small>Horário: ${esc(p.horario)}</small>` : ''}${fora.length ? `<br><small>${esc(fora.join(', '))}</small>` : ''}</span><span class="folga">${folgas.length ? 'Folga: ' + folgas.join(' e ') : 'Sem folga marcada'}</span></div>`;
   }).join('') : '';
   const ini = semana * 7;
+  // o cartão da pessoa: hoje, próxima folga e as semanas dela, dia a dia
+  let meu = '';
+  if (p) {
+    const iHoje = Math.max(0, dados.dias.findIndex(d => d.data === dados.hoje));
+    const est = i => { const c = p.dias[i], d = dados.dias[i]; return !d.aberto ? ['X', 'Fechado'] : COD[c] ? ['A', COD[c]] : c === 'F' ? ['F', 'Folga'] : c === 'T' ? ['T', 'Trabalha'] : ['X', '—']; };
+    const [kh, th] = est(iHoje), prox = p.dias.findIndex((c, i) => i > iHoje && (c === 'F' || !dados.dias[i].aberto));
+    meu = `<div class="meu"><div class="${kh === 'F' || kh === 'X' ? 'f' : ''}"><small>Hoje, ${dados.dias[iHoje].dia} ${dm(dados.dias[iHoje].data)}</small><b>${esc(th === 'Trabalha' ? 'Você trabalha' : th === 'Folga' ? 'Você está de folga' : th === '—' ? 'Sem escala hoje' : th)}</b>${th === 'Trabalha' && p.horario ? `<span>${esc(p.horario)}</span>` : ''}</div>
+      <div class="f"><small>Próxima folga</small><b>${prox >= 0 ? `${dados.dias[prox].dia} ${dm(dados.dias[prox].data)}` : 'Ainda não marcada'}</b>${prox >= 0 ? `<span>${prox - iHoje === 1 ? 'amanhã' : `daqui a ${prox - iHoje} dias`}</span>` : ''}</div></div>
+      ${semanas.map(s => `<p style="margin-top:12px;font-weight:700;color:var(--tinta)">Semana de ${dm(dados.dias[s * 7].data)}</p><div class="dias-eu">${[0, 1, 2, 3, 4, 5, 6].map(k => { const i = s * 7 + k, [c, t] = est(i); return `<i class="${c} ${i === iHoje ? 'h' : ''}">${dados.dias[i].dia}<small>${dm(dados.dias[i].data)}</small>${esc(t === 'Trabalha' ? 'Trab.' : t)}</i>`; }).join('')}</div>`).join('')}`;
+  }
   $('#conteudo').innerHTML = `
     <div class="cartao">
       <label for="quem">Quem é você?</label>
       <select id="quem"><option value="">Escolha seu nome</option>${dados.pessoas.map(x => `<option ${x.nome === eu ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
-      ${p ? `<div class="minhas">${resumo || '<p>Ainda não tem escala para as próximas semanas.</p>'}</div>` : ''}
+      ${p ? (meu || `<div class="minhas">${resumo || '<p>Ainda não tem escala para as próximas semanas.</p>'}</div>`) : ''}
     </div>
     <div class="cartao">
       ${semanas.length ? `<div class="abas">${semanas.map(s => `<button data-s="${s}" class="${s === semana ? 'on' : ''}">Semana de ${dm(dados.dias[s * 7].data)}</button>`).join('')}</div>

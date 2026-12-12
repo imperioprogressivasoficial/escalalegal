@@ -134,6 +134,11 @@
     if (ctx?.locais?.includes(md)) return 'Feriado municipal';
     return null;
   }
+  // ícone de cada feriado (aparece no Início, na agenda, no calendário de feriados e no aviso)
+  const ICONE_FER = [[/natal/i, '🎅'], [/confraterniza|ano novo/i, '🎆'], [/carnaval/i, '🎭'], [/sexta-feira santa|paix/i, '✝️'], [/tiradentes/i, '📜'],
+    [/trabalho/i, '🛠️'], [/aparecida/i, '🙏'], [/finados/i, '🕯️'], [/proclama/i, '🏛️'], [/consci/i, '✊🏾'], [/corpus/i, '⛪'], [/s[ãa]o jo[ãa]o/i, '🌽'],
+    [/s[ãa]o jorge/i, '🐉'], [/independ/i, '🇧🇷'], [/municipal|cidade|padroeir/i, '📍']];
+  const iconeFeriado = nome => (ICONE_FER.find(([r]) => r.test(nome || '')) || [0, '🚩'])[1];
   // a unidade abre neste feriado? Padrão: abre se a unidade abre no domingo (config.padraoAbre); abre/fecha guardam a escolha de cada data
   const feriadoAberto = (dataIso, ctx) => { const c = ctx?.config || {};
     if ((c.fecha || []).includes(dataIso)) return false;
@@ -515,7 +520,7 @@
   const semanaAbs = segunda => Math.floor(diasEntreIso('2024-01-01', segunda) / 7);
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
-  const api = { INICIO_5X2, CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

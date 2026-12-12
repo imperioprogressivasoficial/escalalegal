@@ -371,3 +371,15 @@ alter table ocorrencias add column if not exists vinculo int references ocorrenc
 create index if not exists ocorrencias_vinculo_idx on ocorrencias (vinculo);
 -- prazo para compensar as horas: 6 meses (acordo individual) ou 12 (acordo/convenção coletiva) — CLT, art. 59, §§ 2º e 5º
 alter table empresa_config add column if not exists banco_prazo_meses int not null default 6;
+
+-- ---------- v12: logomarca de cada unidade (Funcionamento) ----------
+create table if not exists equipe_logo (
+  equipe_id integer primary key references equipes(id) on delete cascade,
+  logo bytea not null, tipo text not null, em timestamptz not null default now());
+
+-- ---------- v13: comissão recorrente da indicação (uma por pagamento) ----------
+alter table comissoes add column if not exists pedido text;
+alter table comissoes add column if not exists plano text;
+alter table comissoes add column if not exists base numeric(10,2);
+alter table comissoes drop constraint if exists comissoes_comprador_email_key;
+create unique index if not exists comissoes_pedido_idx on comissoes (pedido) where pedido is not null;

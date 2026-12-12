@@ -58,9 +58,10 @@ function periodoDe(v) {
   if (/mensal|month|mes(?![a-z])|mês|(?<![0-9])(1|30|31)(?![0-9])/.test(t)) return 'mensal';
   return null;
 }
-function valorDe(b) {
-  for (const c of ['Commissions.product_base_price', 'product_base_price', 'Commissions.charge_amount', 'charge_amount', 'data.purchase.price.value',
-    'data.purchase.full_price.value', 'valor', 'amount', 'price', 'data.amount']) {
+// valor do produto (preço de tabela); com pago=true, o que o comprador pagou de fato (com cupom)
+function valorDe(b, pago = false) {
+  for (const c of (pago ? ['Commissions.charge_amount', 'charge_amount', 'data.purchase.price.value', 'valor', 'amount', 'price', 'data.amount'] : ['Commissions.product_base_price', 'product_base_price', 'Commissions.charge_amount', 'charge_amount', 'data.purchase.price.value',
+    'data.purchase.full_price.value', 'valor', 'amount', 'price', 'data.amount'])) {
     let n = +String(pega(b, c) ?? '').replace(',', '.');
     if (!Number.isFinite(n) || n <= 0) continue;
     if (n >= 1000 || (Number.isInteger(n) && n >= 1990 && /charge|base/.test(c))) n /= 100; // Kiwify manda em centavos
@@ -141,7 +142,7 @@ function interpretaPagamento(body, headers = {}) {
   else acao = 'ignorar';
 
   const pl = classificaPlano(b);
-  return { acao, email, nome, whatsapp, transacao, evento, plataforma, assinatura, ...pl };
+  return { acao, email, nome, whatsapp, transacao, evento, plataforma, assinatura, ...pl, pago: valorDe(b, true) };
 }
 
 module.exports = { interpretaPagamento, classificaPlano };
