@@ -935,7 +935,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         (select count(*)::int from equipes where usuario_id=$1 and link_token is not null) links,
         (select count(*)::int from funcionarios f join equipes e on e.id=f.equipe_id where e.usuario_id=$1 and f.ativo) pessoas,
         (select count(*)::int from membros where conta_id=$1 and papel='contador') contadores`, [req.conta.id]);
-    res.json({ cadastro_ok: !!r.cadastro_em, unidades: r.unidades, pessoas: r.pessoas, escala_enviada: !!r.enviada_em || r.links > 0, contador: r.contadores > 0 });
+    const indicou = req.conta.papel === 'dono' && req.conta.id === req.u.id ? await contadorQueIndicou(req.conta.id) : null;
+    res.json({ cadastro_ok: !!r.cadastro_em, unidades: r.unidades, pessoas: r.pessoas, escala_enviada: !!r.enviada_em || r.links > 0, contador: r.contadores > 0,
+      contador_indicou: indicou && { nome: indicou.nome, email: indicou.email } });
   }));
   // estado da jornada (próximo passo por papel), lido dos dados reais da empresa: app/jornada.js
   app.get('/api/jornada', L, erro(async (req, res) => {
@@ -1022,13 +1024,18 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
 
   // ---------- indique e ganhe ----------
   const novoCodigo = () => crypto.randomBytes(5).toString('base64url').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 7).padEnd(6, 'x');
-  app.get('/api/indicacao', logado, erro(async (req, res) => {
-    let codigo = req.u.ref_codigo;
+  // código de indicação da pessoa (cria na primeira vez)
+  async function codigoDe(u) {
+    let codigo = u.ref_codigo;
     for (let i = 0; !codigo && i < 5; i++) {
       const c = novoCodigo();
-      const r = await q('update usuarios set ref_codigo=$1 where id=$2 and ref_codigo is null and not exists (select 1 from usuarios where ref_codigo=$1) returning ref_codigo', [c, req.u.id]);
-      codigo = r.rows[0]?.ref_codigo || (await q('select ref_codigo from usuarios where id=$1', [req.u.id])).rows[0].ref_codigo;
+      const r = await q('update usuarios set ref_codigo=$1 where id=$2 and ref_codigo is null and not exists (select 1 from usuarios where ref_codigo=$1) returning ref_codigo', [c, u.id]);
+      codigo = r.rows[0]?.ref_codigo || (await q('select ref_codigo from usuarios where id=$1', [u.id])).rows[0].ref_codigo;
     }
+    return codigo;
+  }
+  app.get('/api/indicacao', logado, erro(async (req, res) => {
+    const codigo = await codigoDe(req.u);
     // desconto: liberado depois de 7 dias (prazo de arrependimento do indicado); 'paga' = desconto já usado
     const { rows } = await q(`select count(*) filter (where status<>'cancelada')::int vendas,
         count(*) filter (where status='devida' and criado_em < now() - interval '7 days')::int liberados,
@@ -1042,20 +1049,64 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json({ ok: true });
   }));
 
-  // ---------- espaço do contador: todas as empresas que ele atende ----------
+  // ---------- painel do contador: todas as empresas que ele atende ----------
+  // Uma linha por empresa com o que o escritório precisa no mês: competências (6 meses), faltas e atestados,
+  // quem está ausente hoje, se a empresa tem escala no mês, plano ativo ou vencido e o contato do dono.
   app.get('/api/contador', logado, erro(async (req, res) => {
-    const mesAnt = somaDias(hojeBR().slice(0, 7) + '-01', -1).slice(0, 7), mesAt = hojeBR().slice(0, 7);
-    const { rows } = await q(`select m.conta_id id, coalesce(c.razao_social, u.empresa, u.nome) empresa, u.empresa nome_fantasia, c.cnpj, c.porte, c.uf,
+    const hoje = hojeBR(), mesAt = hoje.slice(0, 7), mesAnt = somaDias(mesAt + '-01', -1).slice(0, 7);
+    const meses = [mesAt]; for (let i = 0; i < 5; i++) meses.push(somaDias(meses[meses.length - 1] + '-01', -1).slice(0, 7));
+    const { rows } = await q(`select m.conta_id id, coalesce(c.razao_social, u.empresa, u.nome) empresa, u.empresa nome_fantasia, c.cnpj, c.porte, c.uf, c.cidade,
+        u.nome dono_nome, u.email dono_email, u.whatsapp dono_whatsapp, u.ultimo_acesso dono_acesso, m.criado_em desde,
+        (u.acesso_liberado and (u.acesso_ate is null or u.acesso_ate > now())) plano_ativo,
+        (u.acesso_liberado and u.acesso_ate is not null and u.acesso_ate <= now()) plano_vencido, u.acesso_ate,
         (select count(*)::int from equipes e where e.usuario_id=m.conta_id) unidades,
         (select count(*)::int from funcionarios f join equipes e on e.id=f.equipe_id where e.usuario_id=m.conta_id and f.ativo) funcionarios,
-        (select fechado_em from fechamentos fe where fe.conta_id=m.conta_id and fe.mes=$2) fechado_ant,
-        (select fechado_em from fechamentos fe where fe.conta_id=m.conta_id and fe.mes=$3) fechado_atual,
+        (select coalesce(json_agg(fe.mes), '[]') from fechamentos fe where fe.conta_id=m.conta_id and fe.mes = any($4::text[])) fechados,
         to_char(u.criado_em at time zone 'America/Sao_Paulo', 'YYYY-MM') criada_mes,
         (select count(*)::int from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
-          where e.usuario_id=m.conta_id and o.tipo in ('falta','atestado') and o.inicio <= ($2 || '-28')::date + 3 and o.fim >= ($2 || '-01')::date) faltas_atestados_ant
+          where e.usuario_id=m.conta_id and o.tipo in ('falta','atestado') and o.inicio <= (($2 || '-01')::date + interval '1 month' - interval '1 day') and o.fim >= ($2 || '-01')::date) faltas_atestados_ant,
+        (select count(*)::int from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
+          where e.usuario_id=m.conta_id and o.tipo in ('falta','atestado') and o.inicio <= (($3 || '-01')::date + interval '1 month' - interval '1 day') and o.fim >= ($3 || '-01')::date) faltas_atestados_at,
+        (select count(distinct f.id)::int from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
+          where e.usuario_id=m.conta_id and f.ativo and o.tipo in ('ferias','atestado','afastamento','falta') and o.inicio <= $5::date and o.fim >= $5::date) ausentes_hoje,
+        (select count(distinct f.id)::int from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
+          where e.usuario_id=m.conta_id and f.ativo and o.tipo='ferias' and o.inicio <= $5::date and o.fim >= $5::date) ferias_hoje,
+        exists (select 1 from escalas s join equipes e on e.id=s.equipe_id where e.usuario_id=m.conta_id
+          and s.inicio <= (($3 || '-01')::date + interval '1 month' - interval '1 day') and s.inicio + s.semanas * 7 > ($3 || '-01')::date) tem_escala,
+        (select max(a.criado_em) from auditoria a where a.conta_id=m.conta_id and a.usuario_id=$1) visto_em
       from membros m join usuarios u on u.id=m.conta_id left join empresa_config c on c.conta_id=m.conta_id
-      where m.usuario_id=$1 and m.papel='contador' order by 2`, [req.u.id, mesAnt, mesAt]);
-    res.json({ mes_anterior: mesAnt, mes_atual: mesAt, empresas: rows.map(r => ({ ...r, porte_nome: PORTES[r.porte] || null })) });
+      where m.usuario_id=$1 and m.papel='contador' order by 2`, [req.u.id, mesAnt, mesAt, meses, hoje]);
+    // convite: o link de indicação do contador e quantos clientes vieram por ele
+    const codigo = await codigoDe(req.u);
+    const { rows: [ind] } = await q(`select count(*)::int indicados,
+        count(*) filter (where exists (select 1 from membros m where m.conta_id=u.id and m.usuario_id=$1 and m.papel='contador'))::int com_acesso
+      from usuarios u where u.indicado_por=$1`, [req.u.id]);
+    res.json({ mes_anterior: mesAnt, mes_atual: mesAt, meses: meses.slice().reverse(),
+      convite: { link: `${APP_URL}/?ind=${codigo}`, email: req.u.email, ...ind },
+      empresas: rows.map(r => ({ ...r, porte_nome: PORTES[r.porte] || null })) });
+  }));
+
+  // o cliente veio pelo link do contador: o Início oferece liberar o acesso da contabilidade com um toque
+  async function contadorQueIndicou(contaId) {
+    const { rows: [r] } = await q(`select c.id, c.nome, c.email from usuarios u join usuarios c on c.id=u.indicado_por
+      where u.id=$1 and c.senha_hash is not null
+        and (c.origem='contador' or exists (select 1 from membros x where x.usuario_id=c.id and x.papel='contador'))
+        and not exists (select 1 from membros m where m.conta_id=u.id and m.usuario_id=c.id)`, [contaId]);
+    return r || null;
+  }
+  app.post('/api/contabilidade/indicacao', L, soDono, erro(async (req, res) => {
+    const c = await contadorQueIndicou(req.conta.id);
+    if (!c) return res.status(404).json({ erro: 'Não encontramos o contador que indicou.' });
+    await q(`insert into membros (conta_id, usuario_id, papel) values ($1,$2,'contador') on conflict (conta_id, usuario_id) do nothing`, [req.conta.id, c.id]);
+    const empresa = req.conta.empresa || req.u.nome;
+    auditar(req, `Deu acesso de contador para ${c.email}`);
+    await notificar(c.id, { tipo: 'contador', titulo: `${empresa} liberou o acesso para você`, texto: 'A empresa já aparece no seu painel.', link: 'contador', chave: `cliente:${req.conta.id}` });
+    await fila.enfileirar(c.email, `${empresa} liberou o acesso para você`, modelo({
+      titulo: `${empresa} já está no seu painel`,
+      paragrafos: [`${req.u.nome} liberou o acesso da contabilidade para você na Sua Escala 5x2.`, 'Você vê a escala, as faltas, os atestados e baixa o fechamento do mês.'],
+      botao: 'Abrir o painel', link: `${APP_URL}/app#contador`, rodape: rodapeSuporte,
+    })).catch(() => {});
+    res.json({ ok: true, nome: c.nome });
   }));
 
   // ---------- link da escala para os funcionários (só leitura, sem login) ----------
@@ -1292,6 +1343,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       botao: u.senha_hash ? 'Entrar na Sua Escala 5x2' : 'Criar minha senha', link, rodape: rodapeSuporte,
     }));
     auditar(req, `Deu acesso de ${PAPEL_NOME[papel].toLowerCase()} para ${email}`);
+    if (papel === 'contador') await notificar(u.id, { tipo: 'contador', titulo: `${empresa} liberou o acesso para você`, texto: 'A empresa já aparece no seu painel.', link: 'contador', chave: `cliente:${req.conta.id}` });
     res.json({ ok: true, link: novo ? link : null });
   }));
   app.patch('/api/membros/:mid', L, soDono, erro(async (req, res) => {

@@ -408,12 +408,23 @@ async function telaInicio() {
     ${carrosselImg}
     <header class="nf-oi"><p>Olá, <b>${esc(nomeCurto(eu.nome))}</b></p><h1>${esc(conta.empresa || 'Sua empresa')}</h1>
       <p class="nf-data">${dataLonga(hojeIso())}</p></header>
+    ${p.contador_indicou && !jaViu('cont_ind') ? `<section class="cont-ind" id="contInd" aria-labelledby="tContInd"><img src="/img/mascote.svg" alt="">
+      <div><h2 id="tContInd" >Seu contador indicou a Sua Escala 5x2</h2>
+        <p>Libere o acesso de <b>${esc(p.contador_indicou.nome || p.contador_indicou.email)}</b> (${esc(p.contador_indicou.email)}). Ele vê a escala, as faltas e os atestados e recebe o fechamento do mês sem você mandar planilha. Ele não muda nada.</p>
+        <div class="acoes"><button class="btn pq" id="contIndSim">Liberar acesso</button><button class="btn pq sec" id="contIndNao">Agora não</button></div></div></section>` : ''}
     ${passo}
     ${atual && p.unidades && !ehModoContador() ? `<div class="ini-baixo"><section class="ih2" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Hoje</h2><p class="dica">Carregando…</p></section>${htmlProxFeriados()}</div>` : ''}
     ${fileira('fAula', 'Aprenda mais', aulas, '<button class="nf-ver" data-ir="aula">Ver todas</button>')}
     ${fileira('fMat', 'Ferramentas', mats, '<button class="nf-ver" data-ir="materiais">Ver todas</button>')}
   </div>`;
   ligaCarrosselImg(); animaContadores(v);
+  if ($('#contIndSim')) {
+    $('#contIndSim').onclick = async () => {
+      try { const r = await api('/api/contabilidade/indicacao', {method: 'POST'}); marcaVisto('cont_ind'); $('#contInd')?.remove(); toast(`Pronto. ${r.nome || 'A contabilidade'} já tem acesso.`); carregaJornada(); }
+      catch (e) { toast(e.message); }
+    };
+    $('#contIndNao').onclick = () => { marcaVisto('cont_ind'); $('#contInd')?.remove(); toast('Você libera depois em Menu → Fechamento → Acesso da contabilidade.'); };
+  }
   pintaHoje(); ligaEscalinha(v); setTimeout(() => { if (!novaInterface() && !popIndicacao()) avisoFeriado(); }, 900);
 }
 // Início: quem trabalha e quem folga hoje em cada unidade (um resumo, não o quadro inteiro)
@@ -532,7 +543,7 @@ function itensMenu() {
   // Ferramentas: os materiais vendidos à parte; o que a pessoa comprou ganha um brilho ao lado do nome
   const ex = (window.extrasMenu || []).filter(x => x.comprado || !window.APP_ANDROID);
   const ferr = !mc && ex.length ? ['materiais', 'Ferramentas', ex.map(x => [`materiais/${x.extra}`, NOME_FERR[x.extra] || x.nome, x.comprado])] : null;
-  const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, rel, escala, colab] : [['inicio', 'Início'], escala, colab, fech, rel, ...(ferr ? [ferr] : [])];
+  const principal = mc ? [['contador', 'Suas empresas']] : cont ? [...(eu?.contador ? [['contador', 'Suas empresas']] : []), fech, rel, escala, colab] : [['inicio', 'Início'], escala, colab, fech, rel, ...(ferr ? [ferr] : [])];
   const recursos = [['aula', 'Aprenda mais']];
   // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
   const meu = mc || cont ? null : ['plano', 'Minha Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indique e ganhe']]];

@@ -135,7 +135,7 @@ test('jornada completa do cliente e do contador', { skip: pular }, async t => {
   await chama('/api/fechamentos', { method: 'POST', cookie: s, body: { mes: mesAtual } });
   const ec = (await chama('/api/contador', { cookie: sc })).json;
   assert.equal(ec.mes_atual, mesAtual);
-  assert.ok(ec.empresas[0].fechado_atual, 'competência atual aparece fechada');
+  assert.ok(ec.empresas[0].fechados.includes(mesAtual), 'competência atual aparece fechada');
   assert.equal(ec.empresas[0].criada_mes, mesAtual);
 
   // 5. funcionário vê pelo link, com o nome da empresa e feriados da cidade

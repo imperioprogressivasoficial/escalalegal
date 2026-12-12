@@ -82,7 +82,7 @@ test('só cria conta de empresa quem comprou; contador continua grátis; cadastr
   const s = r.cookie;
   assert.equal((await chama('/api/conta', { cookie: s })).json.cadastro_ok, false);
   r = await chama('/api/inicio', { cookie: s });
-  assert.deepEqual(r.json, { cadastro_ok: false, unidades: 0, pessoas: 0, escala_enviada: false, contador: false });
+  assert.deepEqual(r.json, { cadastro_ok: false, unidades: 0, pessoas: 0, escala_enviada: false, contador: false, contador_indicou: null });
 
   // 2) cadastro completo: confere tudo no servidor
   r = await chama('/api/empresa/cadastro', { method: 'POST', cookie: s, body: { ...completo, cnpj: '11.222.333/0001-80' } });
@@ -115,7 +115,7 @@ test('só cria conta de empresa quem comprou; contador continua grátis; cadastr
   await chama('/api/inicio/enviada', { method: 'POST', cookie: s });
   await chama('/api/membros', { method: 'POST', cookie: s, body: { email: cont, papel: 'contador' } });
   r = await chama('/api/inicio', { cookie: s });
-  assert.deepEqual(r.json, { cadastro_ok: true, unidades: 1, pessoas: 6, escala_enviada: true, contador: true });
+  assert.deepEqual(r.json, { cadastro_ok: true, unidades: 1, pessoas: 6, escala_enviada: true, contador: true, contador_indicou: null });
 
   // /admin mostra o cadastro
   const adm = await fetch(base + '/api/admin/clientes', { headers: { authorization: 'Basic ' + Buffer.from('admin:' + process.env.ADMIN_PASS).toString('base64') } }).then(x => x.json());

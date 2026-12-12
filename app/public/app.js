@@ -337,6 +337,8 @@ async function rota() {
   if (v === 'ajuda') { if (rotaAtual) { history.replaceState(null, '', '#' + rotaAtual); return; } history.replaceState(null, '', location.pathname + location.search); h = ''; [v, extra] = []; }
   const mc = ehModoContador(), dono = conta.papel === 'dono', cont = conta.papel === 'contador';
   if (mc && !['contador', 'conta', 'configuracoes', 'aula', 'instalar', 'materiais', 'unidades'].includes(v)) v = 'contador';
+  // contador dentro de uma empresa cliente: "Suas empresas" volta para o painel do escritório
+  if (v === 'contador' && !mc && cont && eu.contador && conta.id !== eu.id) { gravar('conta', eu.id); gravar('unidade', ''); location.hash = 'contador'; location.reload(); return; }
   if (!v) v = cont ? 'fechamento' : 'inicio';
   // dono sem unidade: primeiro o cadastro completo da empresa, depois o quiz da escala
   if (!mc && dono && !equipes.length && !conta.cadastro_ok && !['comecar', 'cadastro', 'conta'].includes(v)) v = 'cadastro';
@@ -1869,32 +1871,99 @@ $('#btnCsv').onclick = async () => {
   $('#btnCsv').disabled = false;
 };
 
-// ================= espaço do contador =================
+// ================= painel do contador (escritório) =================
+// Todas as empresas que liberaram acesso: competências dos últimos 6 meses, pendências, contato do dono e o link para trazer clientes.
+const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const mesCurto = m => MES_CURTO[+m.slice(5, 7) - 1] + '/' + m.slice(2, 4);
+const mesLongo = m => m.split('-').reverse().join('/');
+let contFiltro = 'todas', contBusca = '';
 async function telaContador() {
   const r = await api('/api/contador');
-  const mAnt = r.mes_anterior.split('-').reverse().join('/');
-  const mAt = r.mes_atual.split('-').reverse().join('/');
-  $('#contSub').textContent = r.empresas.length ? `${plural(r.empresas.length, 'empresa liberou', 'empresas liberaram')} acesso para você.` : '';
-  if (!r.empresas.length) {
+  const E = r.empresas, mAnt = mesLongo(r.mes_anterior), mesAtNome = MES_CURTO[+r.mes_atual.slice(5) - 1];
+  // pendências de cada empresa: competência anterior aberta, plano vencido ou não liberado, sem escala no mês
+  E.forEach(e => {
+    e.nova = !!e.criada_mes && e.criada_mes > r.mes_anterior;
+    e.fechou_ant = e.fechados.includes(r.mes_anterior);
+    e.pend = [
+      !e.nova && !e.fechou_ant && { t: `Falta fechar ${mAnt}`, c: 'alerta' },
+      e.plano_vencido && { t: 'Plano vencido', c: 'erro' },
+      !e.plano_ativo && !e.plano_vencido && { t: 'Plano não liberado', c: 'erro' },
+      e.plano_ativo && !e.tem_escala && { t: `Sem escala em ${mesAtNome}`, c: 'alerta' },
+    ].filter(Boolean);
+  });
+  const pessoas = E.reduce((t, e) => t + e.funcionarios, 0), base = E.filter(e => !e.nova).length, fechadas = E.filter(e => !e.nova && e.fechou_ant).length;
+  const comPend = E.filter(e => e.pend.length).length;
+  $('#contSub').textContent = E.length ? `${plural(E.length, 'empresa', 'empresas')} · ${plural(pessoas, 'colaborador', 'colaboradores')}` : '';
+  const msgCliente = `Oi! A partir de 16/12 a empresa precisa sair da 6x1 e usar a escala 5x2. Indico a Sua Escala 5x2: monta a escala dentro da nova lei em poucos minutos, e eu recebo o fechamento do mês direto pelo app, sem planilha. Comece por este link: ${r.convite.link}`;
+  const convite = `<section class="cartao cont-convite" aria-labelledby="tConv">
+      <h2 id="tConv">Traga seus clientes</h2>
+      <p>Mande o seu link. Quem comprar por ele vê um aviso no app para liberar o seu acesso com um toque, e a empresa aparece aqui.</p>
+      <div class="ind-link"><input readonly aria-label="Seu link para clientes" value="${esc(r.convite.link)}" onclick="this.select()"><button class="btn pq sec" id="contCopiar">Copiar</button></div>
+      <a class="btn btn-zap" href="https://wa.me/?text=${encodeURIComponent(msgCliente)}" target="_blank" rel="noopener"><img src="/img/formatos/whatsapp-branco.svg?v=20261115b" alt="" width="22" height="22">Mandar no WhatsApp</a>
+      ${r.convite.indicados ? `<p class="dica">${plural(r.convite.indicados, 'cliente veio', 'clientes vieram')} pelo seu link${r.convite.com_acesso ? `, ${r.convite.com_acesso} já ${r.convite.com_acesso === 1 ? 'liberou' : 'liberaram'} o acesso` : ''}.</p>` : ''}
+      <details class="cont-ja"><summary>O cliente já usa a Sua Escala 5x2?</summary>
+        <p>Peça para ele abrir <b>Menu → Fechamento → Acesso da contabilidade</b> e colocar o seu e-mail: <b>${esc(r.convite.email)}</b>. A empresa aparece aqui na hora.</p></details>
+    </section>`;
+  if (!E.length) {
     $('#contEmpresas').innerHTML = `<div class="cartao vazio"><img src="/img/mascote.svg" alt=""><h2>Nenhuma empresa ainda</h2>
-      <p>Peça para o seu cliente abrir a Sua Escala 5x2, ir em <b>Fechamento › Acesso da contabilidade</b> e colocar o e-mail <b>${esc(eu.email)}</b>.</p>
-      <p class="dica">Assim que ele liberar, a empresa aparece aqui.</p></div>`;
+      <p>Quando um cliente liberar o seu acesso, a empresa aparece aqui com a escala, as faltas e o fechamento do mês.</p></div>${convite}`;
+    $('#contCopiar').onclick = () => copiar(r.convite.link, 'Link copiado.');
     return;
   }
-  $('#contEmpresas').innerHTML = `<div class="empresas">${r.empresas.map(e => `<article class="cartao emp-card">
-      <h3>${esc(e.nome_fantasia || e.empresa)}</h3>
-      <p class="meta">${e.cnpj ? 'CNPJ ' + esc(Cadastro.mascaraCnpj(e.cnpj)) + ' · ' : ''}${esc(e.porte_nome || '')}${e.uf ? ' · ' + esc(e.uf) : ''}</p>
-      <div class="linha-st"><span>Pessoas</span><b>${e.funcionarios} em ${plural(e.unidades, 'unidade', 'unidades')}</b></div>
-      <div class="linha-st"><span>Competência ${mAt}</span>${e.fechado_atual ? '<span class="selo fechado">Fechada</span>' : '<span class="selo aberto">Em aberto</span>'}</div>
-      ${e.criada_mes && e.criada_mes > r.mes_anterior ? '' : `<div class="linha-st"><span>Competência ${mAnt}</span>${e.fechado_ant ? '<span class="selo fechado">Fechada</span>' : '<span class="selo aberto">Aguardando</span>'}</div>
-      <div class="linha-st"><span>Faltas e atestados em ${mAnt}</span><b>${e.faltas_atestados_ant}</b></div>`}
-      <div class="acoes">${e.fechado_atual ? `<button class="btn pq" data-abrir="${e.id}" data-mes="${r.mes_atual}">Baixar fechamento de ${mAt}</button>` : ''}${!(e.criada_mes && e.criada_mes > r.mes_anterior) && (e.fechado_ant || !e.fechado_atual) ? `<button class="btn ${e.fechado_atual ? 'sec ' : ''}pq" data-abrir="${e.id}" data-mes="${r.mes_anterior}">${e.fechado_ant ? 'Baixar fechamento' : 'Fechamento'} de ${mAnt}</button>` : ''}<button class="btn sec pq" data-abrir="${e.id}">Ver a escala</button></div>
-    </article>`).join('')}</div>`;
-  $$('[data-abrir]').forEach(b => b.onclick = () => {
-    gravar('conta', b.dataset.abrir); gravar('unidade', '');
-    if (b.dataset.mes) try { sessionStorage.setItem('fechMes', b.dataset.mes); } catch {}
-    location.hash = b.dataset.mes ? 'fechamento' : 'escala'; location.reload();
-  });
+  $('#contEmpresas').innerHTML = `<div class="cont-resumo">
+      <div><b>${E.length}</b><span>${E.length === 1 ? 'empresa' : 'empresas'}</span></div>
+      <div><b>${pessoas}</b><span>colaboradores</span></div>
+      ${base ? `<div><b>${fechadas}<small>/${base}</small></b><span>fecharam ${mAnt}</span></div>` : `<div><b>${E.filter(e => e.fechados.includes(r.mes_atual)).length}<small>/${E.length}</small></b><span>fecharam ${mesLongo(r.mes_atual)}</span></div>`}
+      <div class="${comPend ? 'tem' : ''}"><b>${comPend}</b><span>com pendência</span></div>
+    </div>
+    <div class="cont-barra">
+      <input type="search" id="contBusca" placeholder="Buscar empresa, CNPJ ou cidade" aria-label="Buscar empresa" value="${esc(contBusca)}">
+      <div class="cont-filtro" role="group" aria-label="Filtrar empresas">${[['todas', 'Todas'], ['pend', 'Com pendência'], ['ok', 'Em dia']].map(([k, t]) => `<button type="button" data-cf="${k}" aria-pressed="${contFiltro === k}">${t}</button>`).join('')}</div>
+    </div>
+    <div class="cont-lista" id="contLista"></div>
+    ${convite}`;
+  const pinta = () => {
+    const b = contBusca.trim().toLowerCase(), so = x => String(x || '').toLowerCase(), dig = b.replace(/\D/g, '');
+    const lista = E.filter(e => (contFiltro === 'todas' || (contFiltro === 'pend' ? e.pend.length : !e.pend.length))
+      && (!b || [e.empresa, e.nome_fantasia, e.cidade, e.dono_nome].some(x => so(x).includes(b)) || (dig.length >= 3 && (e.cnpj || '').includes(dig))));
+    $('#contLista').innerHTML = lista.length ? lista.map(e => {
+      const nome = e.nome_fantasia || e.empresa;
+      const zap = (e.dono_whatsapp || '').replace(/\D/g, ''), fone = zap.length >= 10 ? (zap.length <= 11 ? '55' + zap : zap) : '';
+      const cobra = `Oi, ${nomeCurto(e.dono_nome || '')}! Aqui é ${eu.nome}, da contabilidade. Pode fechar a competência ${mAnt} na Sua Escala 5x2? É em Menu → Fechamento → Fechar competência. Assim eu já baixo as faltas, os atestados e as férias para a folha.`;
+      const meses = r.meses.map(m => {
+        const antes = e.criada_mes && m < e.criada_mes, f = e.fechados.includes(m), atual = m === r.mes_atual;
+        return antes ? `<span class="cm vazio" title="${mesLongo(m)}: antes de usar o app">${mesCurto(m)}</span>`
+          : `<button type="button" class="cm ${f ? 'f' : atual ? 'a' : 'p'}" data-abrir="${e.id}" data-mes="${m}" title="Competência ${mesLongo(m)}: ${f ? 'fechada' : atual ? 'em andamento' : 'não fechada'}">${mesCurto(m)}</button>`;
+      }).join('');
+      return `<article class="cartao cont-emp">
+        <div class="ce-topo">${avc(nome)}<div class="ce-nome"><h3>${esc(nome)}</h3>
+          <p class="meta">${[e.cnpj && 'CNPJ ' + esc(Cadastro.mascaraCnpj(e.cnpj)), e.porte_nome && esc(e.porte_nome), (e.cidade || e.uf) && esc([e.cidade, e.uf].filter(Boolean).join('/'))].filter(Boolean).join(' · ')}</p></div></div>
+        <div class="ce-pend">${e.pend.length ? e.pend.map(p => `<span class="ce-chip ${p.c}">${p.t}</span>`).join('') : '<span class="ce-chip ok">Em dia</span>'}</div>
+        <div class="ce-nums">
+          <div><b>${e.funcionarios}</b><span>${e.funcionarios === 1 ? 'colaborador' : 'colaboradores'} em ${plural(e.unidades, 'unidade', 'unidades')}</span></div>
+          <div><b>${e.faltas_atestados_at}</b><span>faltas e atestados em ${mesAtNome}</span></div>
+          <div><b>${e.ausentes_hoje}</b><span>${e.ausentes_hoje === 1 ? 'ausente' : 'ausentes'} hoje${e.ferias_hoje ? ` (${e.ferias_hoje} em férias)` : ''}</span></div>
+        </div>
+        <div class="ce-meses" role="group" aria-label="Competências dos últimos 6 meses">${meses}</div>
+        <p class="ce-dono">${esc(e.dono_nome || '')}${e.dono_acesso ? ` entrou no app ${quandoFoi(e.dono_acesso)}` : ''}${e.visto_em ? ` · você abriu ${quandoFoi(e.visto_em)}` : ''}</p>
+        <div class="acoes">
+          ${e.nova ? '' : `<button class="btn pq ${e.fechou_ant ? '' : 'sec'}" data-abrir="${e.id}" data-mes="${r.mes_anterior}">${e.fechou_ant ? 'Baixar' : 'Ver'} fechamento de ${mAnt}</button>`}
+          <button class="btn pq sec" data-abrir="${e.id}">Ver a escala</button>
+          ${!e.nova && !e.fechou_ant ? (fone ? `<a class="btn pq sec" href="https://wa.me/${fone}?text=${encodeURIComponent(cobra)}" target="_blank" rel="noopener">Pedir o fechamento</a>`
+            : e.dono_email ? `<a class="btn pq sec" href="mailto:${esc(e.dono_email)}?subject=${encodeURIComponent('Fechamento de ' + mAnt)}&body=${encodeURIComponent(cobra)}">Pedir o fechamento</a>` : '') : ''}
+        </div>
+      </article>`;
+    }).join('') : '<p class="dica" style="padding:20px 0">Nenhuma empresa com esse filtro.</p>';
+    $$('#contLista [data-abrir]').forEach(b => b.onclick = () => {
+      gravar('conta', b.dataset.abrir); gravar('unidade', '');
+      if (b.dataset.mes) try { sessionStorage.setItem('fechMes', b.dataset.mes); } catch {}
+      location.hash = b.dataset.mes ? 'fechamento' : 'escala'; location.reload();
+    });
+  };
+  pinta();
+  $('#contBusca').oninput = e => { contBusca = e.target.value; pinta(); };
+  $$('[data-cf]').forEach(b => b.onclick = () => { contFiltro = b.dataset.cf; $$('[data-cf]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); pinta(); });
+  $('#contCopiar').onclick = () => copiar(r.convite.link, 'Link copiado.');
 }
 
 // ================= acessos =================
