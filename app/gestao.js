@@ -4,7 +4,9 @@
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha, ehCiclo } = require('./public/scheduler.js');
+const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2 } = require('./public/scheduler.js');
+// a escala só aparece a partir do dia em que a nova lei vale (16/12/2026). ESCALA_INICIO='' desliga (testes).
+const INICIO = process.env.ESCALA_INICIO ?? INICIO_5X2;
 
 const Cadastro = require('./public/cadastro.js');
 const TIPOS = Object.keys(OCORRENCIAS);
@@ -102,6 +104,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   function sobrepor(escala, mapa) {
     const dados = escala.dados.map((sem, s) => sem.map((dias, f) => dias.map((c, d) => {
       const fid = escala.funcionarios[f]?.id, data = somaDias(escala.inicio, s * 7 + d);
+      if (INICIO && data < INICIO) return 'P'; // antes da nova lei: a escala não aparece
       const oc = fid && mapa.get(fid + '|' + data);
       if (oc && escala.abertos[d]) return oc;
       // ocorrência apagada: o certo é regenerar (o DELETE /api/ocorrencias já regenera no
@@ -305,7 +308,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const ant = antes.find(e => diasEntre(e.inicio, inicio) % 7 === 0);
     const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
     const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna, fora: Setores.foraDoSetor(sets.find(x => x.id === f.setor_id)) })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
-      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio });
+      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio, aPartirDe: INICIO || undefined });
     // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
     // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
     // quando a pessoa ainda está na equipe, o dia ainda é T/F e não tem ocorrência nele.
@@ -364,6 +367,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const { rows: cand } = await q(`select * from escalas where equipe_id=$1 and inicio <= $2 and inicio + semanas * 7 > $3::date
       order by criado_em desc limit 10`, [eq.id, seg, dom]);
     let escala = cand.find(e => diasEntre(e.inicio, seg) % 7 === 0) || null;
+    // semana inteira antes da nova lei: não mostra nem monta escala
+    if (INICIO && dom < INICIO) return res.json({ inicio: seg, escala: null, semana: null, montada: false, motivo: 'antes_lei', refazerAtual: false, refazerFuturo: false, avisoRefazer: null, novos: 0, ...avisoPlano(req) });
+    // semana em que a lei começa: escala feita antes desta regra tem trabalho/folga nos dias anteriores; refaz
+    const preDias = INICIO && seg < INICIO ? [0, 1, 2, 3, 4, 5, 6].filter(d => somaDias(seg, d) < INICIO) : [];
+    const semPre = !!(escala && preDias.length && (escala.dados[diasEntre(escala.inicio, seg) / 7] || []).some(l => preDias.some(d => l[d] !== 'P')));
     const podeMontar = req.conta.papel !== 'contador' && req.conta.liberado && fs.length > 0;
     const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
@@ -376,10 +384,10 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo)
       // A1: o que muda a escala também é o mínimo da função que não pode faltar e o segmento.
       // Escalas antigas não têm esses campos no snapshot: comparam como vazio e disparam o refazer uma vez.
-      || !igual(escala.criticas || [], eq.criticas || []) || (escala.setor ?? null) !== (eq.setor ?? null));
+      || !igual(escala.criticas || [], eq.criticas || []) || (escala.setor ?? null) !== (eq.setor ?? null) || semPre);
     let montada = false, avisoRefazer = null;
     // monta: semana sem escala (da atual em diante) ou semana futura desatualizada. A semana em curso nunca é refeita sozinha.
-    if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && seg > hoje)) && seg <= somaDias(hoje, 26 * 7)) {
+    if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && (seg > hoje || (semPre && hoje < INICIO)))) && seg <= somaDias(hoje, 26 * 7)) {
       try { escala = await gerarParaEquipe(req, eq, seg, 4); montada = true; }
       catch (e) { if (!e.status) throw e; avisoRefazer = e.message; }
     }
@@ -913,13 +921,14 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       left join empresa_config c on c.conta_id=e.usuario_id where e.link_token=$1`, [String(token || '').slice(0, 40)]);
     const e = rows[0];
     if (!e) return null;
-    const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
+    const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, segLei = INICIO ? somaDias(INICIO, -((new Date(INICIO + 'T12:00:00Z').getUTCDay() + 6) % 7)) : '';
+    const de = segLei && somaDias(hoje, -dow) < segLei ? segLei : somaDias(hoje, -dow), ate = somaDias(de, 27);
     const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = { ...(await ctxDe(e.usuario_id)), config: configFeriados(e.feriados_config, e.abertos) };
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
     return { empresa: e.empresa, equipe: e.nome, hoje, dias,
-      pessoas: fs.map(f => ({ nome: f.nome, cargo: f.cargo, horario: horarioDe(f), dias: dias.map(d => cel.get(f.id + '|' + d.data) || '') })) };
+      pessoas: fs.map(f => ({ nome: f.nome, cargo: f.cargo, horario: horarioDe(f), dias: dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; }) })) };
   }
   app.get('/api/publico/escala/:token', limite(60), erro(async (req, res) => {
     const r = await escalaPublica(req.params.token);

@@ -25,7 +25,7 @@ const hojeIso = () => { const d = new Date(); return new Date(d.getTime() - d.ge
 const segundaDe = d => soma(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
 const mesAtual = () => hojeIso().slice(0, 7);
 // a semana que importa: no sábado e no domingo já é a que vem (a atual está acabando)
-const semanaInicial = () => { const h = hojeIso(), dow = new Date(h + 'T12:00:00').getDay(); return dow === 0 || dow === 6 ? segundaDe(soma(h, 7)) : segundaDe(h); };
+const semanaInicial = () => { const h = hojeIso(), dow = new Date(h + 'T12:00:00').getDay(), s = dow === 0 || dow === 6 ? segundaDe(soma(h, 7)) : segundaDe(h), lei = segundaDe(Escala.INICIO_5X2); return s < lei ? lei : s; };
 const ler = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, v ?? ''); } catch {} };
 const podeEditar = () => conta && conta.papel !== 'contador';
@@ -938,14 +938,16 @@ async function telaEscala() {
         ? `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Seu plano venceu em ${br(conta.acesso_ate)}</h2><p>Renove e a escala volta na hora. Sua equipe e o que você já montou continuam salvos.</p>${botoesPlano(true) || '<p class="dica">O dono da empresa precisa renovar o plano.</p>'}</div>`
         : `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Falta liberar o acesso</h2><p>Sua equipe está salva. Libere e a escala aparece na hora.</p>${botoesPlano() || '<p class="dica">O dono da empresa precisa liberar o acesso.</p>'}</div>`,
       passado: '<div class="vazio"><h2>Sem escala nesta semana</h2><p>Essa semana já passou e não tinha escala no sistema.</p></div>',
+      antes_lei: `<div class="vazio"><h2>A escala 5x2 começa em ${br(Escala.INICIO_5X2)}</h2><p>É quando a nova lei passa a valer. Antes disso, a escala não aparece.</p><button class="btn" id="irLei">Ver a escala a partir de ${br(Escala.INICIO_5X2).slice(0, 5)}</button></div>`,
       sem_escala: `<div class="vazio"><h2>Sem escala nesta semana</h2><p>${podeEditar() ? 'Não foi possível gerar esta semana. Se a competência já foi fechada, reabra em Fechamento.' : 'A empresa ainda não montou a escala desta semana.'}</p></div>`,
     };
     $('#escCorpo').innerHTML = m[r.motivo] || m.sem_escala;
+    const irLei = $('#irLei'); if (irLei) irLei.onclick = () => { semData = segundaDe(Escala.INICIO_5X2); diaSel = null; telaEscala(); };
     return;
   }
   const e = r.escala, s = r.semana;
   if (modoEsc === 'mes') return desenhaMes();
-  if (diaSel === null) { const i = semData === segHoje ? (new Date(hoje + 'T12:00:00').getDay() + 6) % 7 : e.abertos.findIndex(Boolean); diaSel = Math.max(0, i); }
+  if (diaSel === null) { const i = semData === segHoje ? (new Date(hoje + 'T12:00:00').getDay() + 6) % 7 : e.abertos.findIndex((a, d) => a && soma(semData, d) >= Escala.INICIO_5X2); diaSel = Math.max(0, i); }
   desenhaSemana();
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
@@ -953,9 +955,9 @@ async function telaEscala() {
 const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span></p>';
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
-    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : ''}</small></th>`; }).join('')}</tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] ? CURTO[c] || '' : '–'}</span></td>`).join('')}</tr>`).join('')}
-    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
+    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${data < Escala.INICIO_5X2 ? ' · antes da lei' : f ? ' · feriado' : ''}</small></th>`; }).join('')}</tr></thead>
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? CURTO[c] || '' : '–'}</span></td>`).join('')}</tr>`).join('')}
+    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d] || soma(w.inicio, d) < Escala.INICIO_5X2) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
     </tbody></table></div></div>`;
 }
 // Mês: o mês com mais dias no período de 4 semanas a partir da semana aberta.
@@ -1071,7 +1073,7 @@ function semanaDados() { const e = semana.escala; return e.dados[semana.semana];
 function desenhaSemana() {
   const e = semana.escala, s = semana.semana, sem = semanaDados(), hoje = hojeIso(), ed = podeEditar();
   // a lei nesta semana
-  const a = analiseSemana(), ferF = d => e.abertos[d] && Escala.feriadoFechado(soma(semData, d), ctxU());
+  const a = analiseSemana(), ferF = d => e.abertos[d] && (Escala.feriadoFechado(soma(semData, d), ctxU()) || soma(semData, d) < Escala.INICIO_5X2);
   const minV = minVisto(e.minimo), vis = sem.map((_, f) => f).filter(f => naVisao(e.funcionarios[f])), trab = d => vis.filter(f => sem[f][d] === 'T').length;
   const furos = DIAS.map((_, d) => e.abertos[d] && !ferF(d) && trab(d) < minV[d]).filter(Boolean).length;
   const status = !a.problemas ? `<button class="status ok" id="btnAnalise"><span class="ic">✓</span><span>Escala dentro da lei<small>Toque para ver os detalhes</small></span></button>`
@@ -1079,7 +1081,7 @@ function desenhaSemana() {
   const pills = DIAS.map((d, i) => {
     const data = soma(semData, i), p = trab(i), fer = Escala.feriado(data, ctxU());
     const falta = e.abertos[i] && !ferF(i) && p < minV[i];
-    return `<button data-dia="${i}" class="${i === diaSel ? 'on' : ''} ${data === hoje ? 'hoje' : ''} ${e.abertos[i] ? '' : 'fechado'}"><small>${d}</small><b>${data.slice(8)}</b>${falta ? '<i></i>' : fer ? '<i class="fer"></i>' : ''}</button>`;
+    return `<button data-dia="${i}" class="${i === diaSel ? 'on' : ''} ${data === hoje ? 'hoje' : ''} ${e.abertos[i] && data >= Escala.INICIO_5X2 ? '' : 'fechado'}"><small>${d}</small><b>${data.slice(8)}</b>${falta ? '<i></i>' : fer ? '<i class="fer"></i>' : ''}</button>`;
   }).join('');
   let corpo;
   if (modoEsc === 'agenda') corpo = htmlAgenda(e, sem);
@@ -1090,11 +1092,12 @@ function desenhaSemana() {
       const dias = sem[fi], folgas = dias.map((c, d) => c === 'F' && e.abertos[d] ? DIA_LONGO[d].toLowerCase() : null).filter(Boolean);
       const fora = [...new Set(dias.map(c => COD[c]).filter(Boolean))];
       return `<li data-pessoa="${fi}"><div class="top"><b>${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'}</span></div>
-        <div class="sem">${dias.map((c, d) => `<span class="c-${e.abertos[d] ? c : '0'}">${DIAS[d].slice(0, 3)}<br>${!e.abertos[d] ? '–' : c === 'T' ? 'trab.' : c === 'F' ? 'folga' : CURTO[c]}</span>`).join('')}</div></li>`;
+        <div class="sem">${dias.map((c, d) => `<span class="c-${e.abertos[d] && c !== 'P' ? c : '0'}">${DIAS[d].slice(0, 3)}<br>${!e.abertos[d] || c === 'P' ? '–' : c === 'T' ? 'trab.' : c === 'F' ? 'folga' : CURTO[c]}</span>`).join('')}</div></li>`;
     }).join('')}</ul>`;
   } else {
     const d = diaSel, data = soma(semData, d), fer = Escala.feriado(data, ctxU());
-    if (!e.abertos[d]) corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2></div><div class="grupo"><p class="vazio-grupo">Fechado neste dia. Ninguém trabalha.</p></div>`;
+    if (data < Escala.INICIO_5X2) corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2></div><div class="grupo"><p class="vazio-grupo">A escala 5x2 começa em ${br(Escala.INICIO_5X2)}, quando a nova lei passa a valer.</p></div>`;
+    else if (!e.abertos[d]) corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2></div><div class="grupo"><p class="vazio-grupo">Fechado neste dia. Ninguém trabalha.</p></div>`;
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');

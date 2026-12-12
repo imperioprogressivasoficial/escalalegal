@@ -15,7 +15,7 @@ async function carregaPeriodo(n = 4) {
   }
   return sems;
 }
-const rotuloCel = (c, aberto) => !aberto ? 'Fechado' : c === 'T' ? 'Trabalha' : c === 'F' ? 'FOLGA' : (COD[c] || '');
+const rotuloCel = (c, aberto) => c === 'P' ? '–' : !aberto ? 'Fechado' : c === 'T' ? 'Trabalha' : c === 'F' ? 'FOLGA' : (COD[c] || '');
 const fimSemana = w => soma(w.inicio, 6);
 
 // ---------- quadro do mês: uma grade só, dia 1..31 (como o print) ----------
@@ -35,7 +35,7 @@ function quadroMes(sems, ano, mes) {
     const w = sems.find(x => data >= x.inicio && data <= fimSemana(x)) || null;
     let dia = -1;
     if (w) for (let k = 0; k < 7; k++) if (soma(w.inicio, k) === data) { dia = k; break; }
-    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctxU()) || null, ferFechado: Escala.feriadoFechado(data, ctxU()), minimo: w ? (w.minimo[dia] || 0) : 0});
+    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia] && data >= Escala.INICIO_5X2, feriado: Escala.feriado(data, ctxU()) || null, ferFechado: Escala.feriadoFechado(data, ctxU()), minimo: w ? (w.minimo[dia] || 0) : 0});
   }
   const linhas = funcs.map(() => dias.map(() => null));
   for (const w of sems) w.funcionarios.forEach((f, fi) => {
@@ -58,7 +58,7 @@ function conferenciaMes(q, sems, soCobertura = false) {
   const problemas = [];
   // dia que já passou sem escala (a conta começou no meio do mês) não é problema: só os de hoje em diante
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-  const semDados = q.dias.filter(d => !d.semana && d.data >= hoje);
+  const semDados = q.dias.filter(d => !d.semana && d.data >= hoje && d.data >= Escala.INICIO_5X2);
   if (semDados.length) problemas.push(`${plural(semDados.length, 'dia sem', 'dias sem')} escala carregada (${semDados.map(d => d.data.slice(8)).join(', ')})`);
   q.dias.forEach((d, i) => { if (d.aberto && !d.ferFechado && q.trabalhando[i] < d.minimo) problemas.push(`${dm(d.data)}: ${q.trabalhando[i]} trabalhando, mínimo ${d.minimo}`); });
   // outra unidade (quadro de todas): só cobertura e dias sem escala; a análise da lei usa a unidade aberta
@@ -284,7 +284,7 @@ function dadosOoxml(sems) {
     titulo: `Semana de ${br(w.inicio)} a ${br(fimSemana(w))}`,
     dias: DIAS.map((d, i) => `${d} ${dm(soma(w.inicio, i))}`),
     feriados: DIAS.map((_, i) => !!Escala.feriado(soma(w.inicio, i), ctxU())),
-    linhas: w.linhas.map((l, f) => ({nome: nomeH(w.funcionarios[f]), cels: l.map((c, d) => ({txt: rotuloCel(c, w.abertos[d]), tipo: !w.abertos[d] ? 'X' : COD[c] ? 'A' : c}))})),
+    linhas: w.linhas.map((l, f) => ({nome: nomeH(w.funcionarios[f]), cels: l.map((c, d) => ({txt: rotuloCel(c, w.abertos[d]), tipo: !w.abertos[d] || c === 'P' ? 'X' : COD[c] ? 'A' : c}))})),
     total: DIAS.map((_, d) => w.abertos[d] ? `${w.linhas.filter(x => x[d] === 'T').length} (mín. ${w.minimo[d]})` : '–'),
   }))};
 }
@@ -334,7 +334,7 @@ async function imprimirSems(sems) {
   $('#areaImpressao').style.setProperty('--cor-esc-fundo', corMarca() ? corTrabalho()[0] : '#fff');
   $('#areaImpressao').style.setProperty('--cor-folga', corFolga()[0]); $('#areaImpressao').style.setProperty('--cor-folga-tx', corFolga()[1]);
   $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
-    ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] ? c : ''}">${!w.abertos[d] ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
+    ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] && c !== 'P' ? c : ''}">${!w.abertos[d] || c === 'P' ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
     + '<p style="font-size:.8rem">Trabalha = em branco. FOLGA = dia de folga. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
   window.print();
 }
@@ -372,7 +372,7 @@ function desenhaBloco(ctx, x0, y0, W, w) {
     ctx.fillText(nome, x0 + 8, hr ? y + 16 : y + linH / 2);
     if (hr) { ctx.fillStyle = '#566173'; ctx.font = '500 13px "Public Sans", Arial, sans-serif'; ctx.fillText(hr, x0 + 8, y + 34); }
     l.forEach((c, d) => {
-      const k = !w.abertos[d] ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho(), cx = x0 + nomeW + colW * d;
+      const k = !w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho(), cx = x0 + nomeW + colW * d;
       ctx.fillStyle = fundo; arred(ctx, cx + 4, y + 5, colW - 8, linH - 10, 8);
       ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 16px "Public Sans", Arial, sans-serif`;
       ctx.fillText(rotuloCel(c, w.abertos[d]), cx + colW / 2, y + linH / 2);
@@ -432,7 +432,7 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
     q.linhas[fi].forEach((c, i) => {
       const cx = M + nomeW + colW * i;
       if (c === null || c === 'X') { ctx.fillStyle = '#f3f5f8'; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6); ctx.fillStyle = '#9aa3b2'; ctx.textAlign = 'center'; ctx.font = '600 15px "Public Sans", Arial, sans-serif'; ctx.fillText('–', cx + colW / 2, y + linH / 2); return; }
-      const k = COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
+      const k = c === 'P' ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
       ctx.fillStyle = fundo; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6);
       ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 15px "Public Sans", Arial, sans-serif`;
       ctx.fillText(CURTO[c] || '', cx + colW / 2, y + linH / 2);
@@ -565,7 +565,7 @@ function xlsxDaEscala(sems) {
   for (const w of sems) {
     linha([]); linha([t(`Semana de ${dm(w.inicio)} a ${dm(fimSemana(w))}`, 1)]);
     linha([t('Pessoa', 6), ...DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return t(`${d} ${dm(data)}${f ? ' (feriado)' : ''}`, 6); })]);
-    w.linhas.forEach((l, f) => linha([t(nomeH(w.funcionarios[f]), 7), ...l.map((c, d) => t(rotuloCel(c, w.abertos[d]), !w.abertos[d] ? 8 : c === 'F' ? 3 : c === 'T' ? 4 : 5))]));
+    w.linhas.forEach((l, f) => linha([t(nomeH(w.funcionarios[f]), 7), ...l.map((c, d) => t(rotuloCel(c, w.abertos[d]), !w.abertos[d] || c === 'P' ? 8 : c === 'F' ? 3 : c === 'T' ? 4 : 5))]));
     linha([t('Trabalhando (mínimo)', 7), ...DIAS.map((_, d) => w.abertos[d] ? t(`${w.linhas.filter(x => x[d] === 'T').length} (mín. ${w.minimo[d]})`, 6) : t('–', 8))]);
   }
   linha([]); linha([t('Como funciona para você não ter prejuízo', 2)]);

@@ -162,6 +162,8 @@
     return out;
   }
   // Limite de horas por semana (EC 141/2026): 44h até 15/12/2026, 42h de 16/12/2026 a 15/12/2027, 40h a partir de 16/12/2027.
+  // a escala 5x2 começa com a nova lei (EC 141/2026): antes disso o app não mostra escala
+  const INICIO_5X2 = '2026-12-16';
   function limiteSemanal(dataIso) { return dataIso < '2026-12-16' ? 44 : dataIso < '2027-12-16' ? 42 : 40; }
   // data (AAAA-MM-DD) + n dias
   const diasEntreIso = (de, ate) => Math.round((Date.parse(ate + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 864e5);
@@ -195,7 +197,7 @@
     '4x2': { ciclo: 6, trab: 4, nome: '4x2 (4 dias de trabalho, 2 de folga)', curto: '4x2' },
   };
   const ehCiclo = r => !!CICLOS[r];
-  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores, inicio }) {
+  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores, inicio, aPartirDe }) {
     const n = funcionarios.length;
     const plantao = funcionarios.map(f => ehCiclo(f.regime) ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
     const e12 = f => plantao[f] !== null;
@@ -209,6 +211,10 @@
     const folgaFds = (f, s) => fdsDe(f) === null ? null : (((semAbs + s + fdsDe(f)) % 2) + 2) % 2 === 0 ? 5 : 6;
     const alertas = [], ajustes = [];
     const escala = [];
+    // aPartirDe: a escala só vale desse dia em diante (a nova lei, 16/12/2026). Os dias de antes viram 'P' (antes da lei):
+    // não são trabalho nem folga, não contam na cobertura e a folga da semana fica proporcional aos dias que sobram.
+    const pre = aPartirDe && inicio ? Math.max(0, Math.min(semanas * 7, diasEntreIso(inicio, aPartirDe))) : 0;
+    const antes = (s, d) => s * 7 + d < pre;
     const fechadoFer = new Set(feriadosFechados);
     const folgasDe = f => e12(f) ? 0 : Math.max(2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
     const dsDe = f => domingoSemanasPessoa(funcionarios[f], domingoSemanas);
@@ -221,7 +227,7 @@
     const gruposDe = funcionarios.map((_, f) => grupos.map((g, gi) => g.membros.includes(f) ? gi : -1).filter(gi => gi >= 0));
 
     for (let s = 0; s < semanas; s++) {
-      const semana = funcionarios.map((_, f) => Array.from({ length: 7 }, (_, d) => ausencias?.[s]?.[f]?.[d] || (e12(f) && !deServico(f, s, d) ? 'F' : 'T')));
+      const semana = funcionarios.map((_, f) => Array.from({ length: 7 }, (_, d) => antes(s, d) ? 'P' : ausencias?.[s]?.[f]?.[d] || (e12(f) && !deServico(f, s, d) ? 'F' : 'T')));
       const presentes = Array.from({ length: 7 }, (_, d) => semana.filter(x => x[d] === 'T').length);
       const presG = grupos.map(g => Array.from({ length: 7 }, (_, d) => g.membros.filter(f => semana[f][d] === 'T').length));
       const folgaEm = (f, d) => { semana[f][d] = 'F'; presentes[d]--; gruposDe[f].forEach(gi => presG[gi][d]--); };
@@ -238,7 +244,8 @@
       const fechados = [];
       for (let d = 0; d < 7; d++) if (!abertos[d]) fechados.push(d);
       // quem está ausente parte da semana tem menos dias para folgar (férias na semana toda = sem folga)
-      const folgasRestantes = semana.map((x, f) => Math.min(folgasDe(f), x.filter(c => c === 'T').length));
+      const nPre = Array.from({ length: 7 }, (_, d) => antes(s, d)).filter(Boolean).length;
+      const folgasRestantes = semana.map((x, f) => Math.min(nPre && !e12(f) ? Math.max(1, Math.round(folgasDe(f) * (7 - nPre) / 7)) : folgasDe(f), x.filter(c => c === 'T').length));
       fechados.forEach(d => {
         for (let f = 0; f < n; f++) if (folgasRestantes[f] > 0 && semana[f][d] === 'T') { folgaEm(f, d); folgasRestantes[f]--; }
         for (let f = 0; f < n; f++) if (e12(f) && semana[f][d] === 'T') semana[f][d] = 'F'; // unidade fechada: não tem plantão
@@ -336,9 +343,9 @@
         if (abertos[6] && semana[f][6] === 'T') domingosTrabalhados[f]++; else domingosTrabalhados[f] = 0;
         if (domingosTrabalhados[f] >= dsDe(f)) alertas.push(`Semana ${s + 1}: ${funcionarios[f].nome} chega a ${dsDe(f)} domingos seguidos sem folga.`);
       }
-      for (let d = 0; d < 7; d++) if (abertos[d] && !fer.includes(d) && presentes[d] < minimo[d])
+      for (let d = 0; d < 7; d++) if (abertos[d] && !fer.includes(d) && !antes(s, d) && presentes[d] < minimo[d])
         alertas.push(`Semana ${s + 1}, ${DIAS[d]}: ${presentes[d]} pessoa(s) para mínimo de ${minimo[d]}.`);
-      grupos.forEach((g, gi) => { for (let d = 0; d < 7; d++) if (abertos[d] && !fer.includes(d) && presG[gi][d] < (g.minimo[d] || 0))
+      grupos.forEach((g, gi) => { for (let d = 0; d < 7; d++) if (abertos[d] && !fer.includes(d) && !antes(s, d) && presG[gi][d] < (g.minimo[d] || 0))
         alertas.push(`Semana ${s + 1}, ${DIAS[d]}: ${presG[gi][d]} de ${g.minimo[d]} em ${g.nome}.`); });
       escala.push(semana);
     }
@@ -371,13 +378,13 @@
     // 2. cobertura dia a dia
     const furos = [];
     const ferF = i => feriadoFechado(somaDias(e.inicio, i), opts.ctx); // unidade fechada no feriado: não conta
-    e.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (e.abertos[d] && !ferF(s * 7 + d)) { const p = sem.filter(x => x[d] === 'T').length; if (p < e.minimo[d]) furos.push({ data: somaDias(e.inicio, s * 7 + d), presentes: p, minimo: e.minimo[d] }); } });
+    e.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (e.abertos[d] && !ferF(s * 7 + d) && !sem.every(x => x[d] === 'P')) { const p = sem.filter(x => x[d] === 'T').length; if (p < e.minimo[d]) furos.push({ data: somaDias(e.inicio, s * 7 + d), presentes: p, minimo: e.minimo[d] }); } });
     itens.push(furos.length
       ? { ok: false, titulo: `${pl(furos.length, 'dia', 'dias')} abaixo do mínimo`, texto: furos.slice(0, 4).map(f => `${f.data.slice(8)}/${f.data.slice(5, 7)}: ${f.presentes} de ${f.minimo}`).join(' · ') + (furos.length > 4 ? ' · …' : ''), dias: furos }
       : { ok: true, titulo: 'Todos os dias cobertos', texto: 'Nenhum dia fica com menos gente que o mínimo.' });
     // 3. duas folgas por semana
     const semDuas = [];
-    e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length; if (livres < 2 && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
+    e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length, pre = f.filter(c => c === 'P').length; if (livres < (pre ? Math.max(1, Math.round(2 * (7 - pre) / 7)) : 2) && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
     itens.push(semDuas.length ? { ok: false, titulo: 'Folga faltando', texto: `Sem as 2 folgas da semana: ${semDuas.slice(0, 3).join(', ')}${semDuas.length > 3 ? '…' : ''}. Ajuste clicando no dia.` }
       : { ok: true, titulo: '2 folgas por semana para todos', texto: 'Ninguém trabalha mais de 5 dias na semana.' });
     // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 4; mulheres: 1 a cada 2, CLT art. 386)
@@ -508,7 +515,7 @@
   const semanaAbs = segunda => Math.floor(diasEntreIso('2024-01-01', segunda) / 7);
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
-  const api = { CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { INICIO_5X2, CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);
