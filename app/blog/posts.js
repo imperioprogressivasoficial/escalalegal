@@ -43,7 +43,7 @@ function foto(b64) {
 function validar(b) {
   const p = {
     slug: String(b.slug || '').toLowerCase(), titulo: texto(b.titulo, 110), curto: texto(b.curto, 60) || null, h1: texto(b.h1, 140) || null,
-    etiqueta: texto(b.etiqueta, 30) || 'Nova lei', resumo: texto(b.resumo, 320), descricao: texto(b.descricao, 170), corpo: limpaHtml(b.corpo),
+    etiqueta: texto(b.etiqueta, 30) || 'Nova lei', resumo: texto(b.resumo, 320), descricao: texto(b.descricao, 155), corpo: limpaHtml(b.corpo),
     faq: (Array.isArray(b.faq) ? b.faq : []).slice(0, 8).map(x => [texto(x?.[0], 200), texto(x?.[1], 900)]).filter(x => x[0] && x[1]),
     base: texto(b.base, 300) || null, relacionados: (Array.isArray(b.relacionados) ? b.relacionados : []).map(String).filter(s => /^[a-z0-9-]{3,80}$/.test(s)).slice(0, 3),
     foto_alt: texto(b.foto_alt, 200) || null, foto_credito: texto(b.foto_credito, 120) || null,

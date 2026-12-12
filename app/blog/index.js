@@ -377,7 +377,9 @@ ${inicio ? ultimas() + guiaLei() : `<section class="wrap recentes"><div class="c
         description: 'Monte grátis uma semana de escala 5x2 para até 10 pessoas, com 2 folgas por semana, rodízio de domingo e as horas dentro da EC 141/2026.', offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' },
         publisher: { '@type': 'Organization', name: 'Sua Escala 5x2', url: APP_URL + '/' } },
       { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: (inicio ? FAQ_G.concat(FAQ_LEI) : FAQ_G).map(([p, r]) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r } })) },
-      ...(inicio ? [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Blog Sua Escala 5x2', url: BLOG_URL + '/', inLanguage: 'pt-BR' }] : []),
+      ...(inicio ? [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Blog Sua Escala 5x2', url: BLOG_URL + '/', inLanguage: 'pt-BR' },
+        { '@context': 'https://schema.org', '@type': 'Organization', name: 'Sua Escala 5x2', url: APP_URL + '/', logo: APP_URL + '/img/icone-512.png',
+          sameAs: ['https://play.google.com/store/apps/details?id=com.suaescala5x2.app'] }] : []),
     ];
     return pagina({ aba: inicio ? 'Escala 5x2 grátis: gerador e blog da nova lei' : 'Gerador de escala 5x2 grátis | Sua Escala 5x2', rota,
       desc: inicio ? 'Notícias e guia da escala 5x2 (EC 141/2026, fim da 6x1) para pequenos negócios, com gerador grátis: a semana da sua equipe com 2 folgas em 1 minuto.' : 'Gere grátis a escala 5x2 da sua equipe: responda 3 perguntas e veja a semana com 2 folgas para cada um, domingo em rodízio e as horas da EC 141/2026.',
@@ -429,15 +431,23 @@ ${inicio ? ultimas() + guiaLei() : `<section class="wrap recentes"><div class="c
 </article>`;
     return pagina({ aba: a.aba, desc: a.descricao, rota: `/blog/${a.slug}`, og, ogAlt: a.titulo, tipo: 'article', corpo,
       dados: [
-        { '@context': 'https://schema.org', '@type': 'Article', headline: a.titulo, description: a.descricao, image: [BLOG_URL + og], inLanguage: 'pt-BR',
+        { '@context': 'https://schema.org', '@type': 'Article', headline: a.titulo, description: a.descricao, image: [...new Set([BLOG_URL + og, BLOG_URL + a.foto])], inLanguage: 'pt-BR', articleSection: a.etiqueta, isAccessibleForFree: true,
           datePublished: a.publicado, dateModified: a.atualizado, wordCount: a.palavras, mainEntityOfPage: { '@type': 'WebPage', '@id': url },
           author: { '@type': 'Organization', name: 'Equipe Sua Escala 5x2', url: APP_URL + '/' },
           publisher: { '@type': 'Organization', name: 'Sua Escala 5x2', url: APP_URL + '/', logo: { '@type': 'ImageObject', url: APP_URL + '/img/icone-512.png' } } },
         { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Início', item: BLOG_URL + '/' }, { '@type': 'ListItem', position: 2, name: 'Blog', item: BLOG_URL + '/blog' },
           { '@type': 'ListItem', position: 3, name: a.titulo, item: url }] },
+        ...videoLd(a),
         { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: a.faq.map(([p, r]) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r.replace(/<[^>]+>/g, '') } })) },
       ] });
+  }
+
+  // o vídeo de cada artigo (o mesmo de comFiguras) para o Google mostrar nos resultados de vídeo
+  function videoLd(a) {
+    const [, v = 'blog-lei', t = 'A nova lei em 47 segundos'] = MIDIA[a.slug] || [];
+    return [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: t, description: `${t}. Vídeo do artigo "${a.titulo}".`, inLanguage: 'pt-BR',
+      thumbnailUrl: [`${BLOG_URL}/video/${v}.jpg`], contentUrl: `${BLOG_URL}/video/${v}.mp4`, uploadDate: a.publicado + 'T09:00:00-03:00' }];
   }
 
   function naoAchou(res) {
@@ -486,8 +496,9 @@ ${LT.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('
 `));
   r.get('/sitemap.xml', (_req, res) => {
     const hoje = LT.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
-    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7'])];
-    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${itens.map(([u, d, p]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`);
+    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7', a.foto])];
+    const img = f => f ? `<image:image><image:loc>${BLOG_URL}${esc(f)}</image:loc></image:image>` : '';
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${itens.map(([u, d, p, f]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority>${img(f)}</url>`).join('\n')}\n</urlset>\n`);
   });
   // o que o blog usa do app (imagens, motor da escala, rastreio, API) segue normal; o resto das páginas do app fica no domínio principal
   const DO_APP = /^\/(api\/|img\/|video\/|rastreio\.js$|pixel\.js$|scheduler\.js$|carregando\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;

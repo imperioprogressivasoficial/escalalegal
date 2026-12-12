@@ -94,7 +94,7 @@ module.exports = [
     curto: 'Como fazer escala 5x2',
     etiqueta: 'Passo a passo',
     publicado: '2026-11-11', atualizado: '2026-12-03',
-    descricao: 'Aprenda a fazer a escala 5x2 em 7 passos: dias abertos, mínimo por dia, conta de pessoas, 2 folgas, rodízio de domingo e feriados. Com modelo e gerador grátis.',
+    descricao: 'Como fazer a escala 5x2 em 7 passos: dias abertos, mínimo por dia, conta de pessoas, 2 folgas, domingo e feriados. Com modelo e gerador grátis.',
     resumo: 'Do zero até a escala pendurada no mural: os dias que abre, quanta gente precisa, como espalhar as folgas sem deixar dia descoberto e o rodízio do domingo. Com um exemplo pronto.',
     base: 'EC 141/2026, Lei 10.101/2000 (art. 6º), Lei 605/1949 (art. 9º), CLT arts. 66 e 71',
     corpo: `
@@ -173,7 +173,7 @@ module.exports = [
     curto: 'Domingo no comércio',
     etiqueta: 'Domingo',
     publicado: '2026-11-12', atualizado: '2026-12-03',
-    descricao: 'No comércio, a folga cai no domingo pelo menos 1 vez a cada 3 semanas (Lei 10.101). Veja como fazer o rodízio de domingo na escala 5x2, com exemplo para 6 pessoas.',
+    descricao: 'No comércio, a folga cai no domingo pelo menos 1 vez a cada 3 semanas (Lei 10.101). Como fazer o rodízio na escala 5x2, com exemplo para 6 pessoas.',
     resumo: 'Abrir no domingo continua permitido. O que a lei exige é que cada pessoa folgue no domingo de tempos em tempos. Como funciona o rodízio de 3 semanas e como montar sem errar.',
     base: 'EC 141/2026, Lei 10.101/2000 (arts. 6º e 6º-A), Portaria MTE 2.041/2026, CLT art. 386',
     corpo: `
@@ -244,7 +244,7 @@ module.exports = [
     curto: 'Jornada de 42 horas',
     etiqueta: 'Horas',
     publicado: '2026-11-13', atualizado: '2026-12-03',
-    descricao: 'De 16/12/2026 a 15/12/2027 o limite é 42h por semana, com no máximo 8h por dia. Veja como distribuir a jornada na escala 5x2 e por que 40h é o caminho mais seguro.',
+    descricao: 'De 16/12/2026 a 15/12/2027 o limite é 42h por semana e 8h por dia. Como distribuir a jornada na escala 5x2 e por que 40h é o mais seguro.',
     resumo: 'O limite de 42 horas vale por um ano e depois cai para 40. Com 8 horas por dia e 5 dias, a conta dá 40. O que fazer com as 2 horas de diferença, e quando não fazer nada.',
     base: 'EC 141/2026, Decreto 13.173/2026, liminar do STF de 12/11/2026, CLT arts. 59-A, 66 e 71',
     corpo: `
@@ -318,7 +318,7 @@ module.exports = [
     curto: 'Farmácia, mercado e restaurante',
     etiqueta: 'Por segmento',
     publicado: '2026-11-13', atualizado: '2026-12-03',
-    descricao: 'Como montar a escala 5x2 em farmácia (farmacêutico todo dia), mercado (caixas) e restaurante (cozinha e fim de semana), com a conta de quantas pessoas cada um precisa.',
+    descricao: 'Escala 5x2 em farmácia (farmacêutico todo dia), mercado (caixas) e restaurante (cozinha e fim de semana), com a conta de pessoas de cada um.',
     resumo: 'Cada negócio tem uma função que não pode faltar: o farmacêutico, o caixa, a cozinha. Como garantir essa função todos os dias com cada pessoa folgando 2 dias, com contas prontas.',
     base: 'EC 141/2026, Lei 10.101/2000 (art. 6º), Lei 13.021/2014 (art. 6º), CLT art. 66',
     corpo: `
@@ -372,7 +372,7 @@ module.exports = [
     curto: 'Banco de horas e hora extra',
     etiqueta: 'Horas',
     publicado: '2026-11-14', atualizado: '2026-12-03',
-    descricao: 'Hora extra continua existindo na escala 5x2: adicional mínimo de 50% ou banco de horas, conforme a CLT. Veja quando conta como extra, como registrar e os erros que viram processo.',
+    descricao: 'Hora extra continua na escala 5x2: adicional de 50% ou banco de horas (CLT). Quando conta como extra, como registrar e os erros que viram processo.',
     resumo: 'A nova lei não acabou com a hora extra nem com o banco de horas. Mas, com o limite menor, fica mais fácil passar dele sem perceber. Como controlar e o que registrar.',
     base: 'EC 141/2026, CLT arts. 66 e 71',
     corpo: `
@@ -438,7 +438,7 @@ module.exports = [
     curto: 'Feriados na escala 5x2',
     etiqueta: 'Feriados',
     publicado: '2026-11-14', atualizado: '2026-12-03',
-    descricao: 'Feriado trabalhado na escala 5x2 é pago em dobro ou compensado com outra folga (Lei 605/49). Veja os feriados nacionais, estaduais e municipais e como montar a escala.',
+    descricao: 'Feriado trabalhado na escala 5x2 é pago em dobro ou compensado com outra folga (Lei 605/49). Feriados nacionais, estaduais e municipais na escala.',
     resumo: 'É no feriado que a empresa mais perde dinheiro sem perceber. Quem pode trabalhar, quanto se paga, o que muda no comércio e como deixar a escala pronta para o feriado.',
     base: 'Lei 605/1949 (art. 9º), Lei 10.101/2000 (art. 6º-A), EC 141/2026',
     corpo: `
@@ -515,7 +515,7 @@ module.exports = [
     curto: '5x2, 6x1 e 12x36',
     etiqueta: 'Comparação',
     publicado: '2026-11-15', atualizado: '2026-12-03',
-    descricao: 'Compare a escala 5x2, a 6x1 e a 12x36: folgas, horas por semana e o que vale depois da EC 141/2026. Veja qual escala usar no seu negócio a partir de 16/12/2026.',
+    descricao: 'Escala 5x2, 6x1 e 12x36 comparadas: folgas, horas por semana e o que vale depois da EC 141/2026. Qual usar no seu negócio a partir de 16/12/2026.',
     resumo: 'Três escalas, três lógicas. O que cada uma significa, quantas horas dá por semana e qual continua valendo depois de 16 de dezembro de 2026 e de 16 de dezembro de 2027.',
     base: 'EC 141/2026, CLT art. 59-A, Lei 10.101/2000 (art. 6º)',
     corpo: `
