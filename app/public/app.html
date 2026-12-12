@@ -2063,6 +2063,17 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 .rel-cob li.fechado{opacity:.55}
 .rc-n{font-size:.88rem}
 @media(max-width:640px){.rel-cob li{grid-template-columns:76px 1fr;gap:4px 10px}.rel-cob .rc-barra{grid-column:2}.rel-cob .rc-n{grid-column:2;font-size:.82rem}.rel-cob .rc-d{grid-row:span 2}}
+/* novidades (pop-up) e progresso do tour */
+.ni-grade{list-style:none;margin:10px 0 16px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ni-grade li{display:flex;gap:10px;align-items:flex-start;padding:10px 11px;border-radius:12px;background:var(--sup2);animation:sobe .4s cubic-bezier(.2,.8,.2,1) both}
+.ni-grade li:nth-child(2){animation-delay:.05s}.ni-grade li:nth-child(3){animation-delay:.1s}.ni-grade li:nth-child(4){animation-delay:.15s}.ni-grade li:nth-child(5){animation-delay:.2s}.ni-grade li:nth-child(6){animation-delay:.25s}
+.ni-ico{flex:none;width:30px;height:30px;padding:6px;border-radius:9px;background:#1351b4;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ni-grade b{display:block;font:800 .92rem var(--display);margin-bottom:2px}
+.ni-grade span{display:block;font-size:.82rem;line-height:1.4;color:var(--mut)}
+@media(max-width:560px){.ni-grade{grid-template-columns:1fr}.ni-grade li{padding:9px 10px}}
+.ni-ze{background:none;padding:0}
+.tour-prog{display:flex;gap:4px;margin-bottom:10px}.tour-prog i{flex:1;height:4px;border-radius:4px;background:var(--sup2)}.tour-prog i.on{background:#1351b4}
+@media(prefers-reduced-motion:reduce){.ni-grade li{animation:none}}
 </style>
 </head>
 <body>
@@ -2422,7 +2433,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=1"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=112"></script>
+<script src="/inicio.js?v=113"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=42"></script>
 <script src="/app.js?v=81"></script>

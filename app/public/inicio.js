@@ -770,21 +770,24 @@ function htmlComoMontada(e, si) {
 }
 
 // ================= nova interface: aviso uma vez + tour pelo menu =================
-const CHAVE_NOVA = 'novaInterface3';
+const CHAVE_NOVA = 'novaInterface4';
+// o que mudou: cada item com o ícone do menu onde ele mora (o tour mostra o caminho depois)
+const NOVIDADES = [
+  ['relatorios', 'Relatórios', 'Resumo do mês, domingos e feriados trabalhados, ausências, banco de horas e cobertura por dia. Com planilha e impressão.'],
+  ['escala', 'Escala mais clara', 'Escolha como ver (quadro, por colaborador ou agenda), a semana em colunas e um aviso vermelho se algo sair da lei.'],
+  ['feriados', 'Feriados e datas', 'Além dos feriados, as datas fortes do comércio: Dia das Mães, Black Friday, vésperas de Natal.'],
+  ['fechamento', 'Fechamento', 'Uma lista do que conferir antes de fechar e o aviso de quando a contabilidade abriu ou baixou.'],
+  ['materiais', 'Ferramentas no app', 'Calculadora e Plaquinhas abrem direto aqui. O que você tem fica com uma estrelinha.'],
+  ['ajuda', 'O Zé te ajuda', 'Ele fica no canto da tela. Travou em algo? Toque nele e pergunte.'],
+];
 function novaInterface() {
   if (ler(CHAVE_NOVA) || ehModoContador() || conta?.papel === 'contador' || $('#folha')?.open) return false;
   gravar(CHAVE_NOVA, '1');
   folha(`<div class="ni"><div class="ni-topo" aria-hidden="true"><img src="/img/mascote.svg" alt="" width="96" height="96"><span class="ni-conf"></span></div>
-    <h2>A Sua Escala 5x2 está de cara nova</h2>
-    <p>Organizamos o menu para você achar tudo mais rápido. O que mudou:</p>
-    <ul class="ni-lista">
-      <li><b>Feriados</b> ganharam uma tela em Escala, com aviso uma semana antes.</li>
-      <li><b>Setores</b> agora ficam em Colaboradores.</li>
-      <li><b>Ferramentas</b>: Kit RH, Calculadora e Plaquinhas, logo abaixo de Fechamento.</li>
-      <li><b>Escala individual</b>: a agenda do mês de cada colaborador, no WhatsApp dele.</li>
-      <li><b>Minha Escala 5x2</b>: seu plano e o Indique e ganhe 10% de desconto.</li>
-    </ul>
-    <button class="btn cheio" id="niTour">Fazer o tour (1 minuto)</button>
+    <h2>Chegou coisa nova na sua escala</h2>
+    <p>Veja o que mudou e onde fica cada coisa no menu.</p>
+    <ul class="ni-grade">${NOVIDADES.map(([ic, t, tx]) => `<li>${ic === 'ajuda' ? '<img class="ni-ico ni-ze" src="/img/mascote.svg" alt="" width="30" height="30">' : icoMenu(ic).replace('lat-ico', 'ni-ico')}<div><b>${t}</b><span>${tx}</span></div></li>`).join('')}</ul>
+    <button class="btn cheio" id="niTour">Me mostra onde fica (1 minuto)</button>
     <button class="btn sec cheio" id="niDepois" style="margin-top:8px">Agora não</button>
     <p class="dica" style="margin-top:10px;text-align:center">Para ver de novo, busque "tour" no topo.</p></div>`);
   $('#niTour').onclick = () => { fechaFolha(); setTimeout(tourInterface, 250); };
@@ -792,42 +795,46 @@ function novaInterface() {
   return true;
 }
 function tourInterface() {
+  // passo com "!" no começo procura na página inteira (fora do menu), ex.: o Zé da ajuda
   const passos = [
-    ['[data-escalinha-menu]', 'Escalinha', 'A IA da sua escala. Ela vai ler a escala e avisar os furos, o banco de horas, as férias e as ausências. Chega em breve.'],
-    ['[data-lat="inicio"]', 'Início', 'Os avisos, o próximo passo, quem trabalha hoje em cada unidade e os próximos feriados.'],
-    ['[data-grupo="escala"]', 'Escala', 'Dia, Semana e Mês, a tela de Feriados e o Enviar escala, com a escala individual de cada colaborador.'],
-    ['[data-grupo="colaboradores"]', 'Colaboradores', 'Cadastro da equipe, Ausências e férias, Funções, Setores e Banco de horas.'],
-    ['[data-grupo="fechamento"]', 'Fechamento', 'Feche o mês e dê acesso à contabilidade, sem custo.'],
-    ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso. O que você comprou fica com uma estrelinha.'],
-    ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos de 1 minuto.'],
-    ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto no seu plano a cada empresa indicada que comprar.'],
-    ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento (com a logo de cada unidade), Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],
-    ['[data-ajuda]', 'Central de ajuda', 'Dúvidas? A assistente responde na hora e, se precisar, chama o suporte no WhatsApp.'],
-  ].filter(([s]) => $('#lateral ' + s));
+    ['[data-lat="inicio"]', 'Início', 'Seu painel: o próximo passo, quem trabalha hoje em cada unidade e os próximos feriados.'],
+    ['[data-grupo="escala"]', 'Escala', 'Dia, Semana e Mês, com "Visualizar por" para escolher o jeito de ver. Aqui também ficam Feriados e o Enviar escala para a equipe.'],
+    ['[data-grupo="colaboradores"]', 'Colaboradores', 'A equipe, Ausências e férias (com filtro por tipo), Funções, Setores e Banco de horas.'],
+    ['[data-grupo="fechamento"]', 'Fechamento', 'Confira a lista, feche o mês e veja quando a contabilidade abriu ou baixou.'],
+    ['[data-grupo="relatorios"]', 'Relatórios', 'Novo. Resumo do mês, domingos e feriados trabalhados, ausências, banco de horas e cobertura por dia. Baixe a planilha ou imprima.'],
+    ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso, direto no app. O que você tem fica com uma estrelinha.'],
+    ['[data-escalinha-menu]', 'Escalinha', 'A IA da sua escala vai ler a escala e avisar os furos antes de acontecer. Chega em breve.'],
+    ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos curtos.'],
+    ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto a cada empresa indicada que comprar.'],
+    ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento de cada unidade, Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],
+    ['!#spFab', 'O Zé te ajuda', 'Ficou com dúvida em qualquer tela? Toque no Zé aqui no canto e pergunte. Se precisar, ele chama o suporte no WhatsApp.'],
+  ].filter(([s]) => s[0] === '!' ? !celular.matches && document.querySelector(s.slice(1)) : $('#lateral ' + s));
   if (!passos.length) return;
   const cel = celular.matches;
   if (cel) abreGaveta();
   if (document.body.classList.contains('menu-recolhido')) { gravar('menuRecolhido', ''); aplicaRecolhido(); }
   $('#tour')?.remove();
   const t = document.createElement('div'); t.id = 'tour'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-modal', 'true'); t.setAttribute('aria-labelledby', 'tourTit');
-  t.innerHTML = `<div class="tour-luz"></div><div class="tour-card"><small id="tourN"></small><h3 id="tourTit"></h3><p id="tourTx"></p>
+  t.innerHTML = `<div class="tour-luz"></div><div class="tour-card"><div class="tour-prog" aria-hidden="true">${passos.map(() => '<i></i>').join('')}</div><small id="tourN"></small><h3 id="tourTit"></h3><p id="tourTx"></p>
     <div class="tour-bts"><button type="button" class="btn-link" id="tourSai">Sair do tour</button><span><button type="button" class="btn sec" id="tourVolta">Voltar</button><button type="button" class="btn" id="tourVai">Próximo</button></span></div></div>`;
   document.body.appendChild(t);
   let i = 0;
   const fim = () => { t.remove(); document.removeEventListener('keydown', tecla, true); removeEventListener('resize', mostra); if (cel) fechaGaveta(false); };
   const mostra = () => {
-    const [sel, tit, tx] = passos[i], alvo = $('#lateral ' + sel); if (!alvo) return fim();
+    const [sel, tit, tx] = passos[i], alvo = sel[0] === '!' ? document.querySelector(sel.slice(1)) : $('#lateral ' + sel); if (!alvo) return fim();
+    t.querySelectorAll('.tour-prog i').forEach((x, j) => x.classList.toggle('on', j <= i));
     alvo.scrollIntoView({ block: 'nearest' });
     const r = alvo.getBoundingClientRect(), luz = t.querySelector('.tour-luz'), card = t.querySelector('.tour-card');
     Object.assign(luz.style, { left: r.left - 4 + 'px', top: r.top - 4 + 'px', width: r.width + 8 + 'px', height: Math.min(r.height, 52) + 8 + 'px' });
     $('#tourN').textContent = `${i + 1} de ${passos.length}`; $('#tourTit').textContent = tit; $('#tourTx').textContent = tx;
     $('#tourVolta').hidden = i === 0; $('#tourVai').textContent = i === passos.length - 1 ? 'Terminar' : 'Próximo';
-    if (!cel) { card.style.left = Math.min(r.right + 18, innerWidth - 360) + 'px'; card.style.top = Math.max(12, Math.min(r.top - 10, innerHeight - card.offsetHeight - 12)) + 'px'; }
+    if (!cel && sel[0] === '!') { card.style.left = Math.max(12, r.left - 360) + 'px'; card.style.top = Math.max(12, r.top - card.offsetHeight - 12) + 'px'; }
+    else if (!cel) { card.style.left = Math.min(r.right + 18, innerWidth - 360) + 'px'; card.style.top = Math.max(12, Math.min(r.top - 10, innerHeight - card.offsetHeight - 12)) + 'px'; }
     card.classList.remove('entra'); void card.offsetWidth; card.classList.add('entra');
     $('#tourVai').focus({ preventScroll: true });
   };
   const tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(); } else if (e.key === 'ArrowRight') $('#tourVai').click(); else if (e.key === 'ArrowLeft' && i) $('#tourVolta').click(); };
-  $('#tourVai').onclick = () => { if (++i >= passos.length) { fim(); toast('Pronto! Busque "tour" no topo para ver de novo.'); } else mostra(); };
+  $('#tourVai').onclick = () => { if (++i >= passos.length) { fim(); toast('Pronto! Qualquer dúvida, toque no Zé no canto da tela.'); } else mostra(); };
   $('#tourVolta').onclick = () => { i = Math.max(0, i - 1); mostra(); };
   $('#tourSai').onclick = fim;
   document.addEventListener('keydown', tecla, true); addEventListener('resize', mostra);
