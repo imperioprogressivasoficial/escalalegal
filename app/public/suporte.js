@@ -377,7 +377,13 @@
   function peloEndereco(e) {
     const hash = e && e.newURL ? new URL(e.newURL).hash : location.hash;
     const m = SITE ? /^#(?:fale-conosco|atendimento)(?:\/([\w-]+))?$/.exec(hash) : /^#ajuda(?:\/([\w-]+))?$/.exec(hash);
-    if (!m) return;
+    if (!m) {
+      // trocou de tela pelo menu com a ajuda aberta: fecha (senão o fundo escuro fica por cima da tela nova).
+      // Não fecha quando o app troca #ajuda por outra rota no mesmo clique (veio de #ajuda).
+      const antes = e && e.oldURL ? new URL(e.oldURL).hash : '';
+      if (!SITE && !/^#ajuda/.test(antes)) fechar();
+      return;
+    }
     abrir(m[1] === 'assistente' ? { conversa: true } : m[1] ? { categoria: m[1] } : {});
   }
   const hashInicial = location.hash;
