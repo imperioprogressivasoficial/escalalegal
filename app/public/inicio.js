@@ -501,17 +501,20 @@ function itensMenu() {
     ...(ed ? [['escala/publicar', 'Enviar escala']] : [])]];
   const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ...(!mc ? [['colaboradores/setores', 'Setores']] : []), ['colaboradores/banco', 'Banco de horas']]];
   const fech = ['fechamento', 'Fechamento', [['fechamento', 'Fechar competência'], ...(dono ? [['fechamento/contabilidade', 'Acesso da contabilidade']] : [])]];
+  const rel = ['relatorios', 'Relatórios', REL_TIPOS.map(([t, n]) => [t ? 'relatorios/' + t : 'relatorios', n])];
   const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(dono ? [['empresa', 'Dados da empresa']] : []),
     ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta']]];
   // Ferramentas: os materiais vendidos à parte; o que a pessoa comprou ganha um brilho ao lado do nome
   const ex = (window.extrasMenu || []).filter(x => x.comprado || !window.APP_ANDROID);
   const ferr = !mc && ex.length ? ['materiais', 'Ferramentas', ex.map(x => [`materiais/${x.extra}`, NOME_FERR[x.extra] || x.nome, x.comprado])] : null;
-  const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, escala, colab] : [['inicio', 'Início'], escala, colab, fech, ...(ferr ? [ferr] : [])];
+  const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, rel, escala, colab] : [['inicio', 'Início'], escala, colab, fech, rel, ...(ferr ? [ferr] : [])];
   const recursos = [['aula', 'Aprenda mais']];
   // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
   const meu = mc || cont ? null : ['plano', 'Minha Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indique e ganhe']]];
   return { principal, recursos, config, meu };
 }
+// relatórios do menu e das abas de #relatorios (a tela fica em relatorios.js)
+const REL_TIPOS = [['', 'Resumo do mês'], ['domingos', 'Domingos e feriados'], ['ausencias', 'Ausências'], ['banco', 'Banco de horas'], ['cobertura', 'Cobertura por dia']];
 const NOME_FERR = { kit_rh: 'Kit RH', calculadora: 'Calculadora de custo', plaquinhas: 'Plaquinhas de aviso' };
 // extras (comprados ou não) para o grupo Ferramentas do menu: carrega uma vez e repinta o menu
 window.extrasMenu = null;
@@ -528,6 +531,7 @@ const ICO_MENU = {
   escala: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>',
   colaboradores: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c.6-3.4 3-5.4 6-5.4s5.4 2 6 5.4"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.9c1.9.6 3.1 2.3 3.5 5.1"/>',
   fechamento: '<path d="M7 3.5h7l4.5 4.5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4.5M9 14.5l2 2 4-4.5"/>',
+  relatorios: '<path d="M4 20.5h16"/><rect x="5.5" y="12" width="3" height="6" rx=".6"/><rect x="10.5" y="7" width="3" height="11" rx=".6"/><rect x="15.5" y="9.5" width="3" height="8.5" rx=".6"/>',
   aula: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10.5 9 4 2.5-4 2.5zM8 21h8"/>',
   feriados: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5l1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.2-2.2 1.2.4-2.4-1.7-1.7 2.4-.3z"/>',
   materiais: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 10.5v5.5M9.6 13.8 12 16.2l2.4-2.4"/>',
@@ -978,6 +982,9 @@ const BUSCA_EXTRA = [
   ['plano', 'Meu plano', 'pagamento fatura renovar anual mensal plano vencimento historico compra extras'],
   ['materiais', 'Ferramentas', 'plaquinha plaquinhas kit rh calculadora custo modelos materiais'],
   ['aula', 'Aprenda mais', 'aula aulas video lei 5x2 6x1 curso'],
+  ['relatorios', 'Relatórios', 'relatorio relatorios resumo do mes dias trabalhados domingos trabalhados feriados trabalhados ausencias cobertura quantos trabalham'],
+  ['relatorios/domingos', 'Domingos e feriados trabalhados', 'domingo domingos feriado trabalhado pagar em dobro rodizio'],
+  ['relatorios/cobertura', 'Cobertura por dia', 'cobertura quantos trabalham dia com pouca gente movimento'],
   ['feriados', 'Feriados', 'feriado natal ano novo carnaval calendario'],
   ['colaboradores/setores', 'Setores', 'setor acougue caixa cozinha'],
   ['unidades', 'Unidades e empresas', 'nova unidade filial loja outra empresa trocar empresa'],

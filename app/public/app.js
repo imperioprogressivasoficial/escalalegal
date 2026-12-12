@@ -313,7 +313,7 @@ function pintaGuia(vista, v) {
   if (!aqui) $$(`#v-${vista} .btn:not(.sec)`).forEach(b => { if (!b.closest('.guia') && !b.closest('.vazio') && !b.closest('.avaliador')) { b.dataset.guiaSec = b.classList.contains('azul') ? 'azul' : '-'; b.classList.add('sec'); b.classList.remove('azul'); } });
 }
 // rota -> seção da página
-const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : x === 'banco' ? 'banco' : x === 'funcoes' ? 'funcoes' : x === 'setores' ? 'setores' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
+const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : x === 'banco' ? 'banco' : x === 'funcoes' ? 'funcoes' : x === 'setores' ? 'setores' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento', relatorios: () => 'relatorios' };
 let rotaAtual = '';
 let mesTodas = ler('mes:todas') === '1'; // mês: quadro de todas as unidades juntas
 // modo de ver a escala dentro de Dia/Semana/Mês: quadro (padrão), por colaborador ou agenda
@@ -346,7 +346,7 @@ async function rota() {
   carregaExtrasMenu(); pintaLateral(); marcaLateral(v, extra);
   if (equipes.length > 1 && $('#selUnidade').value === 'todas' !== (mesTodas && rotaAtual === 'escala/mes')) pintaTopo();
   pintaAbas(v, extra);
-  $('#principal').classList.toggle('larga', ['fechamento', 'contador', 'inicio'].includes(v) || v === 'escala');
+  $('#principal').classList.toggle('larga', ['fechamento', 'relatorios', 'contador', 'inicio'].includes(v) || v === 'escala');
   $('#principal').classList.toggle('quiz-pg', foco);
   document.body.classList.toggle('modo-foco', foco);
   pintaAvisoPlano();
@@ -366,6 +366,7 @@ async function rota() {
     else if (v === 'feriados') telaFeriados();
     else if (vista === 'fechamento') await telaFechamento();
     else if (vista === 'acessos') await telaAcessos();
+    else if (v === 'relatorios') await telaRelatorios(extra || '');
     else if (v === 'aula') { if (extra === undefined || extra === '') telaAulas(); else { aulaI = extra === 'app' || isNaN(+extra) ? 0 : Math.max(0, +extra) + 1; telaAula(); } }
     else if (v === 'materiais') await renderizarMateriais($('#v-materiais'), extra);
     else if (v === 'instalar') telaInstalar();
@@ -383,6 +384,7 @@ async function rota() {
 // abas no topo de Colaboradores (colaboradores | ausências) e de Fechamento (competência | contabilidade)
 function pintaAbas(v, extra) {
   const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ...(ehModoContador() ? [] : [['colaboradores/setores', 'Setores']]), ['colaboradores/banco', 'Banco de horas']],
+    relatorios: REL_TIPOS.map(([t, n]) => [t ? 'relatorios/' + t : 'relatorios', n]),
     fechamento: conta.papel === 'dono' && (!jor || fato('publicada') || fato('contador') || extra === 'contabilidade') ? [['fechamento', 'Fechar competência'], ['fechamento/contabilidade', 'Acesso da contabilidade']] : [] }[v];
   $$('[data-abas]').forEach(el => {
     const lista = el.dataset.abas === v ? abas || [] : [];

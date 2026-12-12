@@ -822,6 +822,10 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   .impressao td.F{background:var(--cor-folga,#ffe066)!important;color:var(--cor-folga-tx,#4a3a00);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700}
   body.print-fech main>*:not(#v-fechamento){display:none!important}
   body.print-fech #v-fechamento{display:block!important}
+  body.print-rel main>*:not(#v-relatorios){display:none!important}
+  body.print-rel #v-relatorios{display:block!important}
+  body.print-rel #v-relatorios .abas,body.print-rel #relAcoes,body.print-rel .fech-filtros select,body.print-rel .mes-nav .seta{display:none!important}
+  body.print-rel .rel-caixa{box-shadow:none;border:0;overflow:visible}
 }
 
 /* banners da área de membros */
@@ -1872,12 +1876,12 @@ body.ini-escuro #v-inicio .ini-hoje{color:var(--tinta)}
 .esh-folha{grid-template-columns:1fr;margin:0}
 @media(max-width:760px){.esh{grid-template-columns:1fr;padding:20px 18px}.esh-masc{top:-20px}}
 /* Escalinha no topo do menu */
-#telaApp .lateral .lat-esh{margin:4px 10px 6px;width:calc(100% - 20px);background:rgba(255,255,255,.1);border:1px dashed rgba(255,255,255,.35)}
+#telaApp .lateral .lat-esh{margin:2px 0 6px;width:100%;background:rgba(255,255,255,.1);border:1px dashed rgba(255,255,255,.35)}
 #telaApp .lateral .lat-esh:hover{background:rgba(255,255,255,.16)}
 .lat-esh img.lat-ico{width:24px;height:24px}
 .lat-esh small{font-size:.66rem;font-weight:800;background:#ffcd07;color:#3b2f00;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
 .lat-cad{margin-left:auto;font-style:normal;opacity:.8;display:flex}
-body.menu-recolhido #telaApp .lateral .lat-esh{margin:4px 8px;width:calc(100% - 16px)}
+body.menu-recolhido #telaApp .lateral .lat-esh{margin:2px 0 6px;width:100%}
 body.menu-recolhido .lat-esh .lat-cad{display:none}
 /* pop-up nova interface */
 .ni{text-align:left}
@@ -2037,6 +2041,28 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 .atv-cont li span:not(.m-av){color:var(--texto)}.atv-cont li small{display:block;color:var(--mut);font-size:.8rem}
 .m-ult{display:block;color:var(--mut);font-size:.76rem;margin-top:2px}
 .cont-viu{margin:8px 0 0;font-size:.88rem;color:var(--verde-esc-tx);font-weight:600}.cont-viu span{font-weight:800}
+/* Relatórios */
+.rel-intro{margin:0 0 12px;color:var(--mut);max-width:760px;line-height:1.5}
+.rel-caixa{padding:0}
+.rel-tab td,.rel-tab th{text-align:center;white-space:nowrap}
+.rel-tab td:first-child,.rel-tab th:first-child,.rel-tab .rel-esq{text-align:left}
+.rel-tab th:first-child,.rel-tab td:first-child{position:sticky;left:0;z-index:1;background:var(--sup);padding-left:16px}
+.rel-tab .nm-av>span{display:flex;flex-direction:column;line-height:1.2}
+.rel-cg{color:var(--mut);font-size:.76rem;font-weight:500}
+.rel-dias{white-space:normal!important;min-width:220px;font-size:.84rem;color:var(--mut)}
+.rel-t{color:var(--verde);font-weight:700}.rel-f{color:var(--mut)}.rel-a{color:#b45309;font-weight:600}
+.rel-fer{font-size:.68rem;font-weight:800;color:#8a6d00}
+.rel-pos{color:var(--verde);font-weight:700}.rel-neg{color:#c0392b;font-weight:700}
+.rel-vazio{padding:22px 18px}.rel-vazio p{margin:0 0 12px}
+.rel-cob{list-style:none;margin:0;padding:6px 0}
+.rel-cob li{display:grid;grid-template-columns:118px minmax(80px,1fr) 190px;gap:14px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--linha)}
+.rel-cob li:last-child{border-bottom:0}
+.rc-d b{display:block;font-size:.92rem}.rc-d small{color:var(--mut);font-size:.76rem}
+.rc-barra{height:10px;border-radius:99px;background:var(--sup2);overflow:hidden}.rc-barra i{display:block;height:100%;background:var(--azul);border-radius:99px}
+.rel-cob li.baixo .rc-barra i{background:#e8a200}.rel-cob li.baixo .rc-n b{color:#8a5a00}
+.rel-cob li.fechado{opacity:.55}
+.rc-n{font-size:.88rem}
+@media(max-width:640px){.rel-cob li{grid-template-columns:76px 1fr;gap:4px 10px}.rel-cob .rc-barra{grid-column:2}.rel-cob .rc-n{grid-column:2;font-size:.82rem}.rel-cob .rc-d{grid-row:span 2}}
 </style>
 </head>
 <body>
@@ -2222,6 +2248,20 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
       </div>
     </section>
 
+    <!-- relatórios -->
+    <section class="vista hide" id="v-relatorios">
+      <div class="abas" data-abas="relatorios"></div>
+      <h1 id="relTit">Relatórios</h1>
+      <p class="sub" id="relSub"></p>
+      <div class="fech-filtros">
+        <input id="relMes" type="hidden">
+        <div class="sem-nav mes-nav" id="relMesNav"></div>
+        <div><label for="relEq" style="margin-top:0">Unidade</label><select id="relEq"></select></div>
+      </div>
+      <div class="acoes" id="relAcoes" style="margin:0 0 14px"><button class="btn azul" id="btnRelCsv">Baixar planilha</button><button class="btn sec" id="btnRelImp">Imprimir</button></div>
+      <div id="relCorpo"></div>
+    </section>
+
     <!-- espaço do contador -->
     <section class="vista hide" id="v-contador">
       <h1>Suas empresas</h1>
@@ -2382,10 +2422,11 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=1"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=109"></script>
+<script src="/inicio.js?v=110"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=42"></script>
-<script src="/app.js?v=79"></script>
+<script src="/app.js?v=80"></script>
+<script src="/relatorios.js?v=1"></script>
 <script src="/suporte.js?v=7" defer></script>
 </body>
 </html>
