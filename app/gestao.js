@@ -1074,23 +1074,149 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json({ ok: true });
   }));
   // escala das 4 semanas a partir da semana atual, pelo link da equipe (sem login)
-  async function escalaPublica(token) {
-    const { rows } = await q(`select e.*, coalesce(c.razao_social, u.empresa) empresa from equipes e join usuarios u on u.id=e.usuario_id
-      left join empresa_config c on c.conta_id=e.usuario_id where e.link_token=$1`, [String(token || '').slice(0, 40)]);
-    const e = rows[0];
-    if (!e) return null;
+  // cada pessoa leva a "versao" (resumo dos dias dela): mudou um dia, muda a versão e a ciência pede nova confirmação
+  async function escalaDaEquipe(e) {
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
     const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = { ...(await ctxDe(e.usuario_id)), config: configFeriados(e.feriados_config, e.abertos) };
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
-    return { empresa: e.empresa, equipe: e.nome, hoje, dias,
-      pessoas: fs.map(f => ({ nome: f.nome, cargo: f.cargo, horario: horarioDe(f), dias: dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; }) })) };
+    const pessoas = fs.map(f => {
+      const ds = dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; });
+      // a versão só olha de hoje em diante: o dia que passou não pede nova ciência
+      const futuro = dias.map((d, i) => d.data >= hoje && ds[i] ? d.data + ds[i] : '').filter(Boolean).join(',');
+      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), dias: ds,
+        versao: futuro ? crypto.createHash('sha1').update(futuro).digest('base64url').slice(0, 16) : '' };
+    });
+    return { empresa: e.empresa, equipe: e.nome, hoje, dias, pessoas };
+  }
+  async function equipeDoToken(token) {
+    const { rows } = await q(`select e.*, coalesce(c.razao_social, u.empresa) empresa from equipes e join usuarios u on u.id=e.usuario_id
+      left join empresa_config c on c.conta_id=e.usuario_id where e.link_token=$1`, [String(token || '').slice(0, 40)]);
+    return rows[0] || null;
+  }
+  async function escalaPublica(token) {
+    const e = await equipeDoToken(token);
+    return e ? escalaDaEquipe(e) : null;
+  }
+  // a última ciência de cada pessoa da equipe
+  async function cienciasDe(equipeId) {
+    const { rows } = await q(`select distinct on (nome) nome, versao, dias, confirmado_em from ciencias where equipe_id=$1
+      order by nome, confirmado_em desc`, [equipeId]);
+    return new Map(rows.map(r => [r.nome, r]));
   }
   app.get('/api/publico/escala/:token', limite(60), erro(async (req, res) => {
-    const r = await escalaPublica(req.params.token);
-    if (!r) return res.status(404).json({ erro: 'Link desligado ou inválido. Peça um novo ao seu gestor.' });
+    const e = await equipeDoToken(req.params.token);
+    if (!e) return res.status(404).json({ erro: 'Link desligado ou inválido. Peça um novo ao seu gestor.' });
+    const r = await escalaDaEquipe(e), ci = await cienciasDe(e.id);
+    const { rows: tr } = await q(`select id, nome, de::text, para::text, motivo, status, resposta, criado_em from trocas
+      where equipe_id=$1 and (status='pendente' or resolvido_em > now() - interval '30 days') order by criado_em desc limit 200`, [e.id]);
+    r.pessoas = r.pessoas.map(({ id, ...p }) => {
+      const c = ci.get(p.nome);
+      return { ...p, ciente: c && c.versao === p.versao ? c.confirmado_em : null,
+        // confirmou uma versão antiga: manda os dias que ela viu para o link marcar o que mudou
+        antes: c && c.versao !== p.versao ? { em: c.confirmado_em, dias: c.dias } : null,
+        trocas: tr.filter(t => t.nome === p.nome).map(({ nome, ...t }) => t) };
+    });
     res.json(r);
+  }));
+  // "Li e estou ciente": grava a versão que a pessoa viu
+  app.post('/api/publico/ciencia/:token', limite(20), erro(async (req, res) => {
+    const e = await equipeDoToken(req.params.token);
+    if (!e) return res.status(404).json({ erro: 'Link desligado. Peça um novo ao seu gestor.' });
+    const r = await escalaDaEquipe(e), p = r.pessoas.find(x => x.nome === String(req.body?.nome || ''));
+    if (!p) return res.status(400).json({ erro: 'Escolha seu nome na lista.' });
+    if (!p.versao) return res.status(400).json({ erro: 'Ainda não tem escala para confirmar.' });
+    if (String(req.body?.versao || '') !== p.versao) return res.status(409).json({ erro: 'A escala acabou de mudar. Confira de novo antes de confirmar.' });
+    const dias = r.dias.map((d, i) => ({ data: d.data, c: p.dias[i] }));
+    const { rows } = await q(`insert into ciencias (equipe_id, nome, versao, dias) values ($1,$2,$3,$4)
+      on conflict (equipe_id, nome, versao) do update set nome=excluded.nome returning confirmado_em`, [e.id, p.nome, p.versao, JSON.stringify(dias)]);
+    res.json({ ok: true, confirmado_em: rows[0].confirmado_em });
+  }));
+  // pedido de troca de folga: a pessoa escolhe a folga que quer mudar e o dia em que prefere folgar
+  app.post('/api/publico/troca/:token', limite(10), erro(async (req, res) => {
+    const e = await equipeDoToken(req.params.token);
+    if (!e) return res.status(404).json({ erro: 'Link desligado. Peça um novo ao seu gestor.' });
+    const r = await escalaDaEquipe(e), p = r.pessoas.find(x => x.nome === String(req.body?.nome || ''));
+    if (!p) return res.status(400).json({ erro: 'Escolha seu nome na lista.' });
+    const de = dataValida(req.body?.de), para = dataValida(req.body?.para), motivo = String(req.body?.motivo || '').trim().slice(0, 200) || null;
+    const iDe = r.dias.findIndex(d => d.data === de), iPara = r.dias.findIndex(d => d.data === para);
+    if (iDe < 0 || iPara < 0 || de <= r.hoje || para <= r.hoje) return res.status(400).json({ erro: 'Escolha dias a partir de amanhã.' });
+    if (p.dias[iDe] !== 'F') return res.status(400).json({ erro: 'Escolha uma das suas folgas.' });
+    if (p.dias[iPara] !== 'T' || !r.dias[iPara].aberto) return res.status(400).json({ erro: 'Escolha um dia em que você trabalha.' });
+    if (Math.floor(iDe / 7) !== Math.floor(iPara / 7)) return res.status(400).json({ erro: 'Escolha um dia da mesma semana da folga.' });
+    const { rows: [{ n }] } = await q(`select count(*)::int n from trocas where equipe_id=$1 and nome=$2 and status='pendente'`, [e.id, p.nome]);
+    if (n >= 3) return res.status(429).json({ erro: 'Você já tem 3 pedidos esperando resposta. Aguarde o gestor responder.' });
+    const { rows: dup } = await q(`select 1 from trocas where equipe_id=$1 and nome=$2 and de=$3 and status='pendente'`, [e.id, p.nome, de]);
+    if (dup.length) return res.status(409).json({ erro: 'Você já pediu para trocar essa folga. Aguarde a resposta.' });
+    await q(`insert into trocas (equipe_id, funcionario_id, nome, de, para, motivo) values ($1,$2,$3,$4,$5,$6)`, [e.id, p.id, p.nome, de, para, motivo]);
+    await notificar(e.usuario_id, { tipo: 'pedido', papel: 'dono', titulo: `${p.nome} pediu para trocar uma folga`,
+      texto: `Folga de ${br(de)} para ${br(para)} (${e.nome}).${motivo ? ' Motivo: ' + motivo : ''}`, link: 'escala/pedidos' });
+    res.json({ ok: true });
+  }));
+
+  // ---------- no app: quem confirmou a escala e os pedidos de troca ----------
+  app.get('/api/equipes/:id/ciencias', L, minhaEquipe, erro(async (req, res) => {
+    const r = await escalaDaEquipe({ ...req.equipe, empresa: '' }), ci = await cienciasDe(req.equipe.id);
+    res.json({ link: !!req.equipe.link_token, pessoas: r.pessoas.map(p => {
+      const c = ci.get(p.nome);
+      return { id: p.id, nome: p.nome, cargo: p.cargo, tem_escala: !!p.versao,
+        status: !p.versao ? 'sem' : !c ? 'nao' : c.versao === p.versao ? 'ciente' : 'mudou', confirmado_em: c?.confirmado_em || null };
+    }) });
+  }));
+  app.get('/api/trocas', L, erro(async (req, res) => {
+    const { rows } = await q(`select t.id, t.equipe_id, e.nome equipe, t.nome, t.de::text, t.para::text, t.motivo, t.status, t.resposta, t.criado_em, t.resolvido_em
+      from trocas t join equipes e on e.id=t.equipe_id where e.usuario_id=$1 and ($2::int is null or e.id=$2)
+      and (t.status='pendente' or t.resolvido_em > now() - interval '30 days') order by t.status='pendente' desc, t.criado_em desc limit 100`,
+    [req.conta.id, +req.query.equipe || null]);
+    res.json(rows);
+  }));
+  // troca uma célula da escala salva mais nova que cobre o dia (o mesmo caminho do ajuste à mão, com o registro para o refazer)
+  async function poeCelula(client, equipeId, fid, data, valor) {
+    const { rows } = await client.query(`select * from escalas where equipe_id=$1 and inicio <= $2 and inicio + semanas * 7 > $2::date
+      order by criado_em desc for update`, [equipeId, data]);
+    const esc = rows.find(x => x.funcionarios.some(f => +f.id === +fid));
+    if (!esc) return false;
+    const i = Math.round((Date.parse(data) - Date.parse(String(esc.inicio).slice(0, 10))) / 864e5), s = Math.floor(i / 7), d = i % 7;
+    const f = esc.funcionarios.findIndex(x => +x.id === +fid);
+    if (!Array.isArray(esc.dados[s]?.[f])) return false;
+    esc.dados[s][f][d] = valor;
+    let ajustes = Array.isArray(esc.ajustes) ? esc.ajustes : [];
+    if (valor === 'F') ajustes = ajustes.filter(a => !(a.semana === s && a.funcionario === f && a.dia === d));
+    const overrides = (Array.isArray(esc.overrides) ? esc.overrides : []).filter(o => !(+o.fid === +fid && o.data === data));
+    overrides.push({ fid: +fid, data, valor });
+    await client.query('update escalas set dados=$1, ajustes=$2, overrides=$3 where id=$4', [JSON.stringify(esc.dados), JSON.stringify(ajustes), JSON.stringify(overrides), esc.id]);
+    return true;
+  }
+  app.post('/api/trocas/:id/:acao(aprovar|recusar)', LE, erro(async (req, res) => {
+    const { rows } = await q(`select t.*, t.de::text de, t.para::text para, e.nome equipe from trocas t join equipes e on e.id=t.equipe_id
+      where t.id=$1 and e.usuario_id=$2`, [+req.params.id || 0, req.conta.id]);
+    const t = rows[0];
+    if (!t) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+    if (t.status !== 'pendente') return res.status(409).json({ erro: 'Esse pedido já foi respondido.' });
+    const resposta = String(req.body?.resposta || '').trim().slice(0, 200) || null;
+    if (req.params.acao === 'recusar') {
+      await q(`update trocas set status='recusada', resposta=$2, resolvido_em=now(), resolvido_por=$3 where id=$1`, [t.id, resposta, req.u.id]);
+      auditar(req, `Recusou o pedido de ${t.nome} para trocar a folga de ${br(t.de)} por ${br(t.para)}`);
+      return res.json({ ok: true });
+    }
+    if (!req.conta.liberado) return res.status(402).json(semAcesso(req));
+    if (t.de <= hojeBR()) return res.status(409).json({ erro: 'A folga pedida já passou. Recuse o pedido.' });
+    const travado = await mesFechadoEntre(req.conta.id, t.de < t.para ? t.de : t.para, t.de < t.para ? t.para : t.de);
+    if (travado) return res.status(409).json({ erro: erroFechado(travado) });
+    const oc = await ocorrenciasDe([t.funcionario_id], t.de < t.para ? t.de : t.para, t.de < t.para ? t.para : t.de);
+    if (oc.some(o => o.inicio <= t.para && o.fim >= t.para || o.inicio <= t.de && o.fim >= t.de))
+      return res.status(409).json({ erro: 'Um desses dias tem ausência lançada. Resolva a ausência antes de aprovar.' });
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const ok = await poeCelula(client, t.equipe_id, t.funcionario_id, t.de, 'T') && await poeCelula(client, t.equipe_id, t.funcionario_id, t.para, 'F');
+      if (!ok) { await client.query('rollback'); return res.status(409).json({ erro: 'A escala desses dias mudou. Ajuste direto na escala e recuse o pedido.' }); }
+      await client.query(`update trocas set status='aprovada', resposta=$2, resolvido_em=now(), resolvido_por=$3 where id=$1`, [t.id, resposta, req.u.id]);
+      await client.query('commit');
+    } catch (e) { await client.query('rollback').catch(() => {}); throw e; } finally { client.release(); }
+    auditar(req, `Aprovou o pedido de ${t.nome}: folga de ${br(t.de)} passou para ${br(t.para)} (${t.equipe})`);
+    res.json({ ok: true });
   }));
   // a mesma escala em CSV: o Google Planilhas puxa com =IMPORTDATA("link") e se atualiza sozinho
   app.get('/api/publico/planilha/:token', limite(120), erro(async (req, res) => {

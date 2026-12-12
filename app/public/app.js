@@ -357,7 +357,7 @@ async function rota() {
     if (v === 'comecar') wizInicio(extra === 'unidade');
     else if (v === 'cadastro') await telaCadastro();
     else if (v === 'inicio') await telaInicio();
-    else if (v === 'escala') { modoEsc = ['semana', 'mes'].includes(extra) ? extra : 'dia'; await telaEscala(); if (extra === 'publicar') folhaExportar(); }
+    else if (v === 'escala') { modoEsc = ['semana', 'mes'].includes(extra) ? extra : 'dia'; await telaEscala(); if (extra === 'publicar') folhaExportar(); if (extra === 'pedidos' && typeof folhaColab === 'function') folhaColab().catch(e => toast(e.message)); }
     else if (vista === 'pessoas') telaPessoas();
     else if (vista === 'ocorrencias') await telaOcorrencias();
     else if (vista === 'banco') await telaBanco();
@@ -1008,7 +1008,8 @@ async function telaEscala() {
     const aj = r.escala.ajustes.filter(a => a.semana === semana.semana);
     if (aj.length) aviso += htmlAjustes(aj);
   }
-  $('#escAviso').innerHTML = aviso;
+  $('#escAviso').innerHTML = aviso + '<div id="escColab"></div>';
+  if (typeof pintaColab === 'function') pintaColab().catch(() => {});
   if ($('#refazAtual')) $('#refazAtual').onclick = async ev => {
     ev.target.disabled = true;
     try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, atual: true}}); toast(x.refeito ? 'Semana refeita.' + (x.overrides ? ` ${plural(x.overrides, 'ajuste manual foi mantido', 'ajustes manuais foram mantidos')}.` : '') : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }

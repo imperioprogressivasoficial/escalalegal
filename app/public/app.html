@@ -2074,6 +2074,22 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 .ni-ze{background:none;padding:0}
 .tour-prog{display:flex;gap:4px;margin-bottom:10px}.tour-prog i{flex:1;height:4px;border-radius:4px;background:var(--sup2)}.tour-prog i.on{background:#1351b4}
 @media(prefers-reduced-motion:reduce){.ni-grade li{animation:none}}
+
+/* link do colaborador: pedidos de troca e ciência na Escala */
+#escColab{display:grid;gap:8px;margin-bottom:8px}
+#escColab:empty{display:none}
+.aviso.aviso-acao.ped-troca>span.avc{flex:none;width:34px}
+.ped-troca small{display:block;opacity:.85;margin-top:2px}
+.btn-mini.sec{color:var(--texto,#3d4a5c);border-color:#c9d0db}
+.ci-faixa{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--linha,#dfe3ea);background:var(--sup,#fff);border-radius:12px;padding:10px 14px;font:400 .875rem 'Public Sans',sans-serif;color:var(--texto,#3d4a5c);cursor:pointer}
+.ci-faixa>span:nth-child(2){flex:1;min-width:0}
+.ci-barra{flex:none;width:56px;height:6px;border-radius:9px;background:#e6eaf0;overflow:hidden}.ci-barra i{display:block;height:100%;background:#168821;border-radius:9px}
+.ci-ver{flex:none;color:#1351b4;font-weight:700}
+.ci-lista{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.ci-lista li{display:flex;align-items:center;gap:10px;border:1px solid var(--linha,#dfe3ea);border-radius:10px;padding:8px 12px}
+.ci-lista li>span:nth-child(2){flex:1;min-width:0}.ci-lista small{display:block;color:var(--mut,#6b778a);font-size:.78rem}
+.ci-st{flex:none;text-align:right;font-weight:700;font-size:.8rem;max-width:46%}
+.ci-st.ok{color:#168821}.ci-st.mudou{color:#b54708}.ci-st.nao{color:#9b1c1c}.ci-st.sem{color:var(--mut,#6b778a);font-weight:600}
 </style>
 </head>
 <body>
@@ -2436,8 +2452,9 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/inicio.js?v=113"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=42"></script>
-<script src="/app.js?v=81"></script>
+<script src="/app.js?v=82"></script>
 <script src="/relatorios.js?v=1"></script>
+<script src="/colaborador.js?v=1"></script>
 <script src="/suporte.js?v=8" defer></script>
 </body>
 </html>

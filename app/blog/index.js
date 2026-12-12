@@ -156,6 +156,24 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
   }
 
   // ---------- moldura de toda página ----------
+  // menu azul no estilo do app: ícone de linha em cada item; o item da página atual fica branco com texto azul
+  const ICO_BLOG = {
+    inicio: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+    artigos: '<path d="M7 3.5h7l4.5 4.5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h6"/>',
+    lei: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-2.5 6a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/>',
+    domingo: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M15 14h2v2h-2z"/>',
+    horas: '<circle cx="12" cy="12.5" r="8.5"/><path d="M12 8v4.5l3 2"/>',
+    feriados: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5l1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.2-2.2 1.2.4-2.4-1.7-1.7 2.4-.3z"/>',
+    estado: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>',
+    gerador: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9 9.5v10M15 9.5v10"/>',
+  };
+  const MENU_BLOG = [['/', 'Início', 'inicio'], ['/blog', 'Artigos', 'artigos'], ['/#lei', 'A nova lei', 'lei'], ['/blog/domingo-escala-5x2-comercio', 'Domingo', 'domingo'],
+    ['/blog/jornada-42-horas', '42 horas', 'horas'], ['/blog/feriados-escala-5x2', 'Feriados', 'feriados'], ['/escala-5x2', 'Por estado', 'estado'], ['/gerador', 'Gerador grátis', 'gerador']];
+  function menuBlog(rota = '') {
+    const exato = MENU_BLOG.some(([h]) => h === rota);
+    const ativo = h => exato ? h === rota : (h === '/blog' && rota.startsWith('/blog/')) || (h === '/escala-5x2' && rota.startsWith('/escala-5x2'));
+    return MENU_BLOG.map(([h, t, i]) => `<a href="${h}"${ativo(h) ? ' class="on" aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO_BLOG[i]}</svg>${t}</a>`).join('');
+  }
   function pagina({ aba, desc, rota, og = '/img/blog/og-blog.jpg', ogAlt = 'Blog Sua Escala 5x2', tipo = 'website', dados = [], corpo, scripts = '', robots = 'index, follow, max-image-preview:large' }) {
     const url = BLOG_URL + rota, img = BLOG_URL + og;
     const marca = seg ? `<!-- Sua Escala 5x2 · original em ${BLOG_URL} · ${seg.MARCA} -->\n` : '';
@@ -184,16 +202,16 @@ ${dados.map(ld).join('\n')}
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <header class="topo"><div class="mast"><div class="wrap">
-  <a class="marca" href="/" aria-label="Blog Sua Escala 5x2, página inicial"><img src="/img/mascote.svg" width="34" height="40" alt=""><span>SuaEscala<b>5x2</b></span><em>Blog</em></a>
+  <a class="marca" href="/" aria-label="Blog Sua Escala 5x2, página inicial"><img class="marca-logo" src="/img/logo-claro-completo.webp?v=2" width="814" height="148" alt="SuaEscala5x2"><img class="marca-ico" src="/img/logo-claro-icone.webp?v=1" width="152" height="148" alt=""><em>Blog</em></a>
   <p class="hoje">${hojeExtenso()}</p>
   <a class="btn-topo" href="/gerador">Gerar escala grátis</a>
-</div></div><nav class="menu" aria-label="Principal"><div class="wrap"><a href="/">Início</a><a href="/blog">Artigos</a><a href="/#lei">A nova lei</a><a href="/blog/domingo-escala-5x2-comercio">Domingo</a><a href="/blog/jornada-42-horas">42 horas</a><a href="/blog/feriados-escala-5x2">Feriados</a><a href="/escala-5x2">Por estado</a><a href="/gerador">Gerador grátis</a></div></nav></header>
+</div></div><nav class="menu" aria-label="Principal"><div class="wrap">${menuBlog(rota)}</div></nav></header>
 ${faixaPrazo()}
 <main id="conteudo">
 ${corpo}
 </main>
 <footer class="rodape"><div class="wrap">
-  <div class="rd-marca"><a class="marca" href="/"><img src="/img/mascote.svg" width="30" height="35" alt="" loading="lazy"><span>SuaEscala<b>5x2</b></span><em>Blog</em></a>
+  <div class="rd-marca"><a class="marca" href="/"><img class="rd-logo" src="/img/logo-escuro-completo.webp?v=1" width="814" height="148" alt="SuaEscala5x2" loading="lazy"><em>Blog</em></a>
     <p>Conteúdo sobre a escala 5x2 e o fim da 6x1 para quem tem comércio, salão, restaurante ou farmácia. Feito pela equipe da Sua Escala 5x2.</p></div>
   <div><h2>Blog</h2><ul><li><a href="/gerador">Gerador de escala grátis</a></li><li><a href="/blog">Todos os artigos</a></li>${LT.slice(0, 3).map(a => `<li><a href="/blog/${a.slug}">${esc(a.curto || a.titulo)}</a></li>`).join('')}</ul></div>
   <div><h2>Sua Escala 5x2</h2><ul><li><a href="${pago('rodape', 'rodape')}" data-pago>Conhecer o app completo</a></li><li><a href="${APP_URL}/ajuda">Ajuda e a nova lei</a></li><li><a href="${APP_URL}/privacidade">Privacidade</a></li><li><a href="${APP_URL}/termos">Termos de uso</a></li><li><button type="button" class="link-cookies" onclick="window.preferenciasCookies&&preferenciasCookies()">Preferências de cookies</button></li></ul></div>

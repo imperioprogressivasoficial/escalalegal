@@ -383,3 +383,22 @@ alter table comissoes add column if not exists plano text;
 alter table comissoes add column if not exists base numeric(10,2);
 alter table comissoes drop constraint if exists comissoes_comprador_email_key;
 create unique index if not exists comissoes_pedido_idx on comissoes (pedido) where pedido is not null;
+
+-- ---------- v14: link do colaborador: ciência da escala e pedido de troca de folga ----------
+-- ciência: a pessoa confirma "Li e estou ciente" da versão da escala dela (dias = o que ela viu, para mostrar o que mudou depois)
+create table if not exists ciencias (
+  id serial primary key,
+  equipe_id int not null references equipes(id) on delete cascade,
+  nome text not null, versao text not null, dias jsonb not null default '[]'::jsonb,
+  confirmado_em timestamptz not null default now(),
+  unique (equipe_id, nome, versao));
+create index if not exists ciencias_equipe_idx on ciencias (equipe_id, nome, confirmado_em desc);
+-- troca de folga pedida pelo colaborador no link; o dono ou o gestor aprova (aplica na escala) ou recusa
+create table if not exists trocas (
+  id serial primary key,
+  equipe_id int not null references equipes(id) on delete cascade,
+  funcionario_id int references funcionarios(id) on delete cascade,
+  nome text not null, de date not null, para date not null, motivo text,
+  status text not null default 'pendente', resposta text,
+  criado_em timestamptz not null default now(), resolvido_em timestamptz, resolvido_por int);
+create index if not exists trocas_equipe_idx on trocas (equipe_id, status, criado_em desc);

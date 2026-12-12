@@ -53,6 +53,26 @@ tr.eu td{box-shadow:inset 0 0 0 2px var(--verde)}tr.eu td:first-child{box-shadow
 .dias-eu i small{display:block;font-weight:500;font-size:.68rem}
 .dias-eu i.F{background:var(--amarelo);color:#4a3a00}.dias-eu i.X{background:#eef0f4;color:#9aa3b2}.dias-eu i.A{background:#ece7fb;color:#4b2a9a}
 .dias-eu i.h{outline:2px solid var(--verde);outline-offset:1px}
+.dias-eu i.mudou{box-shadow:inset 0 0 0 2px #d9480f}
+.dias-eu i.mudou::after{content:"mudou";display:block;font-size:.6rem;font-weight:700;color:#d9480f;text-transform:none}
+.aviso{margin-top:12px;border-radius:12px;padding:12px 14px;background:#fff1e6;color:#7a2e0b;font-size:.9rem}
+.aviso b{color:#5c2208}
+.ciencia{margin-top:14px;border-top:1px solid var(--linha);padding-top:14px}
+.btn{display:block;width:100%;border:0;border-radius:10px;padding:13px 16px;font:700 1rem "Public Sans",sans-serif;cursor:pointer}
+.btn.ok{background:var(--verde);color:#fff}
+.btn.sec{background:#fff;color:var(--azul);border:1px solid #b9c8e3;margin-top:10px}
+.btn:disabled{opacity:.6;cursor:default}
+.feito{display:flex;gap:10px;align-items:center;border-radius:10px;padding:11px 14px;background:#e6f4e8;color:#0f5c17;font-weight:600;font-size:.92rem}
+.feito svg{flex:none;width:20px;height:20px}
+.miudo{font-size:.8rem;color:var(--mut);margin-top:6px}
+.troca{margin-top:12px;display:grid;gap:10px;background:#f3f5f8;border-radius:12px;padding:14px}
+.troca textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #c9d0db;border-radius:8px;resize:vertical;min-height:60px}
+.pedidos{display:grid;gap:6px;margin-top:10px}
+.ped{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--linha);border-radius:10px;padding:9px 12px;font-size:.88rem}
+.ped small{display:block;color:var(--mut)}
+.st{border-radius:99px;padding:2px 10px;font-weight:700;font-size:.78rem;white-space:nowrap}
+.st.pendente{background:var(--amarelo-claro);color:#6b5200}.st.aprovada{background:#e6f4e8;color:#0f5c17}.st.recusada{background:#fde8e8;color:#9b1c1c}
+.erro{color:#9b1c1c;font-size:.86rem}
 .pe{text-align:center;color:var(--mut);font-size:.8rem;margin-top:18px}
 </style>
 </head>
@@ -76,6 +96,68 @@ fetch('/api/publico/escala/' + encodeURIComponent(token)).then(async r => {
   dados = j; desenha();
 }).catch(e => { $('#conteudo').innerHTML = `<div class="cartao msg"><h2>Escala indisponível</h2><p style="margin-top:8px">${esc(e.message)}</p></div>`; });
 
+const OK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+const quando = t => { const d = new Date(t); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); };
+let abreTroca = false, msgErro = '';
+async function post(url, corpo) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Não foi possível enviar. Tente de novo.');
+  return j;
+}
+async function recarrega() {
+  const r = await fetch('/api/publico/escala/' + encodeURIComponent(token));
+  if (r.ok) { dados = await r.json(); desenha(); }
+}
+function htmlCiencia(p) {
+  if (!p.versao) return '';
+  const futuro = i => dados.dias[i].data > dados.hoje;
+  const trab0 = p.dias.map((c, i) => c === 'T' && dados.dias[i].aberto && futuro(i) ? i : -1).filter(i => i >= 0);
+  const folgas = p.dias.map((c, i) => c === 'F' && futuro(i) && trab0.some(t => Math.floor(t / 7) === Math.floor(i / 7)) ? i : -1).filter(i => i >= 0);
+  const trab = p.dias.map((c, i) => c === 'T' && dados.dias[i].aberto && futuro(i) ? i : -1).filter(i => i >= 0);
+  const nomeDia = i => `${dados.dias[i].dia} ${dm(dados.dias[i].data)}`;
+  const ST = { pendente: 'Esperando resposta', aprovada: 'Aprovado', recusada: 'Não aprovado' };
+  return `<div class="ciencia">
+    ${p.ciente ? `<div class="feito">${OK_SVG}<span>Você confirmou que leu esta escala em ${quando(p.ciente)}.</span></div>`
+      : `<button class="btn ok" id="btnCiente">Li e estou ciente da minha escala</button><p class="miudo">Seu gestor vê que você confirmou. Se a escala mudar, você confirma de novo.</p>`}
+    ${folgas.some(f => trab.some(t => Math.floor(t / 7) === Math.floor(f / 7))) ? (abreTroca ? `<div class="troca">
+      <div><label for="trDe">Qual folga você quer trocar?</label><select id="trDe">${folgas.map(i => `<option value="${dados.dias[i].data}">${nomeDia(i)}</option>`).join('')}</select></div>
+      <div><label for="trPara">Em que dia você prefere folgar? <small style="font-weight:400;color:var(--mut)">(na mesma semana)</small></label><select id="trPara"></select></div>
+      <div><label for="trMot">Motivo (opcional)</label><textarea id="trMot" maxlength="200" placeholder="Ex.: consulta médica"></textarea></div>
+      ${msgErro ? `<p class="erro">${esc(msgErro)}</p>` : ''}
+      <button class="btn ok" id="btnTrEnv">Enviar pedido ao gestor</button>
+      <button class="btn sec" id="btnTrCan" style="margin-top:0">Cancelar</button>
+    </div>` : `<button class="btn sec" id="btnTroca">Pedir troca de folga</button>`) : ''}
+    ${p.trocas?.length ? `<div class="pedidos">${p.trocas.map(t => `<div class="ped"><span>Folga de ${dm(t.de)} para ${dm(t.para)}${t.resposta ? `<small>${esc(t.resposta)}</small>` : ''}</span><span class="st ${t.status}">${ST[t.status] || t.status}</span></div>`).join('')}</div>` : ''}
+  </div>`;
+}
+function ligaCiencia(p) {
+  const b = $('#btnCiente');
+  if (b) b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Confirmando…';
+    try { await post('/api/publico/ciencia/' + encodeURIComponent(token), { nome: p.nome, versao: p.versao }); }
+    catch (e) { alert(e.message); }
+    recarrega();
+  };
+  const de = $('#trDe');
+  if (de) {
+    const opc = () => { const i = dados.dias.findIndex(d => d.data === de.value), sem = Math.floor(i / 7);
+      $('#trPara').innerHTML = p.dias.map((c, k) => c === 'T' && dados.dias[k].aberto && dados.dias[k].data > dados.hoje && Math.floor(k / 7) === sem
+        ? `<option value="${dados.dias[k].data}">${dados.dias[k].dia} ${dm(dados.dias[k].data)}</option>` : '').join(''); };
+    de.onchange = opc; opc();
+  }
+  const t = $('#btnTroca'); if (t) t.onclick = () => { abreTroca = true; msgErro = ''; desenha(); };
+  const c = $('#btnTrCan'); if (c) c.onclick = () => { abreTroca = false; desenha(); };
+  const env = $('#btnTrEnv');
+  if (env) env.onclick = async () => {
+    env.disabled = true; env.textContent = 'Enviando…';
+    try {
+      await post('/api/publico/troca/' + encodeURIComponent(token), { nome: p.nome, de: $('#trDe').value, para: $('#trPara').value, motivo: $('#trMot').value });
+      abreTroca = false; msgErro = ''; recarrega();
+    } catch (e) { msgErro = e.message; desenha(); }
+  };
+}
+
 function desenha() {
   $('#titulo').textContent = eu && dados.pessoas.some(x => x.nome === eu) ? `Escala de ${eu.split(' ')[0]}` : dados.equipe;
   $('#sub').textContent = eu && dados.pessoas.some(x => x.nome === eu) ? [dados.equipe, dados.empresa].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') : dados.empresa && dados.empresa !== dados.equipe ? dados.empresa : '';
@@ -93,16 +175,19 @@ function desenha() {
   if (p) {
     const iHoje = Math.max(0, dados.dias.findIndex(d => d.data === dados.hoje));
     const est = i => { const c = p.dias[i], d = dados.dias[i]; return !d.aberto ? ['X', 'Fechado'] : COD[c] ? ['A', COD[c]] : c === 'F' ? ['F', 'Folga'] : c === 'T' ? ['T', 'Trabalha'] : ['X', '—']; };
+    const antes = new Map((p.antes?.dias || []).map(x => [x.data, x.c]));
+    const mudou = i => p.antes && dados.dias[i].data >= dados.hoje && antes.has(dados.dias[i].data) && (antes.get(dados.dias[i].data) || '') !== (p.dias[i] || '');
     const [kh, th] = est(iHoje), prox = p.dias.findIndex((c, i) => i > iHoje && (c === 'F' || !dados.dias[i].aberto));
     meu = `<div class="meu"><div class="${kh === 'F' || kh === 'X' ? 'f' : ''}"><small>Hoje, ${dados.dias[iHoje].dia} ${dm(dados.dias[iHoje].data)}</small><b>${esc(th === 'Trabalha' ? 'Você trabalha' : th === 'Folga' ? 'Você está de folga' : th === '—' ? 'Sem escala hoje' : th)}</b>${th === 'Trabalha' && p.horario ? `<span>${esc(p.horario)}</span>` : ''}</div>
       <div class="f"><small>Próxima folga</small><b>${prox >= 0 ? `${dados.dias[prox].dia} ${dm(dados.dias[prox].data)}` : 'Ainda não marcada'}</b>${prox >= 0 ? `<span>${prox - iHoje === 1 ? 'amanhã' : `daqui a ${prox - iHoje} dias`}</span>` : ''}</div></div>
-      ${semanas.map(s => `<p style="margin-top:12px;font-weight:700;color:var(--tinta)">Semana de ${dm(dados.dias[s * 7].data)}</p><div class="dias-eu">${[0, 1, 2, 3, 4, 5, 6].map(k => { const i = s * 7 + k, [c, t] = est(i); return `<i class="${c} ${i === iHoje ? 'h' : ''}">${dados.dias[i].dia}<small>${dm(dados.dias[i].data)}</small>${esc(t === 'Trabalha' ? 'Trab.' : t)}</i>`; }).join('')}</div>`).join('')}`;
+      ${p.antes ? (p.dias.some((_, i) => mudou(i)) ? `<div class="aviso"><b>Sua escala mudou</b> depois que você confirmou em ${quando(p.antes.em)}. Os dias com contorno laranja mudaram. Confira e confirme de novo.</div>` : `<div class="aviso"><b>Chegaram dias novos na sua escala.</b> Confira e confirme de novo.</div>`) : ''}
+      ${semanas.map(s => `<p style="margin-top:12px;font-weight:700;color:var(--tinta)">Semana de ${dm(dados.dias[s * 7].data)}</p><div class="dias-eu">${[0, 1, 2, 3, 4, 5, 6].map(k => { const i = s * 7 + k, [c, t] = est(i); return `<i class="${c} ${i === iHoje ? 'h' : ''} ${mudou(i) ? 'mudou' : ''}">${dados.dias[i].dia}<small>${dm(dados.dias[i].data)}</small>${esc(t === 'Trabalha' ? 'Trab.' : t)}</i>`; }).join('')}</div>`).join('')}`;
   }
   $('#conteudo').innerHTML = `
     <div class="cartao">
       <label for="quem">Quem é você?</label>
       <select id="quem"><option value="">Escolha seu nome</option>${dados.pessoas.map(x => `<option ${x.nome === eu ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
-      ${p ? (meu || `<div class="minhas">${resumo || '<p>Ainda não tem escala para as próximas semanas.</p>'}</div>`) : ''}
+      ${p ? (meu || `<div class="minhas">${resumo || '<p>Ainda não tem escala para as próximas semanas.</p>'}</div>`) + htmlCiencia(p) : ''}
     </div>
     <div class="cartao">
       ${semanas.length ? `<div class="abas">${semanas.map(s => `<button data-s="${s}" class="${s === semana ? 'on' : ''}">Semana de ${dm(dados.dias[s * 7].data)}</button>`).join('')}</div>
@@ -116,8 +201,9 @@ function desenha() {
       : '<p class="msg">A escala das próximas semanas ainda não foi publicada.</p>'}
     </div>
     <p class="pe">Escala feita na Sua Escala 5x2. Dúvidas sobre sua folga? Fale com seu gestor.</p>`;
-  $('#quem').onchange = e => { eu = e.target.value; try { localStorage.setItem('eu-' + token, eu); } catch {} desenha(); };
+  $('#quem').onchange = e => { abreTroca = false; msgErro = ''; eu = e.target.value; try { localStorage.setItem('eu-' + token, eu); } catch {} desenha(); };
   document.querySelectorAll('.abas button').forEach(b => b.onclick = () => { semana = +b.dataset.s; desenha(); });
+  if (p) ligaCiencia(p);
 }
 </script>
 </body>

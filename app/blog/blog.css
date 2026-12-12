@@ -192,7 +192,7 @@ details p{margin-top:8px;font-size:.97rem}
 /* rodapé */
 .rodape{background:var(--noite);color:#b7c4da;padding:36px 0 26px;font-size:.93rem;margin-top:20px}
 .rodape .wrap{display:grid;gap:24px}
-.rodape .marca{color:#fff}
+.rodape .marca{color:#fff;display:flex;align-items:center;gap:12px;text-decoration:none}.rodape .rd-logo{height:30px;width:auto}.rodape .marca em{font-style:normal;font-weight:700;border-left:1px solid rgba(255,255,255,.25);padding-left:12px}
 .rodape .marca b{color:#7be08a}
 .rodape .marca em{color:#9fb0cc}
 .rd-marca p{margin-top:10px;max-width:380px}
@@ -322,29 +322,31 @@ h1,h2,h3,legend{font-weight:800;font-stretch:80%;letter-spacing:-.01em}
 /* topo: faixa azul com a marca, menu branco e a faixa do prazo */
 .topo{position:sticky;top:0;z-index:50;background:#fff;backdrop-filter:none;border-bottom:1px solid var(--linha)}
 .topo::before{display:none}
-.mast{background:var(--azul)}
-.mast .wrap{display:flex;align-items:center;gap:16px;padding:10px 0}
-.topo .marca{color:#fff;font-size:1.45rem;font-stretch:78%;gap:10px}
-.topo .marca img{width:34px;height:40px;background:#fff;border-radius:50%;padding:3px}
-.topo .marca b{color:var(--amarelo)}
-.topo .marca em{color:#fff;font-weight:600;font-size:1rem;font-stretch:100%;border-left:1px solid rgba(255,255,255,.45);padding-left:10px;margin-left:2px}
-.hoje{margin:0 0 0 auto;color:#dce7fb;font-size:.85rem}
-.topo .btn-topo{background:var(--verde);color:#fff;border-radius:4px;padding:8px 14px;font-weight:700;font-size:.88rem;text-decoration:none;white-space:nowrap}
+.mast{background:#fff;border-bottom:1px solid var(--linha)}
+.mast .wrap{display:flex;align-items:center;gap:16px;padding:12px 0}
+.topo .marca{display:flex;align-items:center;gap:12px;text-decoration:none}
+.topo .marca .marca-logo{width:auto;height:34px;background:none;border-radius:0;padding:0}
+.topo .marca .marca-ico{display:none;width:auto;height:34px;background:none;padding:0}
+.topo .marca em{color:var(--azul);font:700 1rem var(--corpo);font-style:normal;border-left:1px solid var(--linha);padding-left:12px}
+.hoje{margin:0 0 0 auto;color:var(--mut);font-size:.85rem}
+.topo .btn-topo{background:var(--verde);color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}
 .topo .btn-topo:hover{background:#12731c}
-.menu{background:#fff}
-.menu .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.menu{background:var(--azul)}
+.menu .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:7px 0}
 .menu .wrap::-webkit-scrollbar{display:none}
-.topo .menu a{color:var(--tinta);text-decoration:none;font-weight:700;font-size:.9rem;padding:11px 12px;white-space:nowrap;border-bottom:3px solid transparent}
-.topo .menu a:first-child{padding-left:0}
-.topo .menu a:hover{color:var(--azul);border-bottom-color:var(--azul)}
+.topo .menu a{display:inline-flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;padding:8px 12px;border-radius:10px;white-space:nowrap;transition:background .15s}
+.topo .menu a svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.topo .menu a:hover{background:rgba(255,255,255,.14)}
+.topo .menu a.on{background:#fff;color:var(--azul)}
+.topo .menu a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .prazo{display:block;background:var(--amarelo);color:#3a2e00;font-size:.9rem;text-decoration:none}
 .prazo .wrap{display:flex;align-items:baseline;gap:14px;padding:7px 0}
 .prazo b{color:#1d1700}
 .prazo u{color:#1d1700;font-weight:700;text-underline-offset:2px;white-space:nowrap}
 .prazo:hover u{text-decoration-thickness:2px}
 html{scroll-padding-top:120px}
-@media (max-width:759px){.hoje{display:none}.mast .wrap{padding:8px 0;gap:10px}.topo .marca{font-size:1.15rem;gap:7px}.topo .marca img{width:28px;height:33px}.topo .marca em{font-size:.85rem;padding-left:7px}.topo .btn-topo{margin-left:auto;padding:7px 10px;font-size:.8rem}.prazo{font-size:.8rem}.prazo .wrap{padding:5px 0;white-space:nowrap;overflow:hidden}.prazo .wrap>span{overflow:hidden;text-overflow:ellipsis}.prazo u{display:none}.topo{position:static}html{scroll-padding-top:12px}}
-@media (max-width:380px){.topo .marca em{display:none}}
+@media (max-width:759px){.hoje{display:none}.mast .wrap{padding:8px 0;gap:10px}.topo .marca{gap:9px}.topo .marca .marca-logo{display:none}.topo .marca .marca-ico{display:block;height:32px}.topo .marca em{font-size:.95rem;padding-left:9px}.topo .menu a{padding:7px 10px;font-size:.86rem}.topo .btn-topo{margin-left:auto;padding:7px 10px;font-size:.8rem}.prazo{font-size:.8rem}.prazo .wrap{padding:5px 0;white-space:nowrap;overflow:hidden}.prazo .wrap>span{overflow:hidden;text-overflow:ellipsis}.prazo u{display:none}.topo{position:static}html{scroll-padding-top:12px}}
+
 /* manchete */
 .capa-portal{display:grid;gap:20px;padding:22px 0 26px;border-bottom:1px solid var(--linha)}
 .manchete{text-decoration:none;color:inherit;display:block}
