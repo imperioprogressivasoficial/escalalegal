@@ -737,7 +737,7 @@ const IND = (() => {
 // origem do anúncio (utm, fbclid, gclid; afid = afiliado da Kiwify, segue para o checkout): guarda na primeira visita por 30 dias para não perder ao navegar
 const ORIGEM = (() => {
   const daUrl = {};
-  for (const [k, v] of new URLSearchParams(location.search)) if (/^(utm_|src$|sck$|afid$|fbclid$|gclid$)/.test(k) && v) daUrl[k] = v.slice(0, 200);
+  for (const [k, v] of new URLSearchParams(location.search)) if (/^(utm_|src$|sck$|afid$|fbclid$|gclid$|gbraid$|wbraid$)/.test(k) && v) daUrl[k] = v.slice(0, 200);
   try {
     if (Object.keys(daUrl).length) { localStorage.setItem('origem', JSON.stringify({p: daUrl, ate: Date.now() + 30 * 864e5})); return daUrl; }
     const g = JSON.parse(localStorage.getItem('origem') || 'null');
