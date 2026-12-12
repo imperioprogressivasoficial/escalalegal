@@ -10,6 +10,13 @@ A Sua Escala 5x2 usa a **mesma conta de anúncios** da Império Progressivas. O 
 4. **Metas por campanha:** nas campanhas da 5x2, use só as conversões "5x2 –". Configure em Campanha → Configurações → Metas → "Usar metas específicas da campanha". Nas campanhas da Império, deixe as conversões "5x2 –" de fora. Assim uma conta não otimiza com a venda da outra.
 5. Nunca colar token ou senha no código: o ID e os rótulos vão no ambiente do servidor.
 
+## Configurado em 12/12/2026
+
+- Conta: `AW-17200745639` (Império Progressivas)
+- 5x2 – Gerou escala grátis: `OGrXCN6eycodEKeZ-olA` (`GOOGLE_ADS_CONVERSAO`)
+- 5x2 – Clique para checkout: `MuWRCNueycodEKeZ-olA` (`GOOGLE_ADS_CONVERSAO_CLIQUE`; dispara no clique de compra do site e do blog)
+- 5x2 – Compra: `MdeaCNieycodEKeZ-olA` (no rastreio da Kiwify)
+
 ## O que o Bruno cria no Google Ads
 
 Em Metas → Conversões → Nova ação de conversão → Site → Configurar manualmente:
