@@ -187,7 +187,7 @@ ${dados.map(ld).join('\n')}
   <a class="marca" href="/" aria-label="Blog Sua Escala 5x2, página inicial"><img src="/img/mascote.svg" width="34" height="40" alt=""><span>SuaEscala<b>5x2</b></span><em>Blog</em></a>
   <p class="hoje">${hojeExtenso()}</p>
   <a class="btn-topo" href="/gerador">Gerar escala grátis</a>
-</div></div><nav class="menu" aria-label="Principal"><div class="wrap"><a href="/">Início</a><a href="/blog">Artigos</a><a href="/#lei">A nova lei</a><a href="/blog/domingo-escala-5x2-comercio">Domingo</a><a href="/blog/jornada-42-horas">42 horas</a><a href="/blog/feriados-escala-5x2">Feriados</a><a href="/gerador">Gerador grátis</a></div></nav></header>
+</div></div><nav class="menu" aria-label="Principal"><div class="wrap"><a href="/">Início</a><a href="/blog">Artigos</a><a href="/#lei">A nova lei</a><a href="/blog/domingo-escala-5x2-comercio">Domingo</a><a href="/blog/jornada-42-horas">42 horas</a><a href="/blog/feriados-escala-5x2">Feriados</a><a href="/escala-5x2">Por estado</a><a href="/gerador">Gerador grátis</a></div></nav></header>
 ${faixaPrazo()}
 <main id="conteudo">
 ${corpo}
@@ -220,6 +220,7 @@ ${ATENDIMENTO}
   const ladoGerador = `<section class="lado-bloco lado-cta"><h2>Gerador grátis</h2><p>Monte a semana da sua equipe com 2 folgas para cada um. Sem cadastro.</p><a class="btn" href="/gerador">Gerar escala grátis</a></section>`;
 
   // ---------- gerador (início e /gerador) ----------
+  const LOC = require('./locais.js')({ pagina, esc, BLOG_URL, PT: { get: s => PT.get(s) }, cartao, ladoGerador, blocoPago });
   const SET = Object.entries(Escala.SETORES);
   const FAQ_G = [
     ['O gerador de escala 5x2 é grátis mesmo?', 'É. Você monta uma semana para até 10 pessoas sem cadastro e sem pagar. Nada é salvo: tudo roda no seu navegador. Para o mês inteiro, com nomes, férias e faltas, existe a versão completa da Sua Escala 5x2, por R$ ' + Planos.reais(PLANOS.mensal) + ' (1 mês, pagamento único, sem assinatura).'],
@@ -369,7 +370,7 @@ ${inicio ? '' : `<section class="wrap faixa">
     <div><b>3</b><h2>Receba no e-mail</h2><p>A semana vai para o seu e-mail. Para imprimir e mandar no grupo da equipe, use o app completo.</p></div>
   </div>
 </section>`}
-${inicio ? ultimas() + guiaLei() : `<section class="wrap recentes"><div class="cab"><h2>Para entender a nova lei</h2><a href="/blog">Ver todos os artigos</a></div><div class="cartoes">${['escala-5x2-fim-da-6x1', 'como-fazer-escala-5x2', 'domingo-escala-5x2-comercio'].map(s => PT.get(s)).filter(Boolean).map(cartao).join('')}</div></section>`}
+${inicio ? ultimas() + LOC.blocoHome() + guiaLei() : `<section class="wrap recentes"><div class="cab"><h2>Para entender a nova lei</h2><a href="/blog">Ver todos os artigos</a></div><div class="cartoes">${['escala-5x2-fim-da-6x1', 'como-fazer-escala-5x2', 'domingo-escala-5x2-comercio'].map(s => PT.get(s)).filter(Boolean).map(cartao).join('')}</div></section>`}
 <section class="wrap duvidas" id="perguntas"><h2>Perguntas frequentes</h2><div class="duv-grade">${(inicio ? FAQ_G.concat(FAQ_LEI) : FAQ_G).map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${esc(r)}</p></details>`).join('')}</div>
 <p class="aviso-info">Este conteúdo é informativo; confira com seu contador. A convenção coletiva da sua categoria pode ter regras próprias.</p></section>`;
     const dados = [
@@ -472,6 +473,12 @@ ${inicio ? ultimas() + guiaLei() : `<section class="wrap recentes"><div class="c
     if (!a) return naoAchou(res);
     html('a:' + a.slug, () => artigo(a))(req, res);
   });
+  r.get(['/escala-5x2', '/escala-5x2/'], html('loc:indice', () => LOC.indice()));
+  r.get('/escala-5x2/:slug', (req, res) => {
+    const fn = LOC.PAGINAS.get(String(req.params.slug).toLowerCase());
+    if (!fn) return naoAchou(res);
+    html('loc:' + req.params.slug.toLowerCase(), fn)(req, res);
+  });
   r.get('/blog/foto/:arq', async (req, res) => {
     const slug = String(req.params.arq).replace(/\.webp$/, '');
     if (!q || !/^[a-z0-9-]{3,80}$/.test(slug)) return res.status(404).end();
@@ -493,10 +500,13 @@ ${inicio ? ultimas() + guiaLei() : `<section class="wrap recentes"><div class="c
 
 ## Artigos
 ${LT.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('\n')}
+
+## Por estado e por tipo de negócio
+${LOC.llms()}
 `));
   r.get('/sitemap.xml', (_req, res) => {
     const hoje = LT.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
-    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7', a.foto])];
+    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7', a.foto]), ...LOC.rotas().map(u => [u, hoje, '0.6'])];
     const img = f => f ? `<image:image><image:loc>${BLOG_URL}${esc(f)}</image:loc></image:image>` : '';
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${itens.map(([u, d, p, f]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority>${img(f)}</url>`).join('\n')}\n</urlset>\n`);
   });

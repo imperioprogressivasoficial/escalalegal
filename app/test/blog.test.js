@@ -133,6 +133,22 @@ test('blog no subdomínio: rotas, sitemap, sem redirecionar, lead e Google Ads',
   assert.match(mapa.h['content-type'], /xml/);
   for (const a of ARTIGOS) assert.ok(mapa.txt.includes(`<loc>https://${BLOG}/blog/${a.slug}</loc>`));
   assert.ok(mapa.txt.includes(`<loc>https://${BLOG}/gerador</loc>`));
+  // páginas por estado e por tipo de negócio: todas no ar, no sitemap e com o feriado estadual certo
+  const Loc = require('../blog/locais.js');
+  for (const [uf, [nome, slug]] of Object.entries(Loc.ESTADOS)) {
+    const p = await b('/escala-5x2/' + slug);
+    assert.equal(p.status, 200, slug); assert.ok(p.txt.includes(nome), slug);
+    assert.ok(mapa.txt.includes(`<loc>https://${BLOG}/escala-5x2/${slug}</loc>`), slug);
+  }
+  assert.ok((await b('/escala-5x2/bahia')).txt.includes('Independência da Bahia'));
+  for (const [k, [slug]] of Object.entries(Loc.NEGOCIOS)) {
+    assert.ok(Loc.exemplo(k), 'exemplo sem alerta: ' + k);
+    const p = await b('/escala-5x2/' + slug);
+    assert.equal(p.status, 200, slug); assert.ok(p.txt.includes('class="c-t"'), slug);
+  }
+  assert.ok((await b('/escala-5x2/farmacia')).txt.includes('Lei 13.021/2014'));
+  assert.equal((await b('/escala-5x2/nao-existe')).status, 404);
+  assert.equal((await b('/escala-5x2')).status, 200);
   const robots = await b('/robots.txt');
   assert.match(robots.txt, new RegExp(`Sitemap: https://${BLOG}/sitemap.xml`));
 

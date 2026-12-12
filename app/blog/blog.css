@@ -485,3 +485,18 @@ html{scroll-padding-top:120px}
 .rodape{margin-top:0}
 .topo .menu .wrap{justify-content:flex-start;padding:0}
 .lei h2{max-width:none}
+/* páginas por estado e por negócio */
+.lista-links{list-style:none;padding:0;margin:8px 0 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 18px}
+.lista-links a{color:var(--azul,#1351b4);font-weight:600;text-decoration:none}
+.lista-links a:hover{text-decoration:underline}
+.lista-datas{padding-left:18px}
+.lado-links{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:6px}
+.lado-links a{color:var(--azul,#1351b4);font-weight:600;text-decoration:none}
+.por-local{margin-top:40px}
+.local-col{display:grid;grid-template-columns:2fr 1fr;gap:28px}
+.local-col h3{font-size:1rem;margin:0 0 6px}
+.local .tabela-g td{text-align:left}
+.local .tabela-g td i{text-align:center}
+@media (max-width:720px){.local-col{grid-template-columns:1fr}.lista-links{grid-template-columns:repeat(2,1fr)}}
+.local .tabela-g table.feriados{min-width:0}
+@media (max-width:720px){.local .tabela-g table.feriados td:last-child,.local .tabela-g table.feriados th:last-child{display:none}}
