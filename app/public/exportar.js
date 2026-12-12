@@ -214,8 +214,9 @@ function botoesExportar() {
     <p class="saida-tit">Arquivos e contabilidade</p><div class="tiles">${['pdf', 'docx', 'xlsx', 'pptx', ...(ed ? ['sheets'] : []), 'jpg', 'imprimir', 'csv'].map(tile).join('')}</div>`;
 }
 function folhaExportar() {
-  folha(`<h2>Publicar e compartilhar</h2><p style="margin-top:4px" class="dica">${modoEsc === 'mes' ? 'O mês inteiro numa página só, com o resumo da lei.' : `4 semanas a partir de ${dm(semData)}, com o resumo da lei.`}</p>
+  folha(`<h2>Enviar escala</h2><p style="margin-top:4px" class="dica">${modoEsc === 'mes' ? 'O mês inteiro numa página só, com o resumo da lei.' : `4 semanas a partir de ${dm(semData)}, com o resumo da lei.`}</p>
     <button class="previa" data-ir="escala/mes"><img id="previaImg" alt="Prévia da escala"><span>Ver o mês ›</span></button>
+    <p class="saida-tit">Para um colaborador</p><div class="tiles"><button class="tile tile-larga" data-x="individual"><img class="logo" src="/img/formatos/whatsapp.svg?v=20261115b" alt=""><span><b>Escala individual</b><small>Só a escala da pessoa, para mandar no WhatsApp dela</small></span></button></div>
     ${botoesExportar()}
     <p class="saida-tit">Todas as unidades juntas</p><div class="tiles">
       <button class="tile" data-x="todas-jpg"><img class="logo" src="/img/formatos/jpg.svg?v=20261115b" alt=""><span><b>Todas em uma imagem</b><small>As escalas de todas as unidades num JPG só</small></span></button>
@@ -245,6 +246,7 @@ function ligaExportar(semsProntas) {
     const tipo = b.dataset.x, txt = b.innerHTML;
     window.marcaEnviada?.(); // conta como escala enviada no progresso da tela inicial
     if (tipo === 'link') return folhaLink();
+    if (tipo === 'individual') return folhaIndividual();
     if (tipo === 'sheets') { try { return await folhaSheets(); } catch (err) { return toast(err.message); } }
     if (tipo === 'todas-jpg' || tipo === 'todas-pdf') return exportarTodasEquipes(tipo, b);
     const sm = b.querySelector('small'), antes = sm?.textContent; b.disabled = true; if (sm) sm.textContent = 'Preparando…';
@@ -274,7 +276,7 @@ async function folhaLink() {
     if (navigator.share) { try { await navigator.share({text: msg}); return; } catch (e) { if (e.name === 'AbortError') return; } }
     folha(`<h2>Link da equipe</h2><p style="margin-top:6px">Cada colaborador abre o link, toca no próprio nome e vê as folgas. Não é preciso instalar nada.</p>
       <div class="opcoes-grandes"><a class="btn cheio btn-zap" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><img src="/img/formatos/whatsapp-branco.svg" alt="" width="26" height="26">Enviar no WhatsApp</a>
-      <button id="lkCopiar">Copiar o link</button></div><button class="link" id="lkVolta" style="margin-top:12px">‹ Outras formas de publicar</button>`);
+      <button id="lkCopiar">Copiar o link</button></div><button class="link" id="lkVolta" style="margin-top:12px">‹ Outras formas de enviar</button>`);
     $('#lkCopiar').onclick = () => copiar(msg, 'Link copiado. Cole no grupo da equipe.');
     $('#lkVolta').onclick = folhaExportar;
   } catch (err) { toast(err.message); }
@@ -638,4 +640,45 @@ function csvDaEscala(sems) {
     L.push([]);
   }
   return new Blob(['\ufeff' + L.map(l => l.map(c).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
+}
+
+// Enviar escala › Escala individual: escolhe o colaborador e manda só a escala dele (4 semanas), em texto
+async function folhaIndividual() {
+  let sems;
+  try { sems = await carregaPeriodo(); } catch (err) { return toast(err.message); }
+  if (!sems.length) return toast('Ainda não tem escala para enviar.');
+  const pessoas = sems[0].funcionarios.map((f, i) => ({f, i})).filter(o => typeof naVisao !== 'function' || naVisao(o.f));
+  folha(`<h2>Escala individual</h2><p class="dica" style="margin-top:4px">Escolha o colaborador. Ele recebe só a escala dele, de ${br(sems[0].inicio)} a ${br(fimSemana(sems[sems.length - 1]))}.</p>
+    <ul class="ind-lista">${pessoas.map(o => `<li><button type="button" data-ind="${o.i}">${typeof avc === 'function' ? avc(o.f.nome) : ''}<span><b>${esc(o.f.nome)}</b><small>${esc([o.f.cargo, o.f.horario].filter(Boolean).join(' · ') || 'Toque para ver a escala dele')}</small></span><span class="seta">›</span></button></li>`).join('')}</ul>
+    <button class="link" id="indVolta" style="margin-top:12px">‹ Outras formas de enviar</button>`);
+  $('#indVolta').onclick = folhaExportar;
+  $$('[data-ind]').forEach(b => b.onclick = () => individual(sems, +b.dataset.ind));
+}
+function textoIndividual(sems, fi) {
+  const f = sems[0].funcionarios[fi], linhas = [`Olá, ${nomeCurto(f.nome)}! Esta é a sua escala${conta?.empresa ? ' na ' + conta.empresa : ''}${atual ? ' (' + atual.nome + ')' : ''}:`];
+  for (const w of sems) {
+    const k = w.funcionarios.findIndex(x => x.id === f.id); if (k < 0) continue;
+    linhas.push('', `*Semana de ${br(w.inicio).slice(0, 5)} a ${br(fimSemana(w)).slice(0, 5)}*`);
+    w.linhas[k].forEach((c, d) => {
+      const data = soma(w.inicio, d);
+      const st = !w.abertos[d] || c === 'P' ? 'fechado' : c === 'T' ? 'trabalha' + (f.horario ? ' ' + f.horario : '') : c === 'F' ? '*FOLGA*' : (COD[c] || c).toLowerCase();
+      linhas.push(`${DIAS[d]} ${br(data).slice(0, 5)}: ${st}`);
+    });
+  }
+  linhas.push('', 'Qualquer dúvida, fale com a gente.');
+  return linhas.join('\n');
+}
+function individual(sems, fi) {
+  const f = sems[0].funcionarios[fi], txt = textoIndividual(sems, fi);
+  const tel = String((typeof funcs !== 'undefined' ? funcs.find(x => x.id === f.id)?.telefone : '') || '').replace(/\D/g, '');
+  const num = tel.length >= 10 ? (tel.length <= 11 ? '55' + tel : tel) : '';
+  window.marcaEnviada?.();
+  folha(`<h2>Escala de ${esc(nomeCurto(f.nome))}</h2>
+    <pre class="ind-txt">${esc(txt)}</pre>
+    <div class="opcoes-grandes"><a class="btn cheio btn-zap" href="https://wa.me/${num}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><img src="/img/formatos/whatsapp-branco.svg" alt="" width="26" height="26">${num ? 'Enviar no WhatsApp dele' : 'Enviar no WhatsApp'}</a>
+    <button id="indCopiar">Copiar o texto</button></div>
+    ${num ? '' : '<p class="dica" style="margin-top:8px">Para abrir direto a conversa dele, cadastre o telefone no cadastro do colaborador.</p>'}
+    <button class="link" id="indOutro" style="margin-top:12px">‹ Escolher outro colaborador</button>`);
+  $('#indCopiar').onclick = () => copiar(txt, 'Copiado. Cole na conversa do colaborador.');
+  $('#indOutro').onclick = folhaIndividual;
 }

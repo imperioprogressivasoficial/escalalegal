@@ -270,7 +270,7 @@ async function trocaUnidade(id) {
   if (mesTodas) { mesTodas = false; gravar('mes:todas', ''); }
   atual = equipes.find(e => e.id === id) || atual; gravar('unidade', atual.id);
   funcs = await api(`/api/equipes/${atual.id}/funcionarios`); semana = null; await carregaSetores(); pintaTopo();
-  if (/^#escala(\/(semana|agenda|pessoa|mes))?$/.test(location.hash)) rota(); else ir('escala');
+  if (/^#escala(\/(semana|mes))?$/.test(location.hash)) rota(); else ir('escala');
 }
 $('#selUnidade').onchange = () => { const v = $('#selUnidade').value; if (v === 'todas') { mesTodas = true; gravar('mes:todas', '1'); ir('escala/mes'); } else trocaUnidade(+v); };
 
@@ -311,15 +311,18 @@ function pintaGuia(vista, v) {
   if (!aqui) $$(`#v-${vista} .btn:not(.sec)`).forEach(b => { if (!b.closest('.guia') && !b.closest('.vazio') && !b.closest('.avaliador')) { b.dataset.guiaSec = b.classList.contains('azul') ? 'azul' : '-'; b.classList.add('sec'); b.classList.remove('azul'); } });
 }
 // rota -> seção da página
-const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : x === 'banco' ? 'banco' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
+const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : x === 'banco' ? 'banco' : x === 'funcoes' ? 'funcoes' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
 let rotaAtual = '';
 let mesTodas = ler('mes:todas') === '1'; // mês: quadro de todas as unidades juntas
+// modo de ver a escala dentro de Dia/Semana/Mês: quadro (padrão), por colaborador ou agenda
+let vistaEsc = ['quadro', 'pessoa', 'agenda'].includes(ler('esc:vista')) ? ler('esc:vista') : 'quadro';
 async function rota() {
   if (!conta) return;
   let h = location.hash.slice(1) || '';
   const al = ALIAS[h] || ALIAS[h.split('/')[0]];
   if (al) { h = ALIAS[h] || al; history.replaceState(null, '', '#' + h); }
   let [v, extra] = h.split('/');
+  if (v === 'escala' && ['agenda', 'pessoa'].includes(extra)) { vistaEsc = extra; gravar('esc:vista', extra); extra = 'semana'; history.replaceState(null, '', '#escala/semana'); }
   // #ajuda é do suporte (suporte.js abre o painel pelo próprio evento): a tela atual fica onde está
   if (v === 'ajuda') { if (rotaAtual) { history.replaceState(null, '', '#' + rotaAtual); return; } history.replaceState(null, '', location.pathname + location.search); h = ''; [v, extra] = []; }
   const mc = ehModoContador(), dono = conta.papel === 'dono', cont = conta.papel === 'contador';
@@ -341,7 +344,7 @@ async function rota() {
   pintaLateral(); marcaLateral(v, extra);
   if (equipes.length > 1 && $('#selUnidade').value === 'todas' !== (mesTodas && rotaAtual === 'escala/mes')) pintaTopo();
   pintaAbas(v, extra);
-  $('#principal').classList.toggle('larga', ['fechamento', 'contador', 'inicio'].includes(v) || (v === 'escala' && ['mes', 'semana', 'agenda'].includes(extra)));
+  $('#principal').classList.toggle('larga', ['fechamento', 'contador', 'inicio'].includes(v) || v === 'escala');
   $('#principal').classList.toggle('quiz-pg', foco);
   document.body.classList.toggle('modo-foco', foco);
   pintaAvisoPlano();
@@ -352,10 +355,11 @@ async function rota() {
     if (v === 'comecar') wizInicio(extra === 'unidade');
     else if (v === 'cadastro') await telaCadastro();
     else if (v === 'inicio') await telaInicio();
-    else if (v === 'escala') { modoEsc = ['semana', 'agenda', 'pessoa', 'mes'].includes(extra) ? extra : 'dia'; await telaEscala(); if (extra === 'publicar') folhaExportar(); }
+    else if (v === 'escala') { modoEsc = ['semana', 'mes'].includes(extra) ? extra : 'dia'; await telaEscala(); if (extra === 'publicar') folhaExportar(); }
     else if (vista === 'pessoas') telaPessoas();
     else if (vista === 'ocorrencias') await telaOcorrencias();
     else if (vista === 'banco') await telaBanco();
+    else if (vista === 'funcoes') telaFuncoes();
     else if (vista === 'fechamento') await telaFechamento();
     else if (vista === 'acessos') await telaAcessos();
     else if (v === 'aula') { if (extra === undefined || extra === '') telaAulas(); else { aulaI = extra === 'app' || isNaN(+extra) ? 0 : Math.max(0, +extra) + 1; telaAula(); } }
@@ -375,7 +379,7 @@ async function rota() {
 }
 // abas no topo de Colaboradores (colaboradores | ausências) e de Fechamento (competência | contabilidade)
 function pintaAbas(v, extra) {
-  const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/banco', 'Banco de horas']],
+  const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ['colaboradores/banco', 'Banco de horas']],
     fechamento: conta.papel === 'dono' && (!jor || fato('publicada') || fato('contador') || extra === 'contabilidade') ? [['fechamento', 'Fechar competência'], ['fechamento/contabilidade', 'Acesso da contabilidade']] : [] }[v];
   $$('[data-abas]').forEach(el => {
     const lista = el.dataset.abas === v ? abas || [] : [];
@@ -892,8 +896,8 @@ async function telaPlano() {
     : pl === 'vitalicio' ? `<h3>Renovar</h3><p>Seu acesso não vence. Não precisa renovar.</p>`
     : `<h3>${pl === 'anual' ? 'Renovar' : 'Leve o ano inteiro'}</h3>
       ${pl === 'anual' ? '' : `<p>No anual sai ${reaisPlano(p.por_mes_anual)} por mês e você economiza ${reaisPlano(p.economia)} no ano.</p>`}
-      <div class="pl-bts"><a class="btn cheio" href="${esc(c.anual)}" target="_blank" rel="noopener">1 ano: ${reaisPlano(p.anual)}</a>
-      <a class="btn sec" href="${esc(c.mensal)}" target="_blank" rel="noopener">1 mês: ${reaisPlano(p.mensal)}</a></div>
+      <div class="pl-opcoes"><a class="pl-op destaque" href="${esc(c.anual)}" target="_blank" rel="noopener"><small>1 ano</small><b>${reaisPlano(p.anual)}</b><span>${p.por_mes_anual ? `sai ${reaisPlano(p.por_mes_anual)} por mês` : '12 meses de acesso'}</span></a>
+      <a class="pl-op" href="${esc(c.mensal)}" target="_blank" rel="noopener"><small>1 mês</small><b>${reaisPlano(p.mensal)}</b><span>30 dias de acesso</span></a></div>
       <p class="dica">Pagamento único, sem cobrança automática. O tempo novo soma ao que você ainda tem${eu.acesso_ate && !eu.vencido ? ` (hoje vai até ${br(eu.acesso_ate)})` : ''}.</p>`;
   const [extras, pagos] = await Promise.all([api('/api/extras').catch(() => []), api('/api/plano/pagamentos').catch(() => null)]);
   if (!$('#plExtras')) return; // saiu da tela enquanto carregava
@@ -951,7 +955,9 @@ async function telaEscala() {
   const hoje = hojeIso(), segHoje = segundaDe(hoje);
   if (!semData) semData = semanaInicial();
   $('#semTit').textContent = tituloSemana(semData, modoEsc === 'mes' ? 27 : 6);
-  $('#escModos').innerHTML = [['dia', 'Dia'], ['semana', 'Semana'], ['agenda', 'Agenda'], ['pessoa', 'Colaborador'], ['mes', 'Mês']].map(([k, t]) => `<button type="button" data-ir="escala${k === 'dia' ? '' : '/' + k}" class="${modoEsc === k ? 'on' : ''}" ${modoEsc === k ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  $('#escModos').innerHTML = `<div class="esc-per" role="group" aria-label="Período">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']].map(([k, t]) => `<button type="button" data-ir="escala${k === 'dia' ? '' : '/' + k}" class="${modoEsc === k ? 'on' : ''}" ${modoEsc === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</div>
+    <div class="esc-ver" role="group" aria-label="Modo de ver"><span>Ver</span>${[['quadro', 'Quadro', ICO_VER.quadro], ['pessoa', 'Por colaborador', ICO_VER.pessoa], ['agenda', 'Agenda', ICO_VER.agenda]].map(([k, t, ic]) => `<button type="button" data-vista="${k}" class="${vistaEsc === k ? 'on' : ''}" aria-pressed="${vistaEsc === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${t}</b></button>`).join('')}</div>`;
+  $$('#escModos [data-vista]').forEach(b => b.onclick = () => { vistaEsc = b.dataset.vista; gravar('esc:vista', vistaEsc); $$('#escModos [data-vista]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); if (modoEsc === 'mes') desenhaMes(); else if (semana?.escala) desenhaSemana(); });
   $('#semSub').textContent = modoEsc === 'mes' ? '4 semanas' : semData === segHoje ? 'Esta semana' : semData === soma(segHoje, 7) ? 'Semana que vem' : semData === soma(segHoje, -7) ? 'Semana passada' : '';
   $('#escCorpo').innerHTML = esqueletoSemana();
   const pedido = semData;
@@ -1043,10 +1049,10 @@ function htmlQuadroMes(q, soCobertura) {
   const conf = soCobertura ? conferenciaMes(q, null, true) : null;
   return `<div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas"><table class="tabela-escala tab-mes">
     <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
-    <tbody>${q.funcs.map((f, fi) => `<tr><td>${esc(f.nome)}</td>${q.linhas[fi].map(c => {
+    <tbody>${q.funcs.map((f, fi) => `<tr><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}</span></td>${q.linhas[fi].map(c => {
       if (c === null) return '<td class="sem">–</td>';
       if (c === 'X') return '<td class="fc">–</td>';
-      return `<td class="${COD[c] ? 'A' : c}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${CURTO[c] || ''}</span></td>`;
+      return `<td class="${COD[c] ? 'A' : c}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${c === 'T' || c === 'F' ? '' : CURTO[c] || ''}</span></td>`;
     }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? '<td>–</td>' : d.ferFechado ? '<td title="Feriado: unidade fechada">–</td>'
       : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div>
@@ -1066,10 +1072,10 @@ async function desenhaMes() {
   // cores sólidas do quadro (as da empresa, se escolheu; senão azul e verde)
   const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
   const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
-  const LEG_MES = LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`);
+  const LEG_MES = LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`);
   const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
   const ed = podeEditar();
-  const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Publicar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
+  const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Enviar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
   let corpo;
   if (todas) {
     const unidades = [];
@@ -1082,8 +1088,8 @@ async function desenhaMes() {
   } else if (!q) {
     corpo = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>' + (ed ? botoes : '');
   } else {
-    corpo = `${chipsSetor()}<div class="cartao tab-sem cores-mes" style="${cores}">${htmlQuadroMes(q, false)}</div>
-    ${LEG_MES}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
+    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `<div class="cartao tab-sem cores-mes" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
+    corpo = `${chipsSetor()}${vistaMes}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   }
   $('#escCorpo').innerHTML = troca + corpo;
   $$('#escCorpo .tab-mes').forEach(t => {
@@ -1129,14 +1135,16 @@ function desenhaSemana() {
     return `<button data-dia="${i}" class="${i === diaSel ? 'on' : ''} ${data === hoje ? 'hoje' : ''} ${e.abertos[i] ? '' : 'fechado'}"><small>${d}</small><b>${data.slice(8)}</b>${falta ? '<i></i>' : fer ? '<i class="fer"></i>' : ''}</button>`;
   }).join('');
   let corpo;
-  if (modoEsc === 'agenda') corpo = htmlAgenda(e, sem);
-  else if (modoEsc === 'semana') corpo = gradeSemana({inicio: semData, funcionarios: e.funcionarios, abertos: e.abertos, minimo: minV, linhas: sem}) + LEG_SEM;
-  else if (modoEsc === 'pessoa') {
+  if (modoEsc === 'semana' && vistaEsc === 'agenda') corpo = htmlSemanaAgenda(e, sem);
+  else if (modoEsc === 'semana' && vistaEsc === 'quadro') corpo = gradeSemana({inicio: semData, funcionarios: e.funcionarios, abertos: e.abertos, minimo: minV, linhas: sem}) + LEG_SEM;
+  else if (modoEsc === 'dia' && vistaEsc === 'pessoa' && e.abertos[diaSel]) corpo = htmlDiaPessoas(e, sem, diaSel, minV);
+  else if (modoEsc === 'dia' && vistaEsc === 'agenda' && e.abertos[diaSel]) corpo = htmlDiaAgenda(e, sem, diaSel);
+  else if (modoEsc === 'semana' && vistaEsc === 'pessoa') {
     corpo = `<ul class="pp">${e.funcionarios.map((f, fi) => {
       if (!naVisao(f)) return '';
       const dias = sem[fi], folgas = dias.map((c, d) => c === 'F' && e.abertos[d] ? DIA_LONGO[d].toLowerCase() : null).filter(Boolean);
       const fora = [...new Set(dias.map(c => COD[c]).filter(Boolean))];
-      return `<li data-pessoa="${fi}"><div class="top"><b>${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'}</span></div>
+      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'}</span></div>
         <div class="sem">${dias.map((c, d) => `<span class="c-${e.abertos[d] && c !== 'P' ? c : '0'}">${DIAS[d].slice(0, 3)}<br>${!e.abertos[d] || c === 'P' ? '–' : c === 'T' ? 'trab.' : c === 'F' ? 'folga' : CURTO[c]}</span>`).join('')}</div></li>`;
     }).join('')}</ul>`;
   } else {
@@ -1156,7 +1164,7 @@ function desenhaSemana() {
     }
   }
   $('#escCorpo').innerHTML = `${status}${a.problemas ? htmlAvaliador() : ''}${chipsSetor()}${modoEsc === 'dia' ? `<div class="dias">${pills}</div>` : ''}${corpo}
-    <div class="acoes-esc"><button class="btn ${fato('publicada') || (a.problemas && htmlAvaliador()) ? 'sec' : ''}" id="btnExportar">Publicar escala</button>${ed ? '<button class="btn sec" data-faltar>Lançar ausência</button>' : ''}</div>
+    <div class="acoes-esc"><button class="btn ${fato('publicada') || (a.problemas && htmlAvaliador()) ? 'sec' : ''}" id="btnExportar">Enviar escala</button>${ed ? '<button class="btn sec" data-faltar>Lançar ausência</button>' : ''}</div>
     ${htmlComoMontada(e, s)}`;
   $$('[data-dia]').forEach(b => b.onclick = () => { diaSel = +b.dataset.dia; desenhaSemana(); });
   ligaChipsSetor(desenhaSemana);
@@ -1165,8 +1173,8 @@ function desenhaSemana() {
   if (ed) {
     $$('#escCorpo [data-f]').forEach(b => b.onclick = () => folhaPessoaDia(+b.dataset.f, diaSel));
     $$('#escCorpo [data-pessoa]').forEach(li => li.onclick = () => folhaPessoaSemana(+li.dataset.pessoa));
-    if (modoEsc === 'agenda') ligaAgenda();
     $$('#escCorpo [data-cel]').forEach(td => td.onclick = () => { const [f, d] = td.dataset.cel.split(':').map(Number); diaSel = d; folhaPessoaDia(f, d); });
+    $$('#escCorpo [data-ag]').forEach(b => b.onclick = () => { const [f, d] = b.dataset.ag.split(':').map(Number); diaSel = d; folhaPessoaDia(f, d); });
   }
 }
 
@@ -1367,7 +1375,7 @@ function folhaExtrato(fid) {
 // ================= equipe =================
 function telaPessoas() {
   if (!atual) return ir('comecar');
-  const fs = seg(atual.setor).funcoes;
+  const fs = funcoesDaUnidade();
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
   const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
@@ -1390,7 +1398,7 @@ $('#formAdd').onsubmit = async e => {
   } catch (err) { toast(err.message); }
 };
 function folhaFunc(f) {
-  const fs = seg(atual.setor).funcoes, fixa = [...f.folga_fixa];
+  const fs = funcoesDaUnidade(), fixa = [...f.folga_fixa];
   folha(`<h2>${esc(f.nome)}</h2>
     <label for="efNome">Nome</label><input id="efNome" value="${esc(f.nome)}">
     <label for="efCargo">Função</label>${fs.length ? `<select id="efCargo"><option value="">—</option>${[...new Set([...fs, f.cargo].filter(Boolean))].map(x => `<option ${x === f.cargo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<input id="efCargo" value="${esc(f.cargo || '')}" placeholder="Ex.: Atendente">`}
@@ -1543,7 +1551,6 @@ function telaConfig() {
   if (dono) h += item('empresa', 'Dados da empresa', 'CNPJ, endereço, feriados e histórico');
   h += '</ul><ul class="menu">';
   h += item('conta', 'Minha conta e foto de perfil', esc(eu.email));
-  if (!naTelaInicial()) h += item('instalar', 'Colocar na tela inicial', 'Abre como aplicativo no celular');
   h += '</ul>';
   h += `<h2 class="cfg-tit" id="aparencia">Aparência</h2><div class="tema-op" role="radiogroup" aria-label="Aparência">${TEMAS.map(([v, t, d]) =>
     `<button type="button" role="radio" data-escolhe-tema="${v}" aria-checked="${v === temaAtual()}"><i class="tema-mini ${v}" aria-hidden="true"></i><b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
@@ -1912,7 +1919,7 @@ if (tokenAcesso) telaSenha(); else iniciar();
 // ================= Agenda: a semana como uma agenda (colunas por dia, eixo de horas, turnos em blocos) =================
 let agFiltro = new Set(); // funções escondidas na legenda
 const AG_COR = [['#1351b4', '#e8f0fb'], ['#168821', '#e3f5e1'], ['#8a6400', '#fff5c2'], ['#4b2a9a', '#ece7fb'], ['#0b7a8a', '#dff4f6'], ['#c2571a', '#fde9dc'], ['#566173', '#eef1f5']];
-const minDia = t => { const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
+const minDia = t => { if (!t) return null; const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function turnoDe(fid) {
   const f = funcs.find(x => x.id === fid) || {}, fn = (atual.funcoes || []).find(x => x.nome === f.cargo) || {};
@@ -2004,4 +2011,114 @@ function opcoesAlmoco(v) {
   const lista = v != null && !base.includes(+v) ? [...base, +v].sort((a, b) => a - b) : base;
   const rot = m => m === 0 ? 'Sem intervalo' : m < 60 ? `${m} minutos` : Escala.hm(m / 60);
   return `<option value="" ${v == null ? 'selected' : ''}>Não informado</option>` + lista.map(m => `<option value="${m}" ${v != null && +v === m ? 'selected' : ''}>${rot(m)}</option>`).join('');
+}
+
+// ================= modos de ver: por colaborador e agenda (dia, semana e mês) =================
+const ICO_VER = {
+  quadro: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9 4.5v15"/>',
+  pessoa: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>',
+  agenda: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7 13.5h5M7 17h8"/>'
+};
+// foto do colaborador: as iniciais num círculo, com uma cor fixa para cada nome
+function avc(nome, cls = '') {
+  let h = 0; for (const ch of String(nome || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return `<span class="avc ${cls}" style="--h:${h}" aria-hidden="true">${esc(iniciaisDe(nome))}</span>`;
+}
+const situacao = c => c === 'T' ? 'Trabalha' : c === 'F' ? 'Folga' : COD[c] || '–';
+// Dia › Por colaborador: cada pessoa numa linha, com a situação e o horário do dia
+function htmlDiaPessoas(e, sem, d, minV) {
+  const data = soma(semData, d), vis = e.funcionarios.map((f, i) => ({f, i})).filter(o => naVisao(o.f));
+  const ordem = {T: 0, F: 1}, T = vis.filter(o => sem[o.i][d] === 'T').length;
+  vis.sort((a, b) => (ordem[sem[a.i][d]] ?? 2) - (ordem[sem[b.i][d]] ?? 2));
+  return `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T >= minV[d] ? 'ok' : 'baixo'}">${T} trabalhando · mínimo ${minV[d]}</span></div>
+    <ul class="vp-lista">${vis.map(({f, i}) => { const c = sem[i][d], t = turnoDe(f.id); return `<li><button type="button" data-f="${i}">${avc(f.nome)}<span class="vp-nome"><b>${esc(f.nome)}</b><small>${esc(cargoVisivel(f) || '')}</small></span>
+      <span class="vp-st st-${COD[c] ? 'A' : c}">${esc(situacao(c))}</span><span class="vp-h">${c === 'T' ? `${hhmm(t.ini % 1440)}–${hhmm(t.fim % 1440)}` : ''}</span></button></li>`; }).join('')}</ul>`;
+}
+// Dia › Agenda: a linha do tempo do dia, uma barra por pessoa (como uma agenda deitada)
+function htmlDiaAgenda(e, sem, d) {
+  const data = soma(semData, d), vis = e.funcionarios.map((f, i) => ({f, i, ...turnoDe(f.id)})).filter(o => naVisao(o.f));
+  const trab = vis.filter(o => sem[o.i][d] === 'T' || COD[sem[o.i][d]]).sort((a, b) => a.ini - b.ini || a.f.nome.localeCompare(b.f.nome));
+  const folgam = vis.filter(o => sem[o.i][d] === 'F');
+  const h0 = Math.floor(Math.min(...trab.map(t => t.ini), minDia(atual.abre) ?? 480) / 60) * 60, h1 = Math.ceil(Math.max(...trab.map(t => t.fim), h0 + 8 * 60) / 60) * 60;
+  const pc = m => ((m - h0) / (h1 - h0) * 100).toFixed(2) + '%';
+  const horas = []; for (let m = h0; m <= h1; m += 60) horas.push(m);
+  return `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span>${trab.filter(o => sem[o.i][d] === 'T').length} trabalhando</span></div>
+    <div class="cartao gt"><div class="gt-eixo"><span></span><div>${horas.map(m => `<i style="left:${pc(m)}">${hhmm(m % 1440).slice(0, 2)}h</i>`).join('')}</div></div>
+    ${trab.map(o => { const c = sem[o.i][d], aus = COD[c]; return `<button type="button" class="gt-lin" data-f="${o.i}"><span class="gt-quem">${avc(o.f.nome)}<b>${esc(o.f.nome)}</b></span>
+      <span class="gt-trilho">${horas.map(m => `<i style="left:${pc(m)}"></i>`).join('')}<em class="${aus ? 'aus' : ''}" style="left:${pc(o.ini)};width:calc(${pc(o.fim)} - ${pc(o.ini)})">${aus ? esc(aus) : `${hhmm(o.ini % 1440)} – ${hhmm(o.fim % 1440)}`}</em></span></button>`; }).join('') || '<p class="dica" style="padding:12px">Ninguém trabalha neste dia.</p>'}
+    ${folgam.length ? `<p class="gt-folga"><b>Folgam:</b> ${folgam.map(o => `<button type="button" class="nm-av lk" data-f="${o.i}">${avc(o.f.nome, 'pq')}${esc(o.f.nome)}</button>`).join('')}</p>` : ''}</div>`;
+}
+// Semana › Agenda: um dia por linha, com quem trabalha (e o horário) e quem folga
+function htmlSemanaAgenda(e, sem) {
+  const hoje = hojeIso(), vis = e.funcionarios.map((f, i) => ({f, i, ...turnoDe(f.id)})).filter(o => naVisao(o.f));
+  return `<div class="agl">${DIAS.map((dn, d) => {
+    const data = soma(semData, d), fer = Escala.feriado(data, ctxU());
+    const cab = `<div class="agl-dia ${data === hoje ? 'hoje' : ''}"><small>${dn}</small><b>${Number(data.slice(8))}</b></div>`;
+    if (!e.abertos[d]) return `<div class="agl-lin fechado">${cab}<div class="agl-cont"><p class="agl-vazio">Fechado</p></div></div>`;
+    const t = vis.filter(o => sem[o.i][d] === 'T').sort((a, b) => a.ini - b.ini || a.f.nome.localeCompare(b.f.nome));
+    const f = vis.filter(o => sem[o.i][d] === 'F'), a = vis.filter(o => COD[sem[o.i][d]]);
+    return `<div class="agl-lin">${cab}<div class="agl-cont">${fer ? `<p class="agl-fer">Feriado: ${esc(fer)}</p>` : ''}
+      <div class="agl-trab">${t.map(o => `<button type="button" class="agl-p" data-ag="${o.i}:${d}">${avc(o.f.nome, 'pq')}<span><b>${esc(o.f.nome)}</b><small>${hhmm(o.ini % 1440)}–${hhmm(o.fim % 1440)}</small></span></button>`).join('') || '<p class="agl-vazio">Ninguém trabalha</p>'}</div>
+      ${f.length || a.length ? `<p class="agl-folga">${f.length ? `<span><b>Folgam:</b> ${f.map(o => esc(o.f.nome)).join(', ')}</span>` : ''}${a.map(o => `<span><b>${esc(COD[sem[o.i][d]])}:</b> ${esc(o.f.nome)}</span>`).join('')}</p>` : ''}</div></div>`;
+  }).join('')}</div>`;
+}
+// Mês › Por colaborador: o calendário do mês de cada pessoa, com as folgas marcadas
+function htmlMesPessoas(q) {
+  const pad = (new Date(q.dias[0].data + 'T12:00:00').getDay() + 6) % 7;
+  return `<div class="mp-grade">${q.funcs.map((f, fi) => `<div class="cartao mp"><div class="mp-top">${avc(f.nome)}<b>${esc(f.nome)}</b><span>${plural(q.folgas[fi], 'folga', 'folgas')}</span></div>
+    <div class="mp-cal">${DIAS.map(d => `<small>${d.slice(0, 1)}</small>`).join('')}${'<i></i>'.repeat(pad)}${q.linhas[fi].map((c, k) => `<i class="mc-${c === null ? 'n' : c === 'X' ? 'x' : COD[c] ? 'A' : c}${q.dias[k].data === hojeIso() ? ' hoje' : ''}" title="${esc(br(q.dias[k].data) + ': ' + (c === null ? 'sem escala' : c === 'X' ? 'fechado' : situacao(c)))}">${Number(q.dias[k].data.slice(8))}</i>`).join('')}</div></div>`).join('')}</div>
+    <p class="legenda"><span><i class="mc-T"></i>Trabalha</span><span><i class="mc-F"></i>Folga</span><span><i class="mc-A"></i>Ausência</span><span><i class="mc-x"></i>Fechado</span></p>`;
+}
+// Mês › Agenda: o calendário do mês, com quem folga em cada dia
+function htmlMesAgenda(q) {
+  const pad = (new Date(q.dias[0].data + 'T12:00:00').getDay() + 6) % 7;
+  return `<div class="cartao ma"><div class="ma-cal">${DIAS.map(d => `<div class="ma-cab">${d}</div>`).join('')}${'<div class="ma-d vazio"></div>'.repeat(pad)}${q.dias.map((d, k) => {
+    const folgam = q.funcs.filter((_, fi) => q.linhas[fi][k] === 'F'), aus = q.funcs.filter((_, fi) => COD[q.linhas[fi][k]]);
+    const fech = !d.aberto || d.ferFechado;
+    return `<div class="ma-d ${d.data === hojeIso() ? 'hoje' : ''} ${fech ? 'fech' : ''}"><b>${Number(d.data.slice(8))}</b>${d.feriado ? `<em>${esc(d.feriado)}</em>` : ''}
+      ${!d.semana ? '' : fech ? '<span class="ma-f">Fechado</span>' : `<span class="ma-t">${q.trabalhando[k]}<span class="ma-tx"> trabalham</span></span>${folgam.map(f => `<span class="ma-p">${avc(f.nome, 'mi')}${esc(f.nome)}</span>`).join('')}${aus.map(f => `<span class="ma-p aus">${avc(f.nome, 'mi')}${esc(f.nome)}</span>`).join('')}`}</div>`;
+  }).join('')}</div></div><p class="legenda"><span>Em cada dia aparecem os nomes de quem <b>folga</b>.</span></p>`;
+}
+
+// ================= Colaboradores › Funções =================
+// funções da unidade: as que a empresa cadastrou; sem cadastro, as do segmento e as que a equipe já usa
+function funcoesDaUnidade() {
+  const proprias = (atual?.funcoes || []).map(f => f.nome).filter(Boolean);
+  const base = proprias.length ? proprias : seg(atual?.setor).funcoes || [];
+  return [...new Set([...base, ...funcs.map(f => f.cargo).filter(Boolean)])];
+}
+async function salvaFuncoes(nomes, extra = {}) {
+  const e = await api(`/api/equipes/${atual.id}/funcoes`, {method: 'PUT', body: {nomes, ...extra}});
+  Object.assign(atual, e); const i = equipes.findIndex(x => x.id === e.id); if (i >= 0) equipes[i] = {...equipes[i], ...e};
+  funcs = await api(`/api/equipes/${atual.id}/funcionarios`); semana = null;
+}
+function telaFuncoes() {
+  if (!atual) return ir('comecar');
+  const ed = podeEditar(), nomes = funcoesDaUnidade();
+  const qtd = n => funcs.filter(f => f.cargo === n).length;
+  $('#fnCorpo').innerHTML = `${ed ? `<form class="add-pessoa" id="fnForm"><input id="fnNome" placeholder="Nome da função (ex.: Caixa, Cozinha, Gerente)" maxlength="60" autocomplete="off" aria-label="Nome da nova função"><button class="btn sec">Adicionar</button></form>` : ''}
+    <ul class="lista fn-l">${nomes.map(n => `<li><div><b>${esc(n)}</b><small>${qtd(n) ? plural(qtd(n), 'colaborador', 'colaboradores') : 'Ninguém nesta função ainda'}</small></div>
+      ${ed ? `<span class="fn-acoes"><button type="button" class="btn-mini" data-fn-ren="${esc(n)}">Renomear</button><button type="button" class="btn-mini perigo" data-fn-del="${esc(n)}">Remover</button></span>` : ''}</li>`).join('') || '<li class="lista-vazia"><b>Nenhuma função ainda</b><span class="dica">Escreva a primeira no campo acima.</span></li>'}</ul>
+    ${funcs.some(f => !f.cargo) ? `<p class="dica" style="margin-top:12px">${plural(funcs.filter(f => !f.cargo).length, 'colaborador está', 'colaboradores estão')} sem função. Toque no nome em <button type="button" class="link" data-ir="colaboradores">Colaboradores</button> para escolher.</p>` : ''}`;
+  if (!ed) return;
+  $('#fnForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const n = $('#fnNome').value.trim(); if (!n) return $('#fnNome').focus();
+    if (nomes.some(x => x.toLowerCase() === n.toLowerCase())) return toast('Essa função já existe.');
+    try { await salvaFuncoes([...nomes, n]); toast(`Função ${n} criada.`); telaFuncoes(); $('#fnNome').focus(); } catch (err) { toast(err.message); }
+  };
+  $$('[data-fn-ren]').forEach(b => b.onclick = () => {
+    const de = b.dataset.fnRen;
+    folha(`<h2>Renomear função</h2><label for="fnNovo">Novo nome</label><input id="fnNovo" value="${esc(de)}" maxlength="60">
+      <p class="dica" style="margin-top:6px">${qtd(de) ? `${plural(qtd(de), 'colaborador passa', 'colaboradores passam')} a ter o nome novo.` : ''}</p><button class="btn cheio" id="fnSalva" style="margin-top:12px">Salvar</button>`);
+    $('#fnSalva').onclick = async () => {
+      const para = $('#fnNovo').value.trim(); if (!para) return;
+      try { await salvaFuncoes(nomes.map(x => x === de ? para : x), {renomear: {de, para}}); fechaFolha(); toast('Função renomeada.'); telaFuncoes(); } catch (err) { toast(err.message); }
+    };
+  });
+  $$('[data-fn-del]').forEach(b => b.onclick = async () => {
+    const n = b.dataset.fnDel;
+    if (qtd(n) && !confirm(`${plural(qtd(n), 'colaborador fica', 'colaboradores ficam')} sem função. Remover ${n}?`)) return;
+    try { await salvaFuncoes(nomes.filter(x => x !== n), {remover: n}); toast(`Função ${n} removida.`); telaFuncoes(); } catch (err) { toast(err.message); }
+  });
 }

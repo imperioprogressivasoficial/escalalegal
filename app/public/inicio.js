@@ -382,7 +382,7 @@ async function telaInicio() {
   v.innerHTML = `<div class="nf">
     <header class="nf-oi"><p>Olá, <b>${esc(nomeCurto(eu.nome))}</b></p><h1>${esc(conta.empresa || 'Sua empresa')}</h1>
       <p class="nf-data">${dataLonga(hojeIso())}${atual ? ` · ${esc(atual.nome)}` : ''}</p></header>
-    ${atual && p.unidades && !ehModoContador() ? '<section class="ini-hoje" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Escala de hoje</h2><p class="dica">Carregando…</p></section>' : ''}
+    ${atual && p.unidades && !ehModoContador() ? '<section class="ini-hoje" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Escala do mês</h2><p class="dica">Carregando…</p></section>' : ''}
     ${carrosselImg}${passo}
     ${fileira('fAula', 'Aulas', aulas, '<button class="nf-ver" data-ir="aula">Ver aulas</button>')}
     ${fileira('fMat', 'Seus materiais', mats, '<button class="nf-ver" data-ir="materiais">Ver todos</button>')}
@@ -390,26 +390,28 @@ async function telaInicio() {
   ligaCarrosselImg(); animaContadores(v);
   pintaHoje();
 }
-// Início: a escala de hoje da unidade aberta (quem trabalha, quem folga) e a semana em números, com atalho para a escala
+// Início: a escala do mês de todas as unidades (cada uma no próprio quadro), com atalho para a escala
 async function pintaHoje() {
   const el = $('#iniHoje'); if (!el || !atual) return;
-  let r; try { r = await api(`/api/equipes/${atual.id}/semana`); } catch { el.remove(); return; }
-  if (!$('#iniHoje')) return;
-  const e = r.escala, hoje = hojeIso(), d = (new Date(hoje + 'T12:00:00').getDay() + 6) % 7;
-  if (!e) { el.innerHTML = `<h2 id="tHoje">Escala de hoje</h2><p>A escala desta semana ainda não foi montada.</p><button class="btn" data-ir="escala">Abrir a escala</button>`; return; }
-  const sem = e.dados[r.semana] || [], fs = e.funcionarios || [];
-  const nomes = cod => fs.map((f, i) => ({ f, c: sem[i]?.[d] })).filter(x => cod(x.c));
-  const trab = nomes(c => c === 'T'), folga = nomes(c => c === 'F'), outros = nomes(c => c && !['T', 'F'].includes(c));
-  const chip = (x, cls) => `<li class="${cls}">${esc(nomeCurto(x.f.nome))}${x.f.horario ? `<small>${esc(x.f.horario)}</small>` : ''}</li>`;
-  const sig = { FE: 'férias', AT: 'atestado', FA: 'falta', AF: 'afastamento', FX: 'folga extra' };
-  const conta7 = [0, 1, 2, 3, 4, 5, 6].map(k => ({ k, n: sem.filter(l => l?.[k] === 'T').length, aberto: e.abertos?.[k] }));
-  const DS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-  el.innerHTML = `<header><h2 id="tHoje">Escala de hoje</h2><span>${esc(atual.nome)}</span></header>
-    ${e.abertos?.[d] ? `<div class="ih-grupos"><div><h3>Trabalham <b>${trab.length}</b></h3><ul class="ih-lista">${trab.map(x => chip(x, 't')).join('') || '<li class="vazio-ih">Ninguém</li>'}</ul></div>
-      <div><h3>Folgam <b>${folga.length + outros.length}</b></h3><ul class="ih-lista">${folga.map(x => chip(x, 'f')).join('')}${outros.map(x => `<li class="o">${esc(nomeCurto(x.f.nome))}<small>${sig[x.c] || x.c}</small></li>`).join('') || (folga.length ? '' : '<li class="vazio-ih">Ninguém</li>')}</ul></div></div>`
-      : '<p>A unidade não abre hoje.</p>'}
-    <ol class="ih-semana" aria-label="Quantos trabalham em cada dia desta semana">${conta7.map(x => `<li class="${x.k === d ? 'hj' : ''}"><span>${DS[x.k]}</span><b>${x.aberto ? x.n : '–'}</b></li>`).join('')}</ol>
-    <div class="ih-bts"><button class="btn" data-ir="escala">Ver o dia</button><button class="btn sec" data-ir="escala/semana">Ver a semana</button>${podeEditar() ? '<button class="btn sec" data-ir="escala/publicar">Mandar para a equipe</button>' : ''}</div>`;
+  const hoje = hojeIso(), ano = +hoje.slice(0, 4), mes = +hoje.slice(5, 7);
+  const nomeMes = MES[mes - 1];
+  const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
+  const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
+  const lista = [atual, ...equipes.filter(x => x.id !== atual.id)];
+  const blocos = [];
+  for (const u of lista) {
+    let q = null;
+    try { const ss = await carregaMes(ano, mes, u.id); if (ss.length) q = quadroMes(ss, ano, mes, ctxU(u)); } catch {}
+    blocos.push(`<div class="im-uni"><div class="im-cab"><h3>${esc(u.nome)}</h3><button type="button" class="btn-mini" data-im-un="${u.id}">Abrir</button></div>
+      ${q ? `<div class="cores-mes" style="${cores}">${htmlQuadroMes(q, false)}</div>` : '<p class="dica">A escala deste mês ainda não foi montada.</p>'}</div>`);
+    if (!$('#iniHoje')) return;
+  }
+  el.innerHTML = `<header><h2 id="tHoje">Escala de ${nomeMes}</h2><span>${lista.length > 1 ? plural(lista.length, 'unidade', 'unidades') : esc(atual.nome)}</span></header>
+    ${blocos.join('')}
+    <p class="legenda"><span><i style="background:${cT}"></i>Trabalha</span><span><i style="background:${cF}"></i>Folga</span><span><i class="c-M"></i>Ausência</span></p>
+    <div class="ih-bts"><button class="btn" data-ir="escala/mes">Ver a escala</button>${podeEditar() ? '<button class="btn sec" data-ir="escala/publicar">Enviar escala</button>' : ''}</div>`;
+  $$('#iniHoje [data-im-un]').forEach(b => b.onclick = async () => { const id = +b.dataset.imUn; if (id !== atual.id) await trocaUnidade(id); ir('escala/mes'); });
+  $$('#iniHoje .tab-mes').forEach(t => { const r = t.closest('.rolagem'), alvo = t.querySelector('th.hoje'); if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 40); });
 }
 // escala mandada para a equipe (qualquer saída: WhatsApp, PDF, Excel, link...) marca o passo do progresso
 let enviadaMarcada = false;
@@ -424,12 +426,12 @@ window.marcaEnviada = () => {
 function itensMenu() {
   const mc = ehModoContador(), cont = conta.papel === 'contador', dono = conta.papel === 'dono', ed = podeEditar();
   // grupo: [rota principal, título, subitens [[rota, título]]]. Os subitens abrem embaixo do item (sanfona), no computador e no celular.
-  const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/agenda', 'Agenda'], ['escala/pessoa', 'Por colaborador'], ['escala/mes', 'Mês'],
-    ...(ed ? [['escala/publicar', 'Publicar e compartilhar']] : [])]];
-  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Lista de colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/banco', 'Banco de horas']]];
+  const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/mes', 'Mês'],
+    ...(ed ? [['escala/publicar', 'Enviar escala']] : [])]];
+  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ['colaboradores/banco', 'Banco de horas']]];
   const fech = ['fechamento', 'Fechamento', [['fechamento', 'Fechar competência'], ...(dono ? [['fechamento/contabilidade', 'Acesso da contabilidade']] : [])]];
   const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(!mc ? [['setores', 'Setores']] : []), ...(dono ? [['empresa', 'Dados da empresa']] : []),
-    ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta'], ['instalar', 'Tela inicial']]];
+    ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta']]];
   const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, escala, colab] : [['inicio', 'Início'], escala, colab, fech];
   const recursos = [['aula', 'Aulas'], ['materiais', 'Seus materiais']];
   // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
@@ -458,6 +460,8 @@ const menuRecolhido = () => !celular.matches && ler('menuRecolhido') === '1';
 function aplicaRecolhido() {
   const r = menuRecolhido();
   document.body.classList.toggle('menu-recolhido', r);
+  // o nome do item só aparece como dica quando o menu está recolhido (aberto, o texto já está ali)
+  $$('#lateral [data-tip]').forEach(x => r ? x.title = x.dataset.tip : x.removeAttribute('title'));
   const b = $('#lateral [data-recolher]');
   if (b) { b.setAttribute('aria-expanded', String(!r)); b.title = r ? 'Abrir menu' : ''; const t = b.querySelector('.lat-txt'); if (t) t.textContent = r ? 'Abrir menu' : 'Recolher menu'; }
 }
@@ -468,21 +472,21 @@ function pintaLateral() {
   const sub = ([r, t]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}</button>`;
   const item = x => {
     const [r, t, subs] = x;
-    if (!Array.isArray(subs)) return `<button type="button" class="lat-item" data-ir="${r}" data-lat="${r}" title="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span></button>`;
+    if (!Array.isArray(subs)) return `<button type="button" class="lat-item" data-ir="${r}" data-lat="${r}" data-tip="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span></button>`;
     const aberto = abertos.has(r);
     return `<div class="lat-grupo ${aberto ? 'aberto' : ''}" data-grupo="${r}">
-      <button type="button" class="lat-item lat-g" data-lat="${r}" aria-expanded="${aberto}" aria-controls="lg-${r}" title="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span><i class="lat-chev" aria-hidden="true"></i></button>
+      <button type="button" class="lat-item lat-g" data-lat="${r}" aria-expanded="${aberto}" aria-controls="lg-${r}" data-tip="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span><i class="lat-chev" aria-hidden="true"></i></button>
       <div class="lat-sub" id="lg-${r}" role="group" aria-label="${t}" ${aberto ? '' : 'inert'}><div class="lat-sub-in">${subs.map(sub).join('')}</div></div></div>`;
   };
-  el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"><small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + PAPEL[conta.papel].toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
+  el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"><small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + (PAPEL[conta.papel] || 'gestor').toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
       <button type="button" class="gav-x so-gaveta" data-fecha-gaveta aria-label="Fechar o menu">×</button></div>
     <div class="lat-busca so-gaveta">${htmlBusca('gav')}</div>
     <nav aria-label="Seções">${principal.map(item).join('')}
       <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}
       ${meu ? `<p class="lat-sec">Sua conta</p>${item(meu)}` : ''}</nav>
-    <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ajuda title="Central de ajuda">${icoMenu('ajuda')}<span class="lat-txt">Central de ajuda</span></button></nav>
+    <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ajuda data-tip="Central de ajuda">${icoMenu('ajuda')}<span class="lat-txt">Central de ajuda</span></button></nav>
       <button type="button" class="lat-item lat-recolher" data-recolher aria-controls="lateral">${icoMenu('recolher')}<span class="lat-txt">Recolher menu</span></button>
-      <button type="button" class="lat-item lat-sair-btn" data-sair title="Sair do app">${icoMenu('sair')}<span class="lat-txt">Sair do app</span></button></div>`;
+      <button type="button" class="lat-item lat-sair-btn" data-sair data-tip="Sair do app">${icoMenu('sair')}<span class="lat-txt">Sair do app</span></button></div>`;
   aplicaRecolhido();
 }
 function abreGrupo(g, abrir, salvar = true) {
@@ -810,9 +814,10 @@ document.addEventListener('DOMContentLoaded', () => {
 // Procura nas telas do menu e em palavras que o cliente usa ("férias", "pdf", "senha", "renovar"...).
 const BUSCA_EXTRA = [
   ['colaboradores/ausencias', 'Ausências e férias', 'ferias atestado falta afastamento licenca folga extra'],
+  ['colaboradores/funcoes', 'Funções', 'funcao funcoes cargo cargos caixa gerente cozinha cadastrar funcao'],
   ['colaboradores/banco', 'Banco de horas', 'banco de horas hora extra compensar compensacao saldo credito atraso'],
   ['escala', 'Trocar uma folga', 'trocar folga mudar folga ajustar escala dia'],
-  ['escala/publicar', 'Publicar e compartilhar', 'imprimir pdf whatsapp imagem excel planilha csv link da equipe compartilhar baixar'],
+  ['escala/publicar', 'Enviar escala', 'imprimir pdf whatsapp imagem excel planilha csv link da equipe compartilhar baixar'],
   ['conta', 'Minha conta', 'senha email e-mail foto nome'],
   ['empresa', 'Dados da empresa', 'logo cores cnpj razao social endereco'],
   ['funcionamento', 'Funcionamento', 'feriado horario abre fecha dias minimo cobertura domingo'],
@@ -820,7 +825,6 @@ const BUSCA_EXTRA = [
   ['plano', 'Meu plano', 'pagamento fatura renovar anual mensal plano vencimento historico compra extras'],
   ['materiais', 'Seus materiais', 'plaquinha plaquinhas kit rh calculadora modelos'],
   ['aula', 'Aulas', 'aula video lei 5x2 6x1 curso'],
-  ['instalar', 'Tela inicial', 'instalar app atalho celular android'],
   ['unidades', 'Unidades e empresas', 'nova unidade filial loja outra empresa trocar empresa'],
   ['indique', 'Indicar para empresários', 'indicar indicacao link amigo'],
 ];

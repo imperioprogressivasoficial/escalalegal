@@ -1600,6 +1600,140 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 .ih-semana li.hj{border-color:var(--azul);background:var(--azul-claro)}
 .ih-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 #v-inicio .ih-bts .btn{min-height:44px;padding:10px 16px;font-size:.95rem}
+/* ===== lote 12/12: conteúdo encostado no menu, modos da escala, fotinhas, agenda, funções ===== */
+@media(min-width:1024px){
+  body:not(.modo-foco) #telaApp main{padding:24px 28px 40px}
+  body:not(.modo-foco) #telaApp main>.vista{max-width:1080px;margin:0}
+  body:not(.modo-foco) #telaApp main.larga>.vista{max-width:1400px}
+}
+/* período (Dia/Semana/Mês) + jeito de ver (Quadro/Por colaborador/Agenda) */
+#escModos.esc-modos{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:none;padding:0;border-radius:0;margin-bottom:14px}
+.esc-per,.esc-ver{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--linha2)}
+.esc-ver{align-items:center}
+.esc-ver>span{padding:0 8px 0 10px;color:var(--mut);font-weight:700;font-size:.8rem}
+#escModos .esc-per button,#escModos .esc-ver button{flex:0 0 auto;min-height:40px;padding:0 14px;border:0;background:none;border-radius:9px;font-weight:700;font-size:.875rem;color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#escModos .esc-ver button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#escModos button.on{background:var(--sup);color:var(--tinta);box-shadow:0 1px 3px rgba(7,29,65,.18)}
+:root[data-tema="escuro"] #escModos button.on{background:var(--azul);color:#fff}
+@media(prefers-color-scheme:dark){:root[data-tema="auto"] #escModos button.on{background:var(--azul);color:#fff}}
+@media(max-width:620px){#escModos .esc-per,#escModos .esc-ver{flex:1 1 100%}#escModos .esc-per button,#escModos .esc-ver button{flex:1 1 0;justify-content:center;padding:0 6px;font-size:.8125rem}.esc-ver>span{display:none}#escModos .esc-ver button svg{display:none}}
+/* fotinha com as iniciais */
+.avc{--h:210;flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:hsl(var(--h) 65% 90%);color:hsl(var(--h) 55% 28%);font:800 .8rem/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+.avc.pq{width:28px;height:28px;font-size:.68rem}
+.avc.mi{width:20px;height:20px;font-size:.55rem}
+:root[data-tema="escuro"] .avc{background:hsl(var(--h) 40% 26%);color:hsl(var(--h) 80% 86%)}
+@media(prefers-color-scheme:dark){:root[data-tema="auto"] .avc{background:hsl(var(--h) 40% 26%);color:hsl(var(--h) 80% 86%)}}
+.nm-av{display:inline-flex;align-items:center;gap:8px}
+.nm-av .avc{width:26px;height:26px;font-size:.62rem}
+button.nm-av.lk{border:0;background:var(--sup2);border-radius:999px;padding:3px 10px 3px 3px;font:600 .875rem var(--corpo);color:var(--tinta);cursor:pointer;margin:0 6px 6px 0}
+/* Dia › Por colaborador */
+.vp-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.vp-lista button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:var(--sup);border:1px solid var(--linha);border-radius:14px;padding:10px 14px;cursor:pointer;color:var(--tinta);font:inherit}
+.vp-lista button:hover{border-color:var(--azul)}
+.vp-nome{flex:1;min-width:0}.vp-nome b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vp-nome small{color:var(--mut);font-size:.8rem}
+.vp-st{flex:none;border-radius:999px;padding:4px 10px;font-weight:700;font-size:.78rem}
+.vp-st.st-T{background:var(--azul-claro);color:var(--azul-tx)}
+.vp-st.st-F{background:var(--amarelo-claro);color:var(--amarelo-tx)}
+.vp-st.st-A{background:var(--roxo-claro);color:var(--roxo-tx)}
+.vp-st.st-X{background:var(--cinza);color:var(--mut)}
+.vp-h{flex:none;min-width:86px;text-align:right;font-variant-numeric:tabular-nums;color:var(--texto);font-size:.85rem;font-weight:600}
+/* Dia › Agenda (linha do tempo) */
+.gt{padding:14px 16px;overflow-x:auto}
+.gt-eixo,.gt-lin{display:grid;grid-template-columns:190px minmax(420px,1fr);align-items:center;gap:12px}
+.gt-eixo>div{position:relative;height:20px}
+.gt-eixo i{position:absolute;transform:translateX(-50%);font-style:normal;font-size:.72rem;font-weight:700;color:var(--mut)}
+.gt-lin{width:100%;border:0;background:none;padding:6px 0;cursor:pointer;text-align:left;font:inherit;color:var(--tinta);border-top:1px solid var(--linha2)}
+.gt-lin:hover .gt-trilho em{filter:brightness(1.06)}
+.gt-quem{display:flex;align-items:center;gap:10px;min-width:0}.gt-quem b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92rem}
+.gt-trilho{position:relative;height:34px;background:var(--sup2);border-radius:8px}
+.gt-trilho i{position:absolute;top:0;bottom:0;width:1px;background:var(--linha2)}
+.gt-trilho em{position:absolute;top:4px;bottom:4px;border-radius:7px;background:var(--azul);color:#fff;font:700 .78rem/26px var(--corpo);font-style:normal;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt-trilho em.aus{background:var(--roxo-claro);color:var(--roxo-tx)}
+.gt-folga{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--linha2);font-size:.9rem}
+.gt-folga>b{margin-right:8px}
+/* Semana › Agenda */
+.agl{display:grid;gap:8px}
+.agl-lin{display:grid;grid-template-columns:64px 1fr;gap:12px;background:var(--sup);border:1px solid var(--linha);border-radius:14px;padding:12px}
+.agl-lin.fechado{opacity:.65}
+.agl-dia{text-align:center;border-radius:10px;padding:6px 0;align-self:start;background:var(--sup2)}
+.agl-dia small{display:block;font-size:.72rem;font-weight:700;color:var(--mut);text-transform:uppercase}
+.agl-dia b{font:800 1.4rem/1.1 var(--display);color:var(--tinta)}
+.agl-dia.hoje{background:var(--azul);}.agl-dia.hoje small,.agl-dia.hoje b{color:#fff}
+.agl-cont{min-width:0}
+.agl-trab{display:flex;flex-wrap:wrap;gap:6px}
+.agl-p{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--linha);background:var(--azul-claro);border-radius:12px;padding:5px 12px 5px 5px;cursor:pointer;text-align:left;font:inherit;color:var(--tinta)}
+.agl-p:hover{border-color:var(--azul)}
+.agl-p b{display:block;font-size:.86rem;line-height:1.2}.agl-p small{font-size:.74rem;color:var(--azul-tx);font-weight:700;font-variant-numeric:tabular-nums}
+.agl-folga{margin:8px 0 0;font-size:.85rem;color:var(--texto);display:flex;flex-wrap:wrap;gap:4px 16px}
+.agl-fer{margin:0 0 6px;font-size:.8rem;font-weight:700;color:var(--vermelho-tx)}
+.agl-vazio{margin:6px 0;color:var(--mut);font-size:.9rem}
+/* Mês › Por colaborador */
+.mp-grade{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.mp{padding:14px}
+.mp-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}.mp-top b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mp-top span{font-size:.78rem;color:var(--mut);font-weight:700}
+.mp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.mp-cal small{text-align:center;font-size:.68rem;font-weight:700;color:var(--mut)}
+.mp-cal i,.legenda i[class^="mc-"]{font-style:normal;text-align:center;font-size:.74rem;font-weight:700;border-radius:6px;padding:5px 0;font-variant-numeric:tabular-nums}
+.mc-T{background:var(--mes-t,var(--azul-claro));color:var(--mes-t-tx,var(--azul-tx))}
+.mc-F{background:var(--mes-f,var(--amarelo));color:var(--mes-f-tx,#071d41)}
+.mc-A{background:var(--roxo-claro);color:var(--roxo-tx)}
+.mc-x{background:var(--cinza);color:var(--mut)}
+.mc-n{color:var(--mut)}
+.mp-cal i.hoje{outline:2px solid var(--tinta);outline-offset:-2px}
+.legenda i[class^="mc-"]{display:inline-block;width:12px;height:12px;padding:0;border-radius:3px;border:1px solid var(--linha)}
+/* Mês › Agenda (calendário) */
+.ma{padding:0;overflow:hidden}
+.ma-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.ma-cab{padding:8px;font-size:.75rem;font-weight:700;color:var(--mut);text-transform:uppercase;background:var(--sup2);border-bottom:1px solid var(--linha)}
+.ma-d{min-height:104px;padding:6px 7px;border-right:1px solid var(--linha2);border-bottom:1px solid var(--linha2);display:flex;flex-direction:column;gap:3px;min-width:0}
+.ma-d:nth-child(7n){border-right:0}
+.ma-d>b{font:800 .95rem var(--display);color:var(--tinta)}
+.ma-d.hoje>b{background:var(--azul);color:#fff;border-radius:999px;width:26px;height:26px;display:grid;place-items:center;font-size:.85rem}
+.ma-d.vazio{background:var(--sup2)}
+.ma-d.fech{background:var(--cinza)}
+.ma-d em{font-style:normal;font-size:.7rem;font-weight:700;color:var(--vermelho-tx);line-height:1.2}
+.ma-t{font-size:.7rem;color:var(--mut);font-weight:600}
+.ma-p{display:flex;align-items:center;gap:5px;background:var(--amarelo-claro);color:var(--amarelo-tx);border-radius:6px;padding:2px 6px 2px 2px;font-size:.74rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ma-p.aus{background:var(--roxo-claro);color:var(--roxo-tx)}
+.ma-f{font-size:.75rem;color:var(--mut);font-weight:700}
+@media(max-width:620px){.ma-d{min-height:70px;padding:4px}.ma-p{font-size:0;padding:2px}.ma-p .avc{font-size:.55rem}.ma-t{font-size:.62rem}.ma-cab{padding:6px 2px;text-align:center;font-size:.66rem}}
+/* Colaboradores › Funções */
+.fn-l{list-style:none;margin:0;padding:0;background:var(--sup);border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.fn-l li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--linha2)}
+.fn-l li:first-child{border-top:0}
+.fn-l li>div b{display:block}.fn-l li>div small{color:var(--mut);font-size:.82rem}
+.fn-acoes{display:flex;gap:6px}
+.btn-mini.perigo{color:var(--vermelho-tx)}.btn-mini.perigo:hover{background:var(--vermelho);color:#fff;border-color:var(--vermelho)}
+:root[data-tema="escuro"] .btn-mini{background:var(--sup)}
+/* Enviar escala › individual */
+.ind-lista{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:55vh;overflow-y:auto}
+.ind-lista button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:8px 12px;cursor:pointer;font:inherit;color:var(--tinta)}
+.ind-lista button:hover{border-color:var(--azul)}
+.ind-lista button span{flex:1;min-width:0}.ind-lista button small{display:block;color:var(--mut);font-size:.8rem}
+.ind-txt{white-space:pre-wrap;background:var(--sup2);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;font:500 .88rem/1.5 var(--corpo);color:var(--tinta);max-height:42vh;overflow-y:auto;margin:10px 0}
+/* Início: escala do mês de todas as unidades */
+.im-uni{margin-top:16px}
+.im-uni+.im-uni{border-top:1px solid var(--linha2);padding-top:14px}
+.im-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.im-cab h3{margin:0;font-size:1rem}
+.ini-hoje .cores-mes{overflow-x:auto}
+body.ini-escuro #v-inicio .ini-hoje{color:var(--tinta)}
+
+.ini-hoje>.im-uni,.ini-hoje>div.cores-mes{display:block}
+.ini-hoje>p.legenda{font:500 .82rem var(--corpo);text-transform:none;letter-spacing:0;color:var(--mut);margin:12px 0 0}
+.ini-hoje>p.legenda span{font-size:.82rem}
+
+.tiles .tile.tile-larga{grid-column:1/-1}
+#v-plano .pl-opcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0 10px}
+#v-plano .pl-op{display:grid;gap:2px;border:1.5px solid var(--linha);border-radius:14px;padding:14px 16px;text-decoration:none;color:var(--tinta);background:var(--sup)}
+#v-plano .pl-op:hover{border-color:var(--azul)}
+#v-plano .pl-op small{font-weight:700;color:var(--mut);font-size:.82rem}
+#v-plano .pl-op b{font:800 1.5rem/1.15 var(--display)}
+#v-plano .pl-op span{font-size:.86rem;color:var(--texto)}
+#v-plano .pl-op.destaque{border-color:var(--verde);background:var(--verde-claro)}
+#v-plano .pl-op.destaque span{color:var(--verde-tx);font-weight:700}
+#v-plano .pl-card:empty{display:none}
+@media(max-width:620px){.ma-tx{display:none}.gt{padding:10px}.gt-eixo,.gt-lin{grid-template-columns:96px minmax(260px,1fr);gap:8px}.gt-quem .avc{display:none}}
 </style>
 </head>
 <body>
@@ -1737,6 +1871,12 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
     </section>
 
     <!-- férias e faltas -->
+    <section class="vista hide" id="v-funcoes">
+      <div class="abas" data-abas="colaboradores"></div>
+      <h1>Funções</h1>
+      <p class="sub">As funções da unidade, como Caixa, Cozinha ou Gerente. Depois é só escolher a função de cada colaborador.</p>
+      <div id="fnCorpo"></div>
+    </section>
     <section class="vista hide" id="v-banco">
       <div class="abas" data-abas="colaboradores"></div>
       <h1>Banco de horas</h1>
@@ -1927,14 +2067,14 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 <script src="/scheduler.js?v=43"></script>
 <script src="/cadastro.js?v=36"></script>
 <script src="/ooxml.js?v=37"></script>
-<script src="/exportar.js?v=48"></script>
+<script src="/exportar.js?v=49"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=37"></script>
 <script src="/atualizando.js?v=1"></script>
-<script src="/inicio.js?v=103"></script>
+<script src="/inicio.js?v=104"></script>
 <script src="/materiais-personalizados.js?v=4"></script>
 <script src="/extras-materiais.js?v=40"></script>
-<script src="/app.js?v=72"></script>
+<script src="/app.js?v=73"></script>
 <script src="/suporte.js?v=7" defer></script>
 </body>
 </html>

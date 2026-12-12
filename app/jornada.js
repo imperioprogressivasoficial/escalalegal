@@ -24,7 +24,7 @@ const PASSOS = {
   cadastro: { tit: 'Completar o cadastro da empresa', txt: 'Nome, CNPJ e endereço. Leva 2 minutos e aparece no fechamento.', btn: 'Completar cadastro', ir: 'cadastro', tela: 'cadastro' },
   gerar: { tit: 'Gerar escala', txt: 'Dias de funcionamento, funções e quantidade de colaboradores. A escala é gerada dentro da lei.', btn: 'Gerar escala', ir: 'comecar', tela: 'comecar' },
   colaboradores: { tit: 'Cadastrar colaboradores', txt: 'Com os colaboradores cadastrados, a escala é gerada na hora.', btn: 'Cadastrar colaboradores', ir: 'colaboradores', tela: 'colaboradores' },
-  publicar: { tit: 'Publicar escala', txt: 'Compartilhe com a equipe por WhatsApp, link, PDF ou impressão.', btn: 'Publicar escala', ir: 'escala/publicar', tela: 'escala' },
+  publicar: { tit: 'Enviar escala', txt: 'Compartilhe com a equipe por WhatsApp, link, PDF ou impressão.', btn: 'Enviar escala', ir: 'escala/publicar', tela: 'escala' },
   identificar: { tit: 'Identificar colaboradores', txt: 'Substitua "Caixa 1", "Caixa 2" pelo nome de cada colaborador.', btn: 'Identificar colaboradores', ir: 'colaboradores', tela: 'colaboradores' },
   contabilidade: { tit: 'Liberar acesso da contabilidade', txt: 'A contabilidade acompanha a escala e recebe o fechamento, sem custo adicional.', btn: 'Liberar acesso', ir: 'fechamento/contabilidade', tela: 'fechamento/contabilidade' },
   sexo: { tit: 'Informar o sexo dos colaboradores', txt: 'A lei pede um domingo de folga a cada 15 dias para as mulheres. Informe em cada colaborador.', btn: 'Informar agora', ir: 'colaboradores', tela: 'colaboradores' },

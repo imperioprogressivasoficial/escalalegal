@@ -187,6 +187,22 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     auditar(req, `Criou a unidade ${e.nome}`);
     res.json(rows[0]);
   }));
+  // Colaboradores › Funções: a lista de funções da unidade; renomear muda a função de quem já tem, remover deixa a pessoa sem função
+  app.put('/api/equipes/:id/funcoes', LE, minhaEquipe, erro(async (req, res) => {
+    const b = req.body || {}, antes = Array.isArray(req.equipe.funcoes) ? req.equipe.funcoes : [];
+    const nomes = [...new Set((Array.isArray(b.nomes) ? b.nomes : []).map(n => limpa(n, 60)).filter(Boolean))].slice(0, 30);
+    const de = limpa(b.renomear?.de, 60), para = limpa(b.renomear?.para, 60);
+    // mantém jornada e folgas já combinadas de cada função (renomeada leva junto)
+    const funcoes = nomes.map(n => ({ ...(antes.find(f => f.nome === n) || (de && n === para && antes.find(f => f.nome === de)) || { n: 0 }), nome: n }));
+    const e = validaEquipe({ ...req.equipe, funcoes });
+    await q('update equipes set funcoes=$1 where id=$2', [JSON.stringify(e.funcoes), req.equipe.id]);
+    if (de && para && de !== para) await q('update funcionarios set cargo=$1 where equipe_id=$2 and cargo=$3', [para, req.equipe.id, de]);
+    const removida = limpa(b.remover, 60);
+    if (removida) await q("update funcionarios set cargo='' where equipe_id=$1 and cargo=$2", [req.equipe.id, removida]);
+    auditar(req, de && para ? `Renomeou a função ${de} para ${para}` : removida ? `Removeu a função ${removida}` : 'Alterou as funções da unidade');
+    const { rows } = await q('select * from equipes where id=$1', [req.equipe.id]);
+    res.json(rows[0]);
+  }));
   app.put('/api/equipes/:id', LE, minhaEquipe, erro(async (req, res) => {
     const e = validaEquipe({ ...req.equipe, ...req.body });
     const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9, funcoes=$10 where id=$11 returning *',
