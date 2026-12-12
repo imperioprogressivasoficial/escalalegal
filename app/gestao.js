@@ -220,7 +220,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     fds_alterna: !ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1 || f.fds_alterna === '0' || f.fds_alterna === '1') ? +f.fds_alterna : null,
   });
   app.get('/api/equipes/:id/funcionarios', L, minhaEquipe, erro(async (req, res) => {
-    const { rows } = await q('select * from funcionarios where equipe_id=$1 and ativo order by nome', [req.equipe.id]);
+    const { rows } = await q('select * from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [req.equipe.id]);
     res.json(rows);
   }));
   app.get('/api/funcionarios', L, erro(async (req, res) => {
@@ -240,6 +240,27 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     auditar(req, `Cadastrou ${rows.length === 1 ? rows[0].nome : rows.length + ' funcionários'} em ${req.equipe.nome}`);
     res.json(rows);
   }));
+  // põe as linhas das escalas da unidade na ordem do cadastro (por último, depois o nome). Não refaz nada:
+  // permuta funcionarios, as linhas de dados e o índice dos ajustes; trocas à mão (overrides) são por id.
+  async function reordenarEscalas(equipeId) {
+    const { rows: ordem } = await q('select id from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [equipeId]);
+    const pos = new Map(ordem.map((r, i) => [r.id, i]));
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const { rows } = await client.query('select id, funcionarios, dados, ajustes from escalas where equipe_id=$1 for update', [equipeId]);
+      for (const e of rows) {
+        const fs = Array.isArray(e.funcionarios) ? e.funcionarios : [];
+        const idx = fs.map((_, i) => i).sort((a, b) => (pos.get(fs[a]?.id) ?? 1e6 + a) - (pos.get(fs[b]?.id) ?? 1e6 + b));
+        if (idx.every((v, i) => v === i)) continue;
+        const novoDe = new Map(idx.map((v, i) => [v, i]));
+        const dados = (e.dados || []).map(sem => idx.map(i => sem[i]));
+        const ajustes = (Array.isArray(e.ajustes) ? e.ajustes : []).map(a => Number.isInteger(a.funcionario) && novoDe.has(a.funcionario) ? { ...a, funcionario: novoDe.get(a.funcionario) } : a);
+        await client.query('update escalas set funcionarios=$1, dados=$2, ajustes=$3 where id=$4', [JSON.stringify(idx.map(i => fs[i])), JSON.stringify(dados), JSON.stringify(ajustes), e.id]);
+      }
+      await client.query('commit');
+    } catch (err) { await client.query('rollback').catch(() => {}); throw err; } finally { client.release(); }
+  }
   app.put('/api/funcionarios/:fid', LE, erro(async (req, res) => {
     const b = req.body || {};
     if (!limpa(b.nome)) return res.status(400).json({ erro: 'Informe o nome do funcionário.' });
@@ -248,10 +269,10 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const f = dadosFunc(b);
     // folga fixa e folga preferida nunca dividem o mesmo dia: ao mudar uma, limpa o dia na outra.
     // Se o pedido só traz uma delas, usa o valor atual da outra (lido do banco) para filtrar.
-    const { rows: atuais } = await q(`select folga_fixa, folga_pref from funcionarios f join equipes e on e.id=f.equipe_id
+    const { rows: atuais } = await q(`select f.folga_fixa, f.folga_pref, f.por_ultimo, f.nome from funcionarios f join equipes e on e.id=f.equipe_id
       where f.id=$1 and e.usuario_id=$2`, [+req.params.fid || 0, req.conta.id]);
     if (!atuais[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
-    const fixaAtual = fixos(atuais[0].folga_fixa), prefAtual = fixosDias(atuais[0].folga_pref);
+    const fixaAtual = fixos(atuais[0].folga_fixa), prefAtual = fixosDias(atuais[0].folga_pref), porUltimoAntes = !!atuais[0].por_ultimo, nomeAntes = atuais[0].nome;
     if ('folga_fixa' in b) f.folga_pref = ('folga_pref' in b ? f.folga_pref : prefAtual).filter(d => !f.folga_fixa.includes(d));
     else if ('folga_pref' in b) f.folga_pref = f.folga_pref.filter(d => !fixaAtual.includes(d));
     else f.folga_pref = prefAtual.filter(d => !fixaAtual.includes(d));
@@ -262,13 +283,16 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       intervalo_min=case when $17 then $18::int else f.intervalo_min end,
       folga_pref=case when $19 then $20::jsonb else f.folga_pref end, dias_semana=case when $21 then $22::int else f.dias_semana end,
       cpf=case when $23 then $24 else f.cpf end, salario_mensal=case when $25 then $26::numeric else f.salario_mensal end,
-      fds_alterna=case when $27 then $28::smallint when $14 and $15 <> '5x2' then null else f.fds_alterna end
+      fds_alterna=case when $27 then $28::smallint when $14 and $15 <> '5x2' then null else f.fds_alterna end,
+      por_ultimo=case when $29 then $30 else f.por_ultimo end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
       'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
-      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna]);
+      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    // por último / nome novo: a ordem das escalas já salvas acompanha (só troca a posição das linhas, as folgas não mudam)
+    if (('por_ultimo' in b && !!b.por_ultimo !== porUltimoAntes) || f.nome !== nomeAntes) await reordenarEscalas(rows[0].equipe_id);
     auditar(req, `Editou o cadastro de ${f.nome}`);
     res.json(rows[0]);
   }));
@@ -294,7 +318,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // não emendar domingos trabalhados com a escala que já existe)
   async function gerarParaEquipe(req, equipe, inicio, semanas, domingoLivre) {
     const sets = await setores.daEquipe(equipe.id);
-    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, fds_alterna from funcionarios where equipe_id=$1 and ativo order by nome`, [equipe.id]);
+    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, fds_alterna from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome`, [equipe.id]);
     if (!fs.length) { const e = new Error('Cadastre pelo menos uma pessoa antes de gerar a escala.'); e.status = 400; throw e; }
     const travado = await mesFechadoEntre(req.conta.id, inicio, somaDias(inicio, semanas * 7 - 1));
     if (travado) { const e = new Error(erroFechado(travado)); e.status = 409; throw e; }
@@ -377,8 +401,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const semAtual = escala ? escala.dados[diasEntre(escala.inicio, seg) / 7] || [] : [];
     const comP = semAtual.some(l => l.includes('P'));
     const ferDatas = new Set(escala?.feriados || []);
-    const era5x2 = !!(escala && INICIO && dom < INICIO && semAtual.some((l, f) => !ehCiclo(escala.funcionarios[f]?.regime)
-      && l.filter((c, d) => c === 'F' && escala.abertos[d] && !ferDatas.has(somaDias(seg, d))).length >= 2));
+    // semana toda antes da lei montada em 5x2: todo mundo com 2 dias de descanso (folga ou dia em que a unidade fecha, fora feriado).
+    // É refeita em 6x1, inclusive a semana em curso (pedido de cliente: o mês de dezembro inteiro certo até o dia 15).
+    const doCiclo = f => !ehCiclo(escala.funcionarios[f]?.regime);
+    const descansos = l => l.filter((c, d) => (c === 'F' || !escala.abertos[d]) && !ferDatas.has(somaDias(seg, d))).length;
+    const era5x2 = !!(escala && INICIO && dom < INICIO && semAtual.some((l, f) => doCiclo(f)) && semAtual.every((l, f) => !doCiclo(f) || descansos(l) >= 2));
     const semPre = comP || era5x2;
     const podeMontar = req.conta.papel !== 'contador' && req.conta.liberado && fs.length > 0;
     const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -423,7 +450,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         montada = true;
       }
       catch (e) { if (!e.status) throw e; avisoRefazer = e.message; }
-    } else if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && (seg > hoje || comP))) && seg <= somaDias(hoje, 26 * 7)) {
+    } else if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && (seg > hoje || comP || era5x2))) && seg <= somaDias(hoje, 26 * 7)) {
       try { escala = await gerarParaEquipe(req, eq, seg, 4); montada = true; }
       catch (e) { if (!e.status) throw e; avisoRefazer = e.message; }
     }
@@ -958,7 +985,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const e = rows[0];
     if (!e) return null;
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
-    const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by nome', [e.id]);
+    const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = { ...(await ctxDe(e.usuario_id)), config: configFeriados(e.feriados_config, e.abertos) };
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });

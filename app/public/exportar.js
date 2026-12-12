@@ -24,18 +24,20 @@ const fimSemana = w => soma(w.inicio, 6);
 // escala ('T', 'F', ...), 'X' no dia em que a unidade fecha e null no dia sem
 // escala carregada (antes da primeira ou depois da última semana carregada).
 // Quem entra ou sai no meio do mês aparece na grade: os dias de fora ficam em branco.
-function quadroMes(sems, ano, mes) {
+// ctx: feriados da unidade do quadro (no quadro de todas, cada unidade tem os seus; padrão: a unidade aberta)
+function quadroMes(sems, ano, mes, ctx = ctxU()) {
   const ndias = new Date(ano, mes, 0).getDate(); // mes 1..12
   const funcs = [];
   const pos = new Map();
-  for (const w of sems) for (const f of w.funcionarios) if (!pos.has(f.id)) { pos.set(f.id, funcs.length); funcs.push(f); }
+  // ordem da semana mais nova (a do cadastro de agora); quem só aparece em semanas antigas vem depois
+  for (const w of [...sems].reverse()) for (const f of w.funcionarios) if (!pos.has(f.id)) { pos.set(f.id, funcs.length); funcs.push(f); }
   const dias = [];
   for (let d = 1; d <= ndias; d++) {
     const data = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const w = sems.find(x => data >= x.inicio && data <= fimSemana(x)) || null;
     let dia = -1;
     if (w) for (let k = 0; k < 7; k++) if (soma(w.inicio, k) === data) { dia = k; break; }
-    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctxU()) || null, ferFechado: Escala.feriadoFechado(data, ctxU()), minimo: w ? (w.minimo[dia] || 0) : 0});
+    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctx) || null, ferFechado: Escala.feriadoFechado(data, ctx), minimo: w ? (w.minimo[dia] || 0) : 0});
   }
   const linhas = funcs.map(() => dias.map(() => null));
   for (const w of sems) w.funcionarios.forEach((f, fi) => {

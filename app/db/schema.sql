@@ -339,6 +339,8 @@ alter table funcionarios add column if not exists regime text not null default '
 alter table funcionarios add column if not exists plantao_inicio date;
 -- fim de semana revezado: 0 = folga no sábado nas semanas pares (desde 01/01/2024), 1 = no domingo; null = a escala decide
 alter table funcionarios add column if not exists fds_alterna smallint;
+-- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros
+alter table funcionarios add column if not exists por_ultimo boolean not null default false;
 
 -- cor da marca da empresa (#rrggbb): pinta a escala na imagem, no PDF e na impressão
 alter table empresa_config add column if not exists cor_marca text;

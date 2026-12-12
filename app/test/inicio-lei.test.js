@@ -33,8 +33,12 @@ test('escala só aparece a partir do início da lei', { skip: pular }, async t =
   // semana em que a lei começa: 5x2 (2 folgas), sem dia escondido
   const s1 = (await chama(`/api/equipes/${eq.id}/semana?data=${prox}`, { cookie: c })).json;
   for (const l of s1.escala.dados[s1.semana]) { assert.equal(l.filter(x => x === 'F').length, 2); assert.ok(l.every(x => x === 'T' || x === 'F')); }
-  // escala antiga da semana de antes, feita em 5x2: a semana em curso não muda sozinha, mas oferece refazer
+  // escala antiga da semana de antes, feita em 5x2: é refeita em 6x1, mesmo sendo a semana em curso
   await pool.query(`update escalas set dados = jsonb_set(dados, '{0}', (select jsonb_agg('["F","F","T","T","T","T","T"]'::jsonb) from generate_series(1, 6))) where equipe_id=$1 and inicio=$2`, [eq.id, seg]);
   const s2 = (await chama(`/api/equipes/${eq.id}/semana?data=${seg}`, { cookie: c })).json;
-  assert.ok(s2.refazerAtual, JSON.stringify({ r: s2.refazerAtual, m: s2.montada }));
+  assert.ok(s2.montada, JSON.stringify({ r: s2.refazerAtual, m: s2.montada }));
+  for (const l of s2.escala.dados[s2.semana]) assert.equal(l.filter(x => x === 'F').length, 1);
+  // e não fica refazendo a cada abertura
+  const s3 = (await chama(`/api/equipes/${eq.id}/semana?data=${seg}`, { cookie: c })).json;
+  assert.ok(!s3.montada);
 });

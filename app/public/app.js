@@ -60,7 +60,7 @@ function toast(msg, desfazer) {
   document.body.append(t); setTimeout(() => t.remove(), desfazer ? 8000 : 3600);
 }
 // feriados da empresa (estado, cidade) + escolhas da unidade (abre, removidos, extras)
-const ctxU = () => ({...(conta?.ctx || {}), config: Escala.configFeriados(atual?.feriados_config, atual?.abertos)});
+const ctxU = (u = atual) => ({...(conta?.ctx || {}), config: Escala.configFeriados(u?.feriados_config, u?.abertos)});
 // unidade já com escala publicada ou em uso: mudar horário ou folga de quem já trabalha pede cuidado (CLT, art. 468)
 function avisoArt468() {
   return new Promise(ok => {
@@ -1036,7 +1036,7 @@ async function desenhaMes() {
     const unidades = [];
     for (const u of [atual, ...lista.filter(x => x.id !== atual.id)]) {
       const ss = u.id === atual.id ? sems : await carregaMes(ano, mes, u.id);
-      unidades.push({id: u.id, nome: u.nome, sems: ss, q: !ss.length ? null : u.id === atual.id ? q : quadroMes(ss, ano, mes)});
+      unidades.push({id: u.id, nome: u.nome, sems: ss, q: !ss.length ? null : u.id === atual.id ? q : quadroMes(ss, ano, mes, ctxU(u))});
     }
     mesTodasDados = unidades.filter(u => u.q);
     corpo = unidades.map(u => `<div class="cartao tab-sem cores-mes" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
@@ -1304,6 +1304,8 @@ function folhaFunc(f) {
     <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido)</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
     <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
+    <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala</label>
+    <p class="dica" style="margin-top:4px">Para quem fica de fora da ordem alfabética, como o gerente ou o dono.</p>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
       <label for="efMat">Matrícula</label><input id="efMat" value="${esc(f.matricula || '')}">
       <div class="lado"><div><label for="efAdm">Admissão</label><input id="efAdm" type="date" value="${f.admissao ? String(f.admissao).slice(0, 10) : ''}"></div><div><label for="efTel">WhatsApp</label><input id="efTel" inputmode="tel" value="${esc(f.telefone || '')}"></div></div>
@@ -1348,7 +1350,7 @@ function folhaFunc(f) {
     const body = {regime, plantao_inicio: ciclo ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: ciclo ? [] : fixa,
       folga_pref: ciclo ? [] : pref, dias_semana: ciclo ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
       ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
-      sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
+      por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
     const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
       || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana
@@ -1357,6 +1359,7 @@ function folhaFunc(f) {
     const setorNovo = $('#efSetor') ? +$('#efSetor').value || null : f.setor_id ?? null, setorAntes = f.setor_id ?? null;
     try {
       await api(`/api/funcionarios/${f.id}`, {method: 'PUT', body});
+      if (!!f.por_ultimo !== body.por_ultimo) { semana = null; semsMes = null; }
       if (setorNovo !== setorAntes) { await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorNovo}}); await carregaSetores(); semana = null; }
       fechaFolha(); funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
       // M4: setor e folga podem mudar no mesmo salvar — os dois avisos aparecem, num só toast.
