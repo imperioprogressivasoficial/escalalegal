@@ -127,6 +127,15 @@ test('gestão: contador, gestor, ocorrências, fechamento', { skip: pular }, asy
   assert.match(r.headers.get('content-type'), /text\/csv/);
   assert.ok(r.txt.startsWith('﻿Equipe;Matrícula;Funcionário'));
   assert.match(r.txt, /Loja Centro;M0;Ana;;\d+;\d+;\d;\d;0;0;7;0;0;0;0;0;0;\d+;FÉRIAS/);
+  // o dono vê o que a contabilidade fez: abriu e baixou o fechamento (o contador não vê essa lista)
+  r = await chama('/api/contabilidade/atividade', { cookie: sDono });
+  assert.deepEqual(r.json.map(a => a.acao).slice(0, 2), ['Baixou a planilha do fechamento de 03/2027', 'Abriu o fechamento de 03/2027']);
+  assert.equal(r.json[0].nome, 'Carla Contadora');
+  assert.equal((await chama('/api/contabilidade/atividade', { cookie: sCont, conta: contaId })).status, 403);
+  r = await chama('/api/relatorio?mes=2027-03', { cookie: sDono });
+  assert.match(r.json.contabilidade_viu.acao, /Baixou/);
+  r = await chama('/api/notificacoes', { cookie: sDono });
+  assert.ok((r.json.itens || r.json).some(n => /baixou o fechamento de 03\/2027/.test(n.titulo)));
 
   // ---- visão geral ----
   r = await chama('/api/visao?data=2027-03-03', { cookie: sDono });

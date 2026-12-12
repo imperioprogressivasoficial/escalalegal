@@ -1184,7 +1184,7 @@ function desenhaSemana() {
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');
-      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? e.funcionarios[o.f]?.horario : ''].filter(Boolean).join(' · '))}</small>` : ''}</button>`;
+      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? e.funcionarios[o.f]?.horario : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
       corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T.length >= minV[d] ? 'ok' : 'baixo'}">${T.length} trabalhando · mínimo ${minV[d]}</span></div>
         ${fer ? (ferF(d) ? `<div class="nota info" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade fecha e todos folgam. Para abrir, marque em Funcionamento.</div>`
           : `<div class="nota" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade abre: quem trabalha hoje recebe em dobro ou ganha outra folga (Lei 605/49).</div>`) : ''}
@@ -1414,7 +1414,7 @@ async function telaBanco() {
   el.innerHTML = `<div class="bh-topo">${ed ? '<button class="btn cheio" id="bhLancar">Lançar horas</button>' : ''}
       <p class="dica">Prazo para compensar: <b>${prazo} meses</b> (${prazo === 12 ? 'acordo ou convenção coletiva' : 'acordo individual por escrito'}).${dono ? ' <button type="button" class="link" id="bhPrazo">Mudar</button>' : ''}</p></div>
     ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo</th><th scope="col">Situação</th></tr></thead><tbody>
-      ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome" data-bh="${p.id}">${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</button></td>
+      ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome nm-av" data-bh="${p.id}">${avc(p.nome, 'pq')}<span>${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</span></button></td>
         <td class="num">${p.creditos ? hBR(p.creditos) : '—'}</td><td class="num">${p.debitos ? hBR(-p.debitos) : '—'}</td>
         <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
         <td>${alerta(p) || (p.saldo < 0 ? '<span class="dica">Deve horas</span>' : p.saldo > 0 ? '<span class="dica">Em dia</span>' : '<span class="dica">Sem saldo</span>')}</td></tr>`).join('')}</tbody></table></div>`
@@ -1432,7 +1432,7 @@ async function telaBanco() {
   };
 }
 function folhaBancoQuem() {
-  folha(`<h2>Lançar horas</h2><p class="dica" style="margin-top:4px">Escolha o colaborador.</p><div class="opcoes-grandes">${funcs.map(f => `<button data-quem="${f.id}">${esc(f.nome)}${cargoVisivel(f) ? `<small>${esc(cargoVisivel(f))}</small>` : ''}</button>`).join('')}</div>`);
+  folha(`<h2>Lançar horas</h2><p class="dica" style="margin-top:4px">Escolha o colaborador.</p><div class="opcoes-grandes">${funcs.map(f => `<button data-quem="${f.id}" class="com-av">${avc(f.nome, 'pq')}${esc(f.nome)}${cargoVisivel(f) ? `<small>${esc(cargoVisivel(f))}</small>` : ''}</button>`).join('')}</div>`);
   $$('[data-quem]').forEach(b => b.onclick = () => folhaBancoTipo(+b.dataset.quem));
 }
 function folhaBancoTipo(fid) {
@@ -1459,7 +1459,7 @@ function folhaBancoTipo(fid) {
 function folhaExtrato(fid) {
   const p = bhDados?.pessoas.find(x => x.id === fid); if (!p) return;
   const ed = podeEditar();
-  folha(`<h2>${esc(p.nome)}</h2><p class="dica" style="margin-top:4px">Saldo: <b class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</b>${p.vence_primeiro ? ` · horas mais antigas vencem em ${br(p.vence_primeiro)}` : ''}</p>
+  folha(`<h2 class="h-av">${avc(p.nome)}${esc(p.nome)}</h2><p class="dica" style="margin-top:4px">Saldo: <b class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</b>${p.vence_primeiro ? ` · horas mais antigas vencem em ${br(p.vence_primeiro)}` : ''}</p>
     ${ed ? `<button class="btn cheio" style="margin-top:12px" id="exLancar">Lançar horas para ${esc(nomeCurto(p.nome))}</button>` : ''}
     ${p.lancamentos.length ? `<ul class="bh-extrato">${p.lancamentos.map(l => `<li><span><b>${br(l.data)}</b> · ${esc(l.obs || (l.horas > 0 ? 'Hora extra' : 'Horas a menos'))}<small>${l.por ? 'Lançado por ' + esc(l.por) : ''}</small></span>
       <b class="bh-saldo ${l.horas > 0 ? 'pos' : 'neg'}">${hBR(l.horas)}</b>${ed && !l.vinculo ? `<button type="button" class="btn-mini" data-apaga="${l.id}" aria-label="Apagar lançamento de ${br(l.data)}">Apagar</button>` : ''}</li>`).join('')}</ul>`
@@ -1475,7 +1475,7 @@ function telaPessoas() {
   const fs = funcoesDaUnidade();
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -1496,7 +1496,7 @@ $('#formAdd').onsubmit = async e => {
 };
 function folhaFunc(f) {
   const fs = funcoesDaUnidade(), fixa = [...f.folga_fixa];
-  folha(`<h2>${esc(f.nome)}</h2>
+  folha(`<h2 class="h-av">${avc(f.nome)}${esc(f.nome)}</h2>
     <label for="efNome">Nome</label><input id="efNome" value="${esc(f.nome)}">
     <label for="efCargo">Função</label>${fs.length ? `<select id="efCargo"><option value="">—</option>${[...new Set([...fs, f.cargo].filter(Boolean))].map(x => `<option ${x === f.cargo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<input id="efCargo" value="${esc(f.cargo || '')}" placeholder="Ex.: Atendente">`}
     ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : `<label>Setor</label><p class="dica" style="margin:4px 0 0">Esta unidade ainda não tem setores. <button type="button" class="link" data-ir="setores">Criar setores</button></p>`}
@@ -1806,6 +1806,7 @@ async function telaFechamento() {
     await api('/api/fechamentos/' + $('#fechMes').value, {method: 'DELETE'}); toast('Competência reaberta.'); telaFechamento();
   };
   $('#fechAvisos').innerHTML = '';
+  if (fech.contabilidade_viu && conta.papel !== 'contador') $('#fechStatus .status-mes')?.insertAdjacentHTML('beforeend', `<p class="cont-viu"><span aria-hidden="true">✓</span> ${esc(fech.contabilidade_viu.nome || 'A contabilidade')} ${fech.contabilidade_viu.acao.startsWith('Baixou') ? 'baixou a planilha desta competência' : 'abriu esta competência'} ${quandoFoi(fech.contabilidade_viu.em)}.</p>`);
   const L = fech.linhas;
   // sem ninguém no mês, baixar e imprimir não têm o que entregar
   $('#btnCsv').closest('.acoes').classList.toggle('hide', !L.length);
@@ -1827,12 +1828,12 @@ async function telaFechamento() {
   const n = v => v ? `<b>${v}</b>` : '<span class="dica">0</span>';
   const h = v => v ? `<b>${v > 0 ? '+' : ''}${String(v).replace('.', ',')}h</b>` : '<span class="dica">0</span>';
   $('#fechResumo').innerHTML = `<table class="tab"><thead><tr><th>Colaborador</th>${equipes.length > 1 ? '<th>Unidade</th>' : ''}<th class="n">Trabalhou</th><th class="n">Folgas</th><th class="n">Domingos</th><th class="n">Feriados</th><th class="n">Faltas</th><th class="n">Atestado</th><th class="n">Férias</th><th class="n">Afast.</th><th class="n">Banco</th></tr></thead><tbody>
-    ${L.map(l => `<tr><td><b>${esc(l.nome)}</b>${l.matricula ? ` <span class="dica">${esc(l.matricula)}</span>` : ''}</td>${equipes.length > 1 ? `<td>${esc(l.equipe)}</td>` : ''}
+    ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'pq')}<b>${esc(l.nome)}</b></span>${l.matricula ? ` <span class="dica">${esc(l.matricula)}</span>` : ''}</td>${equipes.length > 1 ? `<td>${esc(l.equipe)}</td>` : ''}
       <td class="n">${n(l.trabalhados)}</td><td class="n">${n(l.folgas)}</td><td class="n">${n(l.domingos)}</td><td class="n">${n(l.feriados)}</td><td class="n">${n(l.faltas)}</td><td class="n">${n(l.atestado)}</td>
       <td class="n">${n(l.ferias)}</td><td class="n">${n(l.afastamento)}</td><td class="n">${h(l.banco_mes)}</td></tr>`).join('')}</tbody></table>
     <p class="dica" style="margin-top:10px">Domingos e feriados = dias trabalhados. Feriado trabalhado: pagar em dobro ou dar outra folga (Lei 605/49).</p>`;
   $('#fechEspelho').innerHTML = `<table class="espelho"><thead><tr><th>Colaborador</th>${fech.dias.map(d => `<th class="${d.dia === 'Dom' ? 'dom' : ''} ${d.feriado ? 'fer' : ''}" title="${d.feriado ? esc(d.feriado) : ''}">${d.data.slice(8)}<br>${d.dia.slice(0, 1)}</th>`).join('')}</tr></thead><tbody>
-    ${L.map(l => `<tr><td>${esc(l.nome)}</td>${l.codigos.map((c, i) => `<td class="${c ? 'c-' + c : ''} ${fech.dias[i].dia === 'Dom' && !c ? 'dom' : ''}">${CURTO[c] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'mi')}${esc(l.nome)}</span></td>${l.codigos.map((c, i) => `<td class="${c ? 'c-' + c : ''} ${fech.dias[i].dia === 'Dom' && !c ? 'dom' : ''}">${CURTO[c] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 $('#btnImpFech').onclick = () => { document.body.classList.add('print-fech'); window.print(); document.body.classList.remove('print-fech'); };
 $('#btnCsv').onclick = async () => {
@@ -1876,11 +1877,21 @@ async function telaContador() {
 }
 
 // ================= acessos =================
+// quando foi (hoje 14:32, ontem 09:10, 03/12 18:00)
+const quandoFoi = iso => { const d = new Date(iso), h = d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+  const dia = d.toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'}), hoje = hojeIso();
+  return dia === hoje ? `hoje, ${h}` : dia === soma(hoje, -1) ? `ontem, ${h}` : `${br(dia)}, ${h}`; };
 async function telaAcessos() {
-  const m = await api('/api/membros');
+  const [m, atv] = await Promise.all([api('/api/membros'), api('/api/contabilidade/atividade').catch(() => [])]);
+  // o que a contabilidade fez: abriu e baixou o fechamento (o dono acompanha sem precisar perguntar)
+  let box = $('#atvCont'); if (!box) { box = document.createElement('section'); box.id = 'atvCont'; box.className = 'cartao atv-cont'; $('#listaMembros').after(box); }
+  const temCont = m.some(x => x.papel === 'contador');
+  box.hidden = !temCont;
+  box.innerHTML = `<h2>O que a contabilidade fez</h2>${atv.length ? `<ul>${atv.map(a => `<li><span class="m-av">${avatar(a.usuario_id, a.nome, a.foto_em)}</span><div><b>${esc(a.nome || 'Contabilidade')}</b> <span>${esc(a.acao.charAt(0).toLowerCase() + a.acao.slice(1))}</span><small>${quandoFoi(a.criado_em)}</small></div></li>`).join('')}</ul>`
+    : '<p class="dica">Ainda nada. Quando a contabilidade abrir ou baixar o fechamento, aparece aqui e no sino.</p>'}`;
   $('#listaMembros').innerHTML = m.map(x => `<li><div><span class="m-av">${avatar(x.usuario_id, x.nome, x.foto_em)}</span><b>${esc(x.nome)}</b> · ${esc(x.email)}</div>
       <div class="form-linha"><div><select data-papel="${x.id}"><option value="contador" ${x.papel === 'contador' ? 'selected' : ''}>Contador</option><option value="gestor" ${x.papel === 'gestor' ? 'selected' : ''}>Gerente</option></select></div>
-      <div style="flex:0 0 auto">${x.ativo ? '<span class="badge-ok">Ativo</span>' : '<span class="badge-esp">Ainda não entrou</span>'}</div>
+      <div style="flex:0 0 auto">${x.ativo ? `<span class="badge-ok">Ativo</span>${x.ultimo_acesso ? `<small class="m-ult">Entrou ${quandoFoi(x.ultimo_acesso)}</small>` : ''}` : '<span class="badge-esp">Ainda não entrou</span>'}</div>
       <div style="flex:0 0 auto"><button class="link perigo" data-rm="${x.id}">Tirar acesso</button></div></div></li>`).join('');
   $$('[data-papel]').forEach(s => s.onchange = async () => { try { await api(`/api/membros/${s.dataset.papel}`, {method: 'PATCH', body: {papel: s.value}}); toast('Alterado.'); } catch (err) { toast(err.message); } });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (!confirm('Tirar o acesso? A pessoa deixa de ver a empresa na hora.')) return; await api(`/api/membros/${b.dataset.rm}`, {method: 'DELETE'}); telaAcessos(); });
@@ -2185,7 +2196,7 @@ function htmlSemanaAgenda(e, sem) {
     const f = vis.filter(o => sem[o.i][d] === 'F'), a = vis.filter(o => COD[sem[o.i][d]]);
     return `<div class="ags-col${data === hoje ? ' hoje' : ''}" role="listitem">${cab}${fer ? `<p class="ags-fer">${icoFer(fer)}<span>${esc(fer)}</span></p>` : ''}
       <div class="ags-trab">${t.map(o => `<button type="button" class="ags-p" data-ag="${o.i}:${d}">${avc(o.f.nome, 'pq')}<span><b>${esc(nomeCurto(o.f.nome))}</b><small>${hhmm(o.ini % 1440)}–${hhmm(o.fim % 1440)}</small></span></button>`).join('') || '<p class="ags-vazio">Ninguém trabalha</p>'}</div>
-      ${f.length || a.length ? `<div class="ags-folga">${f.length ? `<small>Folgam</small>${f.map(o => `<span>${esc(nomeCurto(o.f.nome))}</span>`).join('')}` : ''}${a.map(o => `<span class="aus">${esc(nomeCurto(o.f.nome))} · ${esc(COD[sem[o.i][d]])}</span>`).join('')}</div>` : ''}</div>`;
+      ${f.length || a.length ? `<div class="ags-folga">${f.length ? `<small>Folgam</small>${f.map(o => `<span>${avc(o.f.nome, 'mi')}${esc(nomeCurto(o.f.nome))}</span>`).join('')}` : ''}${a.map(o => `<span class="aus">${avc(o.f.nome, 'mi')}${esc(nomeCurto(o.f.nome))} · ${esc(COD[sem[o.i][d]])}</span>`).join('')}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
 // Mês › Por colaborador: o calendário do mês de cada pessoa, com as folgas marcadas

@@ -811,10 +811,25 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
 
   app.get('/api/relatorio', L, erro(async (req, res) => {
     const mes = mesValido(req.query.mes) || hojeBR().slice(0, 7);
-    if (req.query.formato === 'csv') { await auditar(req, `Baixou a planilha do fechamento de ${mesBR(mes)}`); return enviarPlanilha(res, req.conta.id, mes, +req.query.equipe || null); }
+    const cont = req.conta.papel === 'contador';
+    if (req.query.formato === 'csv') {
+      await auditar(req, `Baixou a planilha do fechamento de ${mesBR(mes)}`);
+      if (cont) await notificar(req.conta.id, { tipo: 'contador', papel: 'dono', titulo: `${req.u.nome || 'A contabilidade'} baixou o fechamento de ${mesBR(mes)}`,
+        texto: 'A planilha com dias trabalhados, folgas, ausências e feriados.', link: 'fechamento/contabilidade', chave: `cont-baixou:${req.u.id}:${mes}` });
+      return enviarPlanilha(res, req.conta.id, mes, +req.query.equipe || null);
+    }
+    // a contabilidade abriu a competência: registra uma vez por dia (o dono vê em Acesso da contabilidade e no Fechamento)
+    if (cont) {
+      const acao = `Abriu o fechamento de ${mesBR(mes)}`;
+      const { rows: [ja] } = await q(`select 1 from auditoria where conta_id=$1 and usuario_id=$2 and acao=$3 and criado_em > now() - interval '20 hours' limit 1`, [req.conta.id, req.u.id, acao]);
+      if (!ja) await auditar(req, acao);
+    }
     const f = await fechamentoDoMes(req.conta.id, mes, +req.query.equipe || null);
     const cfg = await configDe(req.conta.id);
-    res.json({ ...f, empresa: cfg.razao_social || cfg.nome || req.conta.empresa, cnpj: cfg.cnpj || null, sem_matricula: f.linhas.filter(l => !l.matricula).length });
+    // última vez que a contabilidade abriu ou baixou esta competência
+    const { rows: [viu] } = await q(`select a.criado_em em, a.acao, u.nome from auditoria a join membros m on m.usuario_id=a.usuario_id and m.conta_id=a.conta_id and m.papel='contador'
+      join usuarios u on u.id=a.usuario_id where a.conta_id=$1 and a.acao like $2 order by a.id desc limit 1`, [req.conta.id, `% fechamento de ${mesBR(mes)}`]);
+    res.json({ ...f, empresa: cfg.razao_social || cfg.nome || req.conta.empresa, cnpj: cfg.cnpj || null, sem_matricula: f.linhas.filter(l => !l.matricula).length, contabilidade_viu: viu || null });
   }));
 
   // fechar o mês: congela os números, trava alterações e avisa o contador
@@ -1099,6 +1114,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   app.get('/api/historico', L, erro(async (req, res) => {
     const { rows } = await q(`select a.id, a.criado_em, a.acao, coalesce(u.nome, 'Sistema') quem from auditoria a
       left join usuarios u on u.id=a.usuario_id where a.conta_id=$1 order by a.id desc limit 300`, [req.conta.id]);
+    res.json(rows);
+  }));
+
+  // ---------- o que a contabilidade fez (só o dono vê) ----------
+  app.get('/api/contabilidade/atividade', L, soDono, erro(async (req, res) => {
+    await foto.garante().catch(() => {});
+    const { rows } = await q(`select a.id, a.criado_em, a.acao, u.id usuario_id, u.nome, u.foto_em from auditoria a
+      join membros m on m.usuario_id=a.usuario_id and m.conta_id=a.conta_id and m.papel='contador'
+      join usuarios u on u.id=a.usuario_id where a.conta_id=$1 order by a.id desc limit 40`, [req.conta.id]);
     res.json(rows);
   }));
 

@@ -1733,7 +1733,7 @@ body.ini-escuro #v-inicio .ini-hoje{color:var(--tinta)}
 #v-plano .pl-op.destaque{border-color:var(--verde);background:var(--verde-claro)}
 #v-plano .pl-op.destaque span{color:var(--verde-tx);font-weight:700}
 #v-plano .pl-card:empty{display:none}
-@media(max-width:620px){.ma-tx{display:none}.gt{padding:10px}.gt-eixo,.gt-lin{grid-template-columns:96px minmax(260px,1fr);gap:8px}.gt-quem .avc{display:none}}
+@media(max-width:620px){.ma-tx{display:none}.gt{padding:10px}.gt-eixo,.gt-lin{grid-template-columns:96px minmax(260px,1fr);gap:8px}}
 /* ===== lote 12/12 (2): Início, feriados, ferramentas, unidades, tema ===== */
 .ini-topo{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;margin:4px 0 18px}
 .ini-topo .ini-hoje{margin:0}
@@ -2022,6 +2022,21 @@ body.menu-recolhido .lat-esh .lat-cad{display:none}
 .fech-ck li>div{flex:1;min-width:0}.fech-ck li b{display:block;font-size:.95rem}.fech-ck li small{display:block;color:var(--mut);font-size:.84rem}
 .fech-ck .ck{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:var(--verde-claro);color:var(--verde-tx)}
 .fech-ck li.pend .ck{background:var(--amarelo-claro);color:var(--amarelo-tx)}
+
+/* fotinha com as iniciais em todo nome de colaborador */
+.grupo .nome{display:inline-flex;align-items:center;gap:8px;text-align:left}.grupo .nome .nome-tx{display:block;min-width:0}
+.ags-folga span{display:inline-flex;align-items:center;gap:4px;padding-left:3px}
+.bh-nome.nm-av{display:inline-flex;align-items:center;gap:8px;text-align:left}.bh-nome.nm-av>span{display:block}
+.com-av{display:flex!important;align-items:center;gap:10px;text-align:left}
+.h-av{display:flex;align-items:center;gap:10px}
+.nm-av{display:inline-flex;align-items:center;gap:8px}
+li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;min-width:0}
+
+.atv-cont{margin-top:14px}.atv-cont h2{font:800 1.05rem var(--display);margin:0 0 8px}
+.atv-cont ul{list-style:none;margin:0;padding:0}.atv-cont li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--linha2)}.atv-cont li:first-child{border-top:0}
+.atv-cont li span:not(.m-av){color:var(--texto)}.atv-cont li small{display:block;color:var(--mut);font-size:.8rem}
+.m-ult{display:block;color:var(--mut);font-size:.76rem;margin-top:2px}
+.cont-viu{margin:8px 0 0;font-size:.88rem;color:var(--verde-esc-tx);font-weight:600}.cont-viu span{font-weight:800}
 </style>
 </head>
 <body>
@@ -2370,7 +2385,7 @@ body.menu-recolhido .lat-esh .lat-cad{display:none}
 <script src="/inicio.js?v=109"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=42"></script>
-<script src="/app.js?v=78"></script>
+<script src="/app.js?v=79"></script>
 <script src="/suporte.js?v=7" defer></script>
 </body>
 </html>
