@@ -46,12 +46,12 @@ const FIGURAS = {
 };
 // foto real (Pexels) e vídeo de cada artigo fixo; os automáticos usam a foto que vier e, sem foto, uma destas
 const MIDIA = {
-  'escala-5x2-fim-da-6x1': ['Atendente sorrindo no caixa de um restaurante', 'blog-lei', 'A nova lei em 47 segundos'],
+  'escala-5x2-fim-da-6x1': ['Atendentes no caixa de um café', 'blog-lei', 'A nova lei em 47 segundos'],
   'como-fazer-escala-5x2': ['Mulher anotando a escala da equipe num calendário de papel', 'aula-03', 'Aula: as 2 folgas por semana'],
   'domingo-escala-5x2-comercio': ['Atendentes no balcão de uma cafeteria atendendo um cliente', 'aula-05', 'Aula: o domingo na escala 5x2'],
   'jornada-42-horas': ['Mulher fazendo contas na calculadora em frente ao computador', 'blog-lei', 'A nova lei em 47 segundos'],
   'escala-5x2-farmacia-mercado-restaurante': ['Farmacêutica atendendo uma cliente na farmácia', 'aula-08', 'Aula: MEI, micro e pequena empresa'],
-  'banco-de-horas-hora-extra-5x2': ['Homem conferindo papéis na mesa do escritório', 'aula-09', 'Aula: onde a empresa perde dinheiro'],
+  'banco-de-horas-hora-extra-5x2': ['Gestora conferindo um papel no escritório', 'aula-09', 'Aula: onde a empresa perde dinheiro'],
   'feriados-escala-5x2': ['Atendente de avental conversando com uma cliente no restaurante', 'aula-06', 'Aula: feriado na escala 5x2'],
   'escala-5x2-6x1-12x36': ['Dois colegas conferindo a escala no notebook', 'aula-07', 'Aula: descanso entre jornadas'],
 };
@@ -85,7 +85,7 @@ function montaArtigo(a) {
   let foto = a.foto, foto_alt = a.foto_alt, foto_credito = a.foto_credito, miniatura = a.foto;
   if (!foto) {
     const s = MIDIA[a.slug] ? a.slug : FOTOS_RESERVA[[...a.slug].reduce((h, c) => h + c.charCodeAt(0), 0) % FOTOS_RESERVA.length];
-    foto = `/img/blog/foto-${s}.webp?v=2`; miniatura = `/img/blog/foto-${s}-p.webp?v=2`; foto_alt = MIDIA[s][0]; foto_credito = 'Foto: Pexels';
+    foto = `/img/blog/foto-${s}.webp?v=3`; miniatura = `/img/blog/foto-${s}-p.webp?v=3`; foto_alt = MIDIA[s][0]; foto_credito = 'Foto: Pexels';
   }
   return { ...a, foto, foto_alt, foto_credito, miniatura, corpo, indice, aba, minutos: Math.max(3, Math.round(palavras(a.corpo) / 200)), palavras: palavras(a.corpo) };
 }
@@ -191,7 +191,7 @@ ${ATENDIMENTO}
   const SET = Object.entries(Escala.SETORES);
   // fotos reais (Pexels) que trocam sozinhas no topo do início
   const SLIDES = [
-    ['capa-empresaria', 'capa-empresaria-cel', 'Comércio', 'Empresária sorrindo no caixa da própria loja'],
+    ['capa-empresaria', 'capa-empresaria-cel', 'Comércio', 'Atendentes no caixa de um café'],
     ['slide-farmacia', 'slide-farmacia-cel', 'Farmácia', 'Farmacêutica atendendo uma cliente na farmácia'],
     ['slide-restaurante', 'slide-restaurante-cel', 'Restaurante', 'Cozinheiro sorrindo na cozinha do restaurante'],
     ['slide-salao', 'slide-salao-cel', 'Salão de beleza', 'Cabeleireira sorrindo enquanto atende um cliente no salão'],
@@ -289,7 +289,7 @@ ${ATENDIMENTO}
     const br = d => d.slice(8) + '/' + d.slice(5, 7);
     const inicio = rota === '/';
     const capa = inicio ? `<section class="capa capa-slides">
-  <div class="slides">${SLIDES.map(([pc, cel, nome, alt], i) => `<figure class="sl" style="--i:${i}"><picture><source media="(min-width:760px)" srcset="/img/blog/${pc}.webp?v=3"><img src="/img/blog/${cel}.webp?v=3" width="800" height="900" alt="${esc(alt)}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}></picture><figcaption>${esc(nome)}</figcaption></figure>`).join('')}</div>
+  <div class="slides">${SLIDES.map(([pc, cel, nome, alt], i) => `<figure class="sl" style="--i:${i}"><picture><source media="(min-width:760px)" srcset="/img/blog/${pc}.webp?v=4"><img src="/img/blog/${cel}.webp?v=4" width="800" height="900" alt="${esc(alt)}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}></picture><figcaption>${esc(nome)}</figcaption></figure>`).join('')}</div>
   <div class="wrap capa-txt">
     <p class="etq etq-claro">Escala 5x2 · nova lei</p>
     <h1>${esc(h1)}</h1>

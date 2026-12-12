@@ -1,11 +1,11 @@
 {
   "_leia": "Fotos reais do Pexels (licença livre, sem exigir crédito; damos crédito mesmo assim). O publicar.py escolhe pela categoria e não repete enquanto houver foto nova.",
-  "equipe": [[3866383, "Equipe reunida em volta do computador no escritório"], [3873851, "Dois colegas conferindo a escala no notebook"], [5301705, "Dois colegas olhando o notebook juntos"], [5324977, "Reunião de equipe com quadro branco"], [3931869, "Equipe conversando em volta do computador"], [3801426, "Empresária no balcão do próprio negócio"]],
+  "equipe": [[3866383, "Equipe reunida em volta do computador no escritório"], [3873851, "Dois colegas conferindo a escala no notebook"], [5301705, "Dois colegas olhando o notebook juntos"], [5324977, "Reunião de equipe com quadro branco"], [3931869, "Equipe conversando em volta do computador"], [3907315, "Atendentes no caixa de um café"]],
   "restaurante": [[4350094, "Garçonete atendendo no restaurante"], [4350104, "Atendente servindo clientes à mesa"], [4350110, "Atendente conversando com clientes no restaurante"], [3933114, "Atendente sorrindo no balcão da cafeteria"], [8629121, "Equipe trabalhando no restaurante"]],
   "salao": [[7697283, "Barbeiro cortando o cabelo de um cliente"], [8834099, "Cabeleireira atendendo cliente no salão"], [10318045, "Cabeleireira arrumando o cabelo de uma cliente"], [7388967, "Cliente sendo atendido no salão"], [8834125, "Cabeleireira atendendo cliente idosa"], [7388970, "Salão de beleza em atendimento"]],
   "academia": [[6456134, "Instrutor e aluna na academia"], [6455772, "Instrutor acompanhando treino na academia"], [5878686, "Instrutor orientando aluno na academia"]],
   "comercio": [[4921269, "Atendente no balcão de uma loja"], [6684776, "Atendente recebendo cliente no balcão"], [7679883, "Atendente no caixa da loja"], [10240377, "Equipe atendendo no balcão da padaria"], [19647395, "Balcão de uma loja de doces"], [6140132, "Vendedora em loja de roupas"], [3983581, "Confeiteira no balcão"], [8657368, "Farmacêutica atendendo cliente na farmácia"]],
   "planejamento": [[5239791, "Pessoa anotando a escala no papel"], [5239796, "Agenda aberta com anotações"], [4476368, "Mão escrevendo no caderno"], [4350165, "Mulher anotando na mesa"], [3757369, "Gestora com papel na mão no escritório"]],
-  "contas": [[4491453, "Mulher conferindo números no computador"], [5273568, "Homem conferindo papéis no escritório"], [3931606, "Homem revisando documentos na mesa"]],
+  "contas": [[4491453, "Mulher conferindo números no computador"], [3931606, "Homem revisando documentos na mesa"]],
   "folga": [[8208755, "Família reunida no parque num dia de folga"], [7418085, "Casal descansando em casa"]]
 }
