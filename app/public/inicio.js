@@ -556,7 +556,7 @@ function pintaLateral() {
   const el = $('#lateral'); if (!el) return;
   const mc = ehModoContador(), { principal, recursos, config, meu } = itensMenu(), abertos = gruposAbertos();
   // subitem: só texto; item de topo: ícone + texto (o texto vira dica quando o menu está recolhido)
-  const sub = ([r, t, brilho]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}${brilho ? '<svg class="lat-brilho" viewBox="0 0 24 24" role="img" aria-label="comprado"><title>Você tem acesso</title><path d="M12 2.5l2.8 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17.4l-6 3.5 1.5-6.8-5.2-4.6 6.9-.7z"/></svg>' : ''}</button>`;
+  const sub = ([r, t, brilho]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}"><span>${t}${brilho ? '<svg class="lat-brilho" viewBox="0 0 24 24" role="img" aria-label="comprado"><title>Você tem acesso</title><path d="M12 2.5l2.8 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17.4l-6 3.5 1.5-6.8-5.2-4.6 6.9-.7z"/></svg>' : ''}</span></button>`;
   const item = x => {
     const [r, t, subs] = x;
     if (!Array.isArray(subs)) return `<button type="button" class="lat-item" data-ir="${r}" data-lat="${r}" data-tip="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span></button>`;
