@@ -152,7 +152,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
     else if (e >= 0) t = `<b>Em vigor desde 16/12.</b> Prazo do eSocial: ${e ? `faltam ${e} dia${e > 1 ? 's' : ''}` : 'termina hoje'} (15/01/2027).`;
     else if (q > 0) t = `<b>42 horas por semana em vigor.</b> O limite cai para 40 horas em 16/12/2027.`;
     else t = '<b>40 horas por semana em vigor</b> desde 16/12/2027.';
-    return `<div class="prazo"><div class="wrap"><p>${t}</p><a href="/blog/escala-5x2-fim-da-6x1">Veja o que muda</a></div></div>`;
+    return `<a class="prazo" href="/blog/escala-5x2-fim-da-6x1"><span class="wrap"><span>${t}</span><u>Veja o que muda</u></span></a>`;
   }
 
   // ---------- moldura de toda página ----------
@@ -177,7 +177,7 @@ ${marca}${seg ? seg.guarda() : ''}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(aba)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${img}">
 ${process.env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(process.env.GOOGLE_SITE_VERIFICATION)}">\n` : ''}${process.env.META_DOMAIN_VERIFICATION ? `<meta name="facebook-domain-verification" content="${esc(process.env.META_DOMAIN_VERIFICATION)}">\n` : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..800&family=Public+Sans:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..800&family=Public+Sans:wght@400;600;700&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
 <style>${CSS}</style>
 ${dados.map(ld).join('\n')}
 </head>
@@ -216,7 +216,7 @@ ${ATENDIMENTO}
 </aside>`;
   const blocoGerador = `<aside class="cta-g"><img src="/img/mascote.svg" width="64" height="76" alt="" loading="lazy"><div><h2>Monte a semana da sua equipe agora</h2><p>Grátis, sem cadastro, até 10 pessoas. 2 folgas para cada um e domingo em rodízio.</p><a class="btn" href="/gerador">Gerar escala 5x2 grátis</a></div></aside>`;
   const cartao = a => `<article class="cartao"><a href="/blog/${a.slug}"><img class="cartao-img" src="${a.miniatura}" width="480" height="252" alt="${esc(a.foto_alt || '')}" loading="lazy" decoding="async"><div><p class="etq">${esc(a.etiqueta)}</p><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p><span class="cartao-mais"><time datetime="${a.atualizado}">${dataBr(a.atualizado)}</time><span>${a.minutos} min de leitura</span></span></div></a></article>`;
-  const miniLista = (lst, titulo) => `<section class="lado-bloco"><h2>${titulo}</h2><ol class="mini">${lst.map(a => `<li><a href="/blog/${a.slug}"><img src="${a.miniatura}" width="480" height="252" alt="" loading="lazy" decoding="async"><span>${esc(a.curto || a.titulo)}</span></a></li>`).join('')}</ol></section>`;
+  const miniLista = (lst, titulo) => `<section class="lado-bloco"><h2>${titulo}</h2><ol class="top-lidas">${lst.map(a => `<li><a href="/blog/${a.slug}"><img src="${a.miniatura}" width="480" height="252" alt="" loading="lazy" decoding="async"><span>${esc(a.curto || a.titulo)}</span></a></li>`).join('')}</ol></section>`;
   const ladoGerador = `<section class="lado-bloco lado-cta"><h2>Gerador grátis</h2><p>Monte a semana da sua equipe com 2 folgas para cada um. Sem cadastro.</p><a class="btn" href="/gerador">Gerar escala grátis</a></section>`;
 
   // ---------- gerador (início e /gerador) ----------
