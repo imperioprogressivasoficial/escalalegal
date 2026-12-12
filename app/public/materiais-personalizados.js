@@ -22,7 +22,22 @@
   const campo = (v, rotulo) => { const t = String(v ?? '').trim(); return t || FALTA(rotulo); };
   const tem = v => String(v ?? '').trim() !== '';
   // globais do app (scripts clássicos): acesso com typeof para não quebrar fora do app / nos testes
-  const pega = n => { try { return eval(n); } catch (e) { return null; } }; // eslint-disable-line no-eval
+  // sem eval: a CSP do site (sem 'unsafe-eval') barrava o eval e a tela dizia "Não foi possível carregar os dados da empresa"
+  const GLOBAIS = {
+    Ooxml: () => typeof Ooxml !== 'undefined' ? Ooxml : null,
+    api: () => typeof api !== 'undefined' ? api : null,
+    arred: () => typeof arred !== 'undefined' ? arred : null,
+    atual: () => typeof atual !== 'undefined' ? atual : null,
+    baixar: () => typeof baixar !== 'undefined' ? baixar : null,
+    carregaPeriodo: () => typeof carregaPeriodo !== 'undefined' ? carregaPeriodo : null,
+    conta: () => typeof conta !== 'undefined' ? conta : null,
+    desenhaBloco: () => typeof desenhaBloco !== 'undefined' ? desenhaBloco : null,
+    jpgBlob: () => typeof jpgBlob !== 'undefined' ? jpgBlob : null,
+    logoEmpresa: () => typeof logoEmpresa !== 'undefined' ? logoEmpresa : null,
+    pdfDeJpegs: () => typeof pdfDeJpegs !== 'undefined' ? pdfDeJpegs : null,
+    toast: () => typeof toast !== 'undefined' ? toast : null,
+  };
+  const pega = n => { try { return GLOBAIS[n] ? GLOBAIS[n]() : null; } catch (e) { return null; } };
   const apiFn = () => pega('api');
   const contaAtual = () => pega('conta');
   const unidadeAtual = () => pega('atual');
