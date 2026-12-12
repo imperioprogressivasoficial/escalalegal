@@ -402,3 +402,6 @@ create table if not exists trocas (
   status text not null default 'pendente', resposta text,
   criado_em timestamptz not null default now(), resolvido_em timestamptz, resolvido_por int);
 create index if not exists trocas_equipe_idx on trocas (equipe_id, status, criado_em desc);
+
+-- pop-ups vistos por conta (novidades, indicação): aparecem uma vez por pessoa, em qualquer aparelho
+alter table usuarios add column if not exists vistos jsonb not null default '{}'::jsonb;

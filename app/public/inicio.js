@@ -4,13 +4,19 @@
 
 // ---------- moldura do quiz: cartão, barra de progresso, contador de passos e painel com as respostas ----------
 let quizDir = 1; // 1 = avançou, -1 = voltou (a animação entra do lado certo)
-function quizMoldura({ etapa, num, total, minutos, corpo, botao, botaoDesligado, resumo, voltar = true, rodapeExtra = '' }) {
+// fase: 1 = Empresa, 2 = Equipe (primeiro acesso: uma barra só, em 3 etapas, em vez de "Passo 1 de 8" e depois "Passo 1 de 5")
+const FASES = ['Empresa', 'Equipe', 'Escala'];
+function quizMoldura({ etapa, num, total, minutos, corpo, botao, botaoDesligado, resumo, voltar = true, rodapeExtra = '', fase = 0 }) {
   const pct = Math.round(num / total * 100);
-  return `<div class="quiz-wrap ${resumo ? 'com-resumo' : ''}">
+  const barra = fase
+    ? `<div class="q-fases" role="progressbar" aria-label="Etapa ${fase} de 3: ${FASES[fase - 1]}" aria-valuenow="${Math.round(((fase - 1) + num / total) / 3 * 100)}" aria-valuemin="0" aria-valuemax="100">${FASES.map((n, i) =>
+        `<div class="q-fase ${i + 1 < fase ? 'feita' : i + 1 === fase ? 'on' : ''}"><i><b style="width:${i + 1 < fase ? 100 : i + 1 === fase ? Math.max(6, pct) : 0}%"></b></i><span>${n}</span></div>`).join('')}</div>`
+    : `<div class="q-barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
+  return `<div class="quiz-wrap ${resumo ? 'com-resumo' : ''} ${fase ? 'com-fases' : ''}">
     <div class="quiz-card">
-      <div class="quiz-topo">${voltar ? '<button class="q-volta" id="qVolta" type="button">‹ Voltar</button>' : '<span></span>'}
-        <span class="q-passo">Passo <b>${num}</b> de ${total}</span>${minutos ? `<span class="q-tempo">${minutos}</span>` : '<span></span>'}</div>
-      <div class="q-barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+      <div class="quiz-topo">${voltar ? '<button class="q-volta" id="qVolta" type="button" aria-label="Voltar"><span aria-hidden="true">‹</span> Voltar</button>' : '<span></span>'}
+        <span class="q-passo">${fase ? `${FASES[fase - 1]} · <b>${num}</b> de ${total}` : `Passo <b>${num}</b> de ${total}`}</span>${minutos ? `<span class="q-tempo">${minutos}</span>` : '<span></span>'}</div>
+      ${barra}
       <div class="quiz-q ${quizDir < 0 ? 'volta' : ''}">${etapa ? `<span class="q-etapa">${etapa}</span>` : ''}${corpo}</div>
       <p class="erro" id="wzErro" role="alert"></p>
       ${botao ? `<div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button" ${botaoDesligado ? 'disabled' : ''}>${botao}<span aria-hidden="true" class="q-seta">→</span></button>${rodapeExtra}</div>` : rodapeExtra}
@@ -74,6 +80,14 @@ function ligaSegmentos(sel, escolher) {
 let cd = null, cdI = 0;
 const CD_PASSOS = ['oi', 'cnpj', 'empresa', 'porte', 'responsavel', 'endereco', 'negocio', 'tamanho', 'origem'];
 const cdChave = () => 'cadastro:' + conta.id;
+// passos que já vieram respondidos não aparecem: o CNPJ traz da Receita o nome, a razão social, o porte e o endereço; sem CNPJ é MEI
+function cdPula(id) {
+  if (id === 'empresa') return !!(cd.rf && cd.nome && cd.razao_social);
+  if (id === 'porte') return !!(cd.sem_cnpj || (cd.rf && cd.porte));
+  if (id === 'endereco') return !!(cd.rf && Cadastro.soNum(cd.cep).length === 8 && cd.uf && cd.cidade);
+  return false;
+}
+const cdVisiveis = () => CD_PASSOS.slice(1).filter(x => !cdPula(x));
 async function telaCadastro() {
   $('#v-cadastro').innerHTML = '<p class="dica" style="text-align:center;padding:40px">Carregando…</p>';
   const c = await api('/api/empresa');
@@ -96,22 +110,23 @@ function cdResumo() {
     ['Nome fantasia', cd.nome], ['Razão social', cd.razao_social], ['Porte', P[cd.porte]?.[0]],
     ['CNPJ', cd.sem_cnpj ? 'Ainda não tem' : cd.cnpj], ['Responsável', cd.responsavel && cd.responsavel_cargo ? `${cd.responsavel} · ${cd.responsavel_cargo}` : cd.responsavel],
     ['Telefone', cd.telefone], ['Cidade', cd.cidade && cd.uf ? `${cd.cidade}/${cd.uf}` : ''], ['Negócio', cd.segmento && SEG_CURTO[cd.segmento]],
-    ['Funcionários', cd.funcionarios_qtd ? String(cd.funcionarios_qtd) : ''], ['Unidades', cd.unidades_qtd ? String(cd.unidades_qtd) : ''],
+    ['Lojas ou unidades', cd.unidades_qtd ? String(cd.unidades_qtd) : ''],
     ['Conheceu por', O[cd.como_conheceu]?.[0]],
   ], '<p class="qr-nota">Esses dados aparecem no fechamento que vai para o contador. Você muda depois em Dados da empresa.</p>');
 }
 function cdDesenha() {
-  const id = CD_PASSOS[cdI], total = CD_PASSOS.length - 1, num = cdI;
+  const id = CD_PASSOS[cdI], vis = cdVisiveis(), total = vis.length, num = Math.max(1, vis.indexOf(id) + 1);
   gravar(cdChave(), JSON.stringify(cd));
   const campo = (idc, rot, val, extra = '') => `<label for="${idc}">${rot}</label><input id="${idc}" value="${esc(val)}" ${extra}>`;
   let corpo = '', botao = 'Continuar', etapa = '', desl = false;
   if (id === 'oi') {
     $('#v-cadastro').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi">
       <span class="q-selo">Pagamento confirmado</span>
-      <h1>Boas-vindas, ${esc(nomeCurto(eu.nome))}! Agora o <mark>cadastro da empresa</mark>.</h1>
-      <p>São 8 passos rápidos. Com esses dados a escala sai do jeito do seu negócio e o fechamento vai certinho para o contador.</p>
-      <ol class="oi-passos"><li><b>1</b>Cadastro da empresa<small>uns 2 minutos</small></li><li><b>2</b>Funcionamento e equipe<small>uns 2 minutos</small></li><li><b>3</b>Escala pronta<small>dentro da nova lei</small></li></ol>
-      <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar o cadastro<span aria-hidden="true" class="q-seta">→</span></button></div>
+      <img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc" width="96" height="96">
+      <h1>Boas-vindas, ${esc(nomeCurto(eu.nome))}! Em <mark>3 minutos</mark> sua escala sai pronta.</h1>
+      <p>Algumas perguntas rápidas, uma por tela. No fim a escala 5x2 da sua equipe já está montada, dentro da nova lei.</p>
+      <ol class="oi-passos"><li><b>1</b>Empresa<small>com o CNPJ a gente preenche quase tudo</small></li><li><b>2</b>Equipe<small>que dias abre e quem trabalha</small></li><li><b>3</b>Escala pronta<small>folgas e domingos dentro da lei</small></li></ol>
+      <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div>
     </div></div>`;
     $('#qOk').onclick = () => { quizDir = 1; cdI = 1; cdDesenha(); };
     return;
@@ -155,24 +170,27 @@ function cdDesenha() {
     desl = !cd.segmento;
   } else if (id === 'tamanho') {
     etapa = 'Seu negócio';
-    corpo = `<h1>Quantas <mark>pessoas</mark> trabalham na empresa?</h1><p class="sub">Conte os funcionários de todas as lojas. Aproximado está bom.</p>
-      <div class="q-numeros">
-        <div class="q-num"><span>Funcionários</span><div class="contador-mais"><button type="button" data-n="funcionarios_qtd" data-d="-1" aria-label="Menos">−</button><input id="cdFunc" inputmode="numeric" value="${esc(cd.funcionarios_qtd)}" placeholder="0" aria-label="Funcionários"><button type="button" data-n="funcionarios_qtd" data-d="1" aria-label="Mais">+</button></div></div>
-        <div class="q-num"><span>Lojas ou unidades</span><div class="contador-mais"><button type="button" data-n="unidades_qtd" data-d="-1" aria-label="Menos">−</button><input id="cdUnid" inputmode="numeric" value="${esc(cd.unidades_qtd)}" aria-label="Unidades"><button type="button" data-n="unidades_qtd" data-d="1" aria-label="Mais">+</button></div><small>filiais, setores ou lojas com escala própria</small></div>
-      </div>`;
+    const n = +cd.unidades_qtd || 0, muitas = n >= 4;
+    corpo = `<h1>Quantas <mark>lojas ou unidades</mark> a empresa tem?</h1><p class="sub">Cada uma com a própria escala: filial, loja de shopping ou setor.</p>
+      <div class="q-ops q-lojas">${[[1, 'Uma só'], [2, 'Duas'], [3, 'Três'], [4, 'Quatro ou mais']].map(([v, t]) => opcao('data-lojas', v, t, v === 1 ? 'A escala de uma equipe' : v === 4 ? 'Você diz quantas' : '', v === 4 ? muitas : n === v)).join('')}</div>
+      <div id="cdLojasBox" class="${muitas ? '' : 'hide'}"><label for="cdUnid">Quantas?</label><input id="cdUnid" class="q-grande" inputmode="numeric" value="${muitas ? n : ''}" placeholder="Ex.: 6"></div>`;
+    desl = !n;
   } else if (id === 'origem') {
     etapa = 'Último passo';
-    corpo = `<h1>Como você conheceu a <mark>Sua Escala 5x2</mark>?</h1><p class="sub">Ajuda a gente a chegar em mais empresários como você.</p>
+    corpo = `<h1>Como você conheceu a <mark>Sua Escala 5x2</mark>?</h1><p class="sub">Última pergunta da empresa. Depois vem a equipe.</p>
       <div class="q-ops duas">${Object.entries(Cadastro.ORIGENS).map(([k, [n, d]]) => opcao('data-origem', k, n, d, cd.como_conheceu === k)).join('')}</div>
       <div id="cdOutroBox" class="${cd.como_conheceu === 'outro' ? '' : 'hide'}">${campo('cdOutro', 'Onde?', cd.como_conheceu_outro, 'placeholder="Ex.: grupo de WhatsApp da associação"')}</div>`;
-    botao = 'Salvar e montar a escala';
+    botao = 'Agora a equipe';
   }
   const restam = total - num + 1, min = Math.max(1, Math.round(restam * 15 / 60));
-  $('#v-cadastro').innerHTML = quizMoldura({ etapa, num, total, minutos: `~${min} min`, corpo, botao, botaoDesligado: desl, resumo: cdResumo() });
+  $('#v-cadastro').innerHTML = quizMoldura({ etapa, num, total, minutos: `~${min} min`, corpo, botao, botaoDesligado: desl, resumo: cdResumo(), fase: equipes.length ? 0 : 1 });
   window.scrollTo(0, 0);
   const erro = m => { $('#wzErro').textContent = m; };
-  const prox = () => { quizDir = 1; cdI = Math.min(cdI + 1, CD_PASSOS.length - 1); cdDesenha(); };
-  $('#qVolta').onclick = () => { quizDir = -1; if (cdI <= 1) return conta.cadastro_ok ? ir(equipes.length ? 'inicio' : 'comecar') : (cdI = 0, cdDesenha()); cdI--; cdDesenha(); };
+  const prox = () => { quizDir = 1; do cdI = Math.min(cdI + 1, CD_PASSOS.length - 1); while (cdI < CD_PASSOS.length - 1 && cdPula(CD_PASSOS[cdI])); cdDesenha(); };
+  $('#qVolta').onclick = () => {
+    quizDir = -1; if (cdI <= 1) return conta.cadastro_ok ? ir(equipes.length ? 'inicio' : 'comecar') : (cdI = 0, cdDesenha());
+    do cdI--; while (cdI > 1 && cdPula(CD_PASSOS[cdI])); cdDesenha();
+  };
   const ok = fn => { if ($('#qOk')) $('#qOk').onclick = fn; $$('#v-cadastro input:not([type=checkbox])').forEach(i => i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); fn(); } })); };
   const foco = s => { const x = $(s); if (x && matchMedia('(min-width: 700px)').matches) x.focus(); };
   if (id === 'empresa') {
@@ -204,7 +222,7 @@ function cdDesenha() {
         const d = await api('/api/cnpj/' + v);
         if (Cadastro.soCnpj(inp.value) !== v) return;
         const poe = (k, val) => { if (val && !cd[k]) cd[k] = val; };
-        poe('razao_social', d.razao_social); poe('nome', d.nome_fantasia || d.razao_social); poe('porte', d.porte);
+        cd.rf = true; poe('razao_social', d.razao_social); poe('nome', d.nome_fantasia || d.razao_social); poe('porte', d.porte);
         poe('cep', d.cep ? Cadastro.mascaraCep(d.cep) : ''); poe('uf', d.uf); poe('cidade', d.cidade); poe('endereco', d.endereco);
         if (d.segmento && d.segmento !== 'outro') poe('segmento', d.segmento);
         poe('telefone', d.telefone ? Cadastro.mascaraTel(d.telefone) : '');
@@ -264,20 +282,28 @@ function cdDesenha() {
   }
   if (id === 'negocio') { ligaSegmentos(() => cd.segmento, (k, seguir) => { if (k) cd.segmento = k; if (seguir) prox(); }); ok(prox); }
   if (id === 'tamanho') {
-    const mapa = { funcionarios_qtd: '#cdFunc', unidades_qtd: '#cdUnid' };
-    $$('[data-n]').forEach(b => b.onclick = () => { const i = $(mapa[b.dataset.n]); i.value = Math.max(b.dataset.n === 'unidades_qtd' ? 1 : 0, (+i.value || 0) + +b.dataset.d); });
-    $$('.q-num input').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); });
+    const box = $('#cdLojasBox'), inp = $('#cdUnid');
+    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); };
+    $$('[data-lojas]').forEach(b => b.onclick = () => {
+      $$('[data-lojas]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      $('#qOk').disabled = false;
+      const v = +b.dataset.lojas;
+      if (v === 4) { box.classList.remove('hide'); if (+inp.value < 4) inp.value = ''; inp.focus(); cd.unidades_qtd = 4; return; }
+      box.classList.add('hide'); cd.unidades_qtd = v;
+      clearTimeout(escolheESegue.t); escolheESegue.t = setTimeout(prox, 280);
+    });
     ok(() => {
-      cd.funcionarios_qtd = +$('#cdFunc').value || 0; cd.unidades_qtd = +$('#cdUnid').value || 0;
-      if (cd.funcionarios_qtd < 1) return erro('Quantos funcionários? Pelo menos 1.'), $('#cdFunc').focus();
-      if (cd.unidades_qtd < 1) return erro('Quantas lojas ou unidades? Pelo menos 1.');
+      if (!box.classList.contains('hide')) cd.unidades_qtd = Math.max(4, +inp.value || 0);
+      if (!(+cd.unidades_qtd >= 1)) return erro('Escolha quantas lojas ou unidades.');
+      if (!box.classList.contains('hide') && !(+inp.value >= 4)) return erro('Escreva quantas lojas ou unidades (4 ou mais).'), inp.focus();
       prox();
     });
   }
   if (id === 'origem') {
     $$('[data-origem]').forEach(b => b.onclick = () => {
       cd.como_conheceu = b.dataset.origem; $$('[data-origem]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-      $('#cdOutroBox').classList.toggle('hide', cd.como_conheceu !== 'outro'); if (cd.como_conheceu === 'outro') $('#cdOutro').focus();
+      $('#cdOutroBox').classList.toggle('hide', cd.como_conheceu !== 'outro'); if (cd.como_conheceu === 'outro') return $('#cdOutro').focus();
+      clearTimeout(escolheESegue.t); escolheESegue.t = setTimeout(() => $('#qOk')?.click(), 280);
     });
     ok(async () => {
       if (!cd.como_conheceu) return erro('Escolha uma opção.');
@@ -288,7 +314,6 @@ function cdDesenha() {
         gravar(cdChave(), '');
         conta = await api('/api/conta'); eu = await api('/api/eu'); pintaTopo();
         window.rastrear?.('CompleteRegistration');
-        toast('Cadastro da empresa salvo.');
         ir(equipes.length ? 'inicio' : 'comecar');
       } catch (err) {
         b.disabled = false;
@@ -357,7 +382,7 @@ async function telaInicio() {
     !cont && { k: 'enviar', ir: 'escala/publicar', alt: 'Publique a escala por WhatsApp, PDF, Excel ou link. Cada colaborador vê as próprias folgas no celular.' },
     { k: 'kit', ir: 'materiais', alt: 'Kit RH, calculadora e plaquinhas: termo aditivo, folha de ponto e avisos prontos para imprimir.' },
     dono && { k: 'contador', ir: 'fechamento/contabilidade', alt: 'Acesso da contabilidade, sem custo: acompanha a escala e recebe o fechamento.' },
-    dono && !window.APP_ANDROID && { k: 'indique', ir: 'indique', alt: 'Indique e ganhe 10% de desconto no seu plano. Empreendedor ajuda empreendedor.' },
+    ganhaIndicando() && { k: 'indique', ir: 'indique', alt: 'Indique e ganhe 10% de desconto no seu plano. Empreendedor ajuda empreendedor.' },
   ].filter(b => b && !(ps && b.ir === ps.ir) && !(b.k === 'contador' && (!p.escala_enviada || p.contador))
     // banner de passo já feito não aparece: quem já gerou não vê "Gerar escala", quem já publicou não vê "Publique"
     && !(b.k === 'escala' && p.unidades) && !(b.k === 'enviar' && p.escala_enviada));
@@ -389,7 +414,7 @@ async function telaInicio() {
     ${fileira('fMat', 'Ferramentas', mats, '<button class="nf-ver" data-ir="materiais">Ver todas</button>')}
   </div>`;
   ligaCarrosselImg(); animaContadores(v);
-  pintaHoje(); ligaEscalinha(v); setTimeout(() => { if (!novaInterface()) avisoFeriado(); }, 900);
+  pintaHoje(); ligaEscalinha(v); setTimeout(() => { if (!novaInterface() && !popIndicacao()) avisoFeriado(); }, 900);
 }
 // Início: quem trabalha e quem folga hoje em cada unidade (um resumo, não o quadro inteiro)
 async function pintaHoje() {
@@ -780,18 +805,61 @@ const NOVIDADES = [
   ['materiais', 'Ferramentas no app', 'Calculadora e Plaquinhas abrem direto aqui. O que você tem fica com uma estrelinha.'],
   ['ajuda', 'O Zé te ajuda', 'Ele fica no canto da tela. Travou em algo? Toque nele e pergunte.'],
 ];
+// visto = uma vez por conta (servidor, vale em qualquer aparelho) e também no aparelho (localStorage)
+const jaViu = k => !!(eu?.vistos?.[k] || ler(k));
+function marcaVisto(k) {
+  gravar(k, '1');
+  if (eu) eu.vistos = { ...(eu.vistos || {}), [k]: new Date().toISOString() };
+  api('/api/eu/visto', { method: 'POST', body: { chave: k } }).catch(() => {});
+}
 function novaInterface() {
-  if (ler(CHAVE_NOVA) || ehModoContador() || conta?.papel === 'contador' || $('#folha')?.open) return false;
-  gravar(CHAVE_NOVA, '1');
+  if (ehModoContador() || conta?.papel === 'contador' || $('#folha')?.open) return false;
+  if (jaViu(CHAVE_NOVA)) { if (!eu?.vistos?.[CHAVE_NOVA]) marcaVisto(CHAVE_NOVA); return false; }
+  marcaVisto(CHAVE_NOVA);
+  // conta nova (acabou de montar a escala): não tem "o que mudou", tem "conheça o app"
+  const nova = (eu?.dias_uso || 0) <= 1;
   folha(`<div class="ni"><div class="ni-topo" aria-hidden="true"><img src="/img/mascote.svg" alt="" width="96" height="96"><span class="ni-conf"></span></div>
-    <h2>Chegou coisa nova na sua escala</h2>
-    <p>Veja o que mudou e onde fica cada coisa no menu.</p>
-    <ul class="ni-grade">${NOVIDADES.map(([ic, t, tx]) => `<li>${ic === 'ajuda' ? '<img class="ni-ico ni-ze" src="/img/mascote.svg" alt="" width="30" height="30">' : icoMenu(ic).replace('lat-ico', 'ni-ico')}<div><b>${t}</b><span>${tx}</span></div></li>`).join('')}</ul>
-    <button class="btn cheio" id="niTour">Me mostra onde fica (1 minuto)</button>
+    <h2>${nova ? 'Conheça seu app em 1 minuto' : 'Chegou coisa nova na sua escala'}</h2>
+    <p>${nova ? 'Sua escala já está pronta. Veja onde fica cada coisa no menu.' : 'Veja o que mudou e onde fica cada coisa no menu.'}</p>
+    ${nova ? '' : `<ul class="ni-grade">${NOVIDADES.map(([ic, t, tx]) => `<li>${ic === 'ajuda' ? '<img class="ni-ico ni-ze" src="/img/mascote.svg" alt="" width="30" height="30">' : icoMenu(ic).replace('lat-ico', 'ni-ico')}<div><b>${t}</b><span>${tx}</span></div></li>`).join('')}</ul>`}
+    <button class="btn cheio" id="niTour">${nova ? 'Me mostra (1 minuto)' : 'Me mostra onde fica (1 minuto)'}</button>
     <button class="btn sec cheio" id="niDepois" style="margin-top:8px">Agora não</button>
     <p class="dica" style="margin-top:10px;text-align:center">Para ver de novo, busque "tour" no topo.</p></div>`);
   $('#niTour').onclick = () => { fechaFolha(); setTimeout(tourInterface, 250); };
   $('#niDepois').onclick = fechaFolha;
+  return true;
+}
+
+// Indique e ganhe só faz sentido para quem paga o mensal: o desconto é no próximo pagamento.
+// Anual e sem vencimento não têm o que ganhar, então não veem banner, cartão nem pop-up.
+function ganhaIndicando() {
+  return conta?.papel === 'dono' && !ehModoContador() && !window.APP_ANDROID && eu?.plano === 'mensal';
+}
+window.ganhaIndicando = ganhaIndicando;
+const CHAVE_INDICA = 'indica_pop';
+// pop-up de indicação: uma vez por conta, depois de 1 semana de conta e 3 dias usando o app
+function popIndicacao() {
+  if (!ganhaIndicando() || jaViu(CHAVE_INDICA) || $('#folha')?.open || $('#tour')) return false;
+  const dias = eu?.criado_em ? (Date.now() - new Date(eu.criado_em)) / 864e5 : 0;
+  if (dias < 7 || (eu?.dias_uso || 0) < 3) return false;
+  marcaVisto(CHAVE_INDICA);
+  folha(`<div class="ni pi"><div class="ni-topo" aria-hidden="true"><img src="/img/mascote.svg" alt="" width="96" height="96"></div>
+    <h2>Conhece outro dono de loja que vai sair da 6x1?</h2>
+    <p>Mande seu link. Cada empresa que comprar por ele dá <b>10% de desconto</b> no seu próximo mês.</p>
+    <div class="pi-link" id="piLink">Carregando seu link…</div>
+    <button class="btn cheio" id="piZap" disabled>Mandar no WhatsApp</button>
+    <button class="btn sec cheio" id="piCopia" style="margin-top:8px" disabled>Copiar link</button>
+    <button class="btn-link cheio" id="piDepois" style="margin-top:6px">Agora não</button>
+    <p class="dica" style="margin-top:8px;text-align:center">Fica em Menu → Minha Escala 5x2 → Indique e ganhe.</p></div>`);
+  $('#piDepois').onclick = fechaFolha;
+  api('/api/indicacao').then(d => {
+    if (!d?.link || !$('#piLink')) return;
+    const msg = `A partir de 16 de dezembro toda empresa tem que sair da 6x1 e usar a escala 5x2. Achei um app que monta a escala dentro da nova lei em 2 minutos, respondendo umas perguntas. Vale a pena: ${d.link}`;
+    $('#piLink').textContent = d.link.replace(/^https?:\/\//, '');
+    $('#piZap').disabled = $('#piCopia').disabled = false;
+    $('#piZap').onclick = () => { open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener'); fechaFolha(); };
+    $('#piCopia').onclick = () => copiar(d.link, 'Link copiado.');
+  }).catch(() => { const l = $('#piLink'); if (l) l.textContent = 'Seu link fica em Menu → Minha Escala 5x2 → Indique e ganhe.'; });
   return true;
 }
 function tourInterface() {

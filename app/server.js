@@ -401,12 +401,22 @@ app.get('/api/eu', logado, erro(async (req, res) => {
   const { sessao_v, ...u } = req.u;
   const { rows } = await q(`select m.conta_id id, coalesce(c.empresa, c.nome) empresa, m.papel from membros m
     join usuarios c on c.id=m.conta_id where m.usuario_id=$1 order by c.empresa`, [u.id]);
-  const { rows: o } = await q('select origem from usuarios where id=$1', [u.id]);
+  const { rows: o } = await q(`select origem, vistos, criado_em, (select count(*)::int from uso_diario d where d.usuario_id=usuarios.id) dias_uso
+    from usuarios where id=$1`, [u.id]);
   const plano = u.plano || (u.acesso_liberado || u.vencido ? 'vitalicio' : null);
   res.json({ ...u, plano, acesso_liberado: u.acesso_liberado || LIBERAR_TUDO === '1', checkout: PLANOS.checkout[plano === 'mensal' || plano === 'anual' ? plano : 'anual'],
     checkouts: PLANOS.checkout, planos: infoPlanos(),
     contador: o[0]?.origem === 'contador' || rows.some(r => r.papel === 'contador'),
+    vistos: o[0]?.vistos || {}, criado_em: o[0]?.criado_em || null, dias_uso: o[0]?.dias_uso || 0,
     contas: [{ id: u.id, empresa: u.empresa || u.nome, papel: 'dono' }, ...rows] });
+}));
+
+// marca um pop-up como visto (novidades, indicação), para não aparecer de novo em nenhum aparelho
+app.post('/api/eu/visto', logado, erro(async (req, res) => {
+  const chave = String(req.body?.chave || '');
+  if (!/^[a-z0-9_-]{1,40}$/i.test(chave)) return res.status(400).json({ erro: 'Chave inválida.' });
+  await q(`update usuarios set vistos = vistos || jsonb_build_object($2::text, now()) where id=$1 and not (vistos ? $2::text)`, [req.u.id, chave]);
+  res.json({ ok: true });
 }));
 
 // minha conta: nome, WhatsApp, nome da empresa (da própria conta) e senha

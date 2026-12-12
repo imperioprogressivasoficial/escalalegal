@@ -35,8 +35,11 @@ test('confere o cadastro: campos obrigatórios e CNPJ opcional só no MEI', () =
   assert.equal(C.confere({ ...completo, cnpj: '' }).campo, 'cnpj');
   assert.equal(C.confere({ ...completo, cnpj: '', sem_cnpj: true }).campo, 'cnpj', 'sem CNPJ só vale para MEI');
   assert.ok(C.confere({ ...completo, porte: 'mei', cnpj: '', sem_cnpj: true }).dados);
-  for (const campo of ['nome', 'razao_social', 'porte', 'responsavel', 'responsavel_cargo', 'telefone', 'cep', 'cidade', 'segmento', 'funcionarios_qtd', 'unidades_qtd', 'como_conheceu'])
+  for (const campo of ['nome', 'razao_social', 'porte', 'responsavel', 'responsavel_cargo', 'telefone', 'cep', 'cidade', 'segmento', 'unidades_qtd', 'como_conheceu'])
     assert.equal(C.confere({ ...completo, [campo]: '' }).campo, campo, campo);
+  // o total de funcionários vem do quiz da escala: no cadastro é opcional, mas se vier tem que fazer sentido
+  assert.equal(C.confere({ ...completo, funcionarios_qtd: '' }).dados.funcionarios_qtd, null);
+  assert.equal(C.confere({ ...completo, funcionarios_qtd: -3 }).campo, 'funcionarios_qtd');
 });
 
 test('só cria conta de empresa quem comprou; contador continua grátis; cadastro completo depois da senha', { skip: pular }, async t => {

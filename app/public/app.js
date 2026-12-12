@@ -611,7 +611,7 @@ function wizDesenha() {
   const pular = (id === 'jornada' || id === 'folgas') && comPessoas().some(([, i]) => i > fi)
     ? '<p class="q-cancelar"><button class="link" id="qSugestao" type="button">Usar a sugestão para as outras funções</button></p>' : '';
   if (cheio.includes(':')) etapa = `Ajuste ${ajuste.indexOf(cheio) + 1} de ${ajuste.length} · ${etapa}`;
-  $('#v-comecar').innerHTML = quizMoldura({etapa, num, total, minutos: `~${Math.max(1, Math.round(restam * 12 / 60))} min`, corpo, botao, botaoDesligado: desl, resumo: wizResumo(),
+  $('#v-comecar').innerHTML = quizMoldura({etapa, num, total, minutos: `~${Math.max(1, Math.round(restam * 12 / 60))} min`, corpo, botao, botaoDesligado: desl, resumo: wizResumo(), fase: wz.soUnidade ? 0 : 2,
     rodapeExtra: (wz.soUnidade && wz.i === 0 ? '<p class="q-cancelar"><button class="link" data-ir="unidades">Cancelar</button></p>' : '') + pular});
   const prox = () => { quizDir = 1; if (wz.i >= perguntas().length - 1) return wizGerar(); wz.i++; wizDesenha(); };
   const erro = m => { $('#wzErro').textContent = m; };
@@ -812,7 +812,9 @@ async function wizGerar() {
     conta = await api('/api/conta');
     gravar('unidade', r.equipe.id); await carregaEquipes();
     if (!r.escala) return telaPagar();
-    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; telaFimQuiz();
+    // o total de funcionários da empresa sai da equipe contada no quiz (o cadastro não pergunta mais)
+    if (!wz.soUnidade && !(typeof cd !== 'undefined' && +cd?.funcionarios_qtd)) api('/api/empresa', {method: 'PUT', body: {funcionarios_qtd: pessoas.length}}).catch(() => {});
+    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; telaFimQuiz({pessoas: pessoas.length, unidade: unidade.nome});
   } catch (err) {
     wz.i = perguntas().length - 1; wizDesenha(); $('#wzErro').textContent = err.message;
   }
@@ -820,11 +822,16 @@ async function wizGerar() {
 // fim do primeiro acesso: a escala ficou pronta. Antes de abrir, o app da Google Play e os materiais (os antigos order bumps do checkout)
 const CAPA_MAT_FIM = {kit_rh: 'mat-kit', calculadora: 'mat-calc', plaquinhas: 'mat-placas'};
 const QUERO_FIM = {kit_rh: 'Quero o Kit RH', calculadora: 'Quero a Calculadora', plaquinhas: 'Quero as Plaquinhas'};
-async function telaFimQuiz() {
+async function telaFimQuiz(info = {}) {
   const playStore = !window.APP_ANDROID && !/iphone|ipad|ipod/i.test(navigator.userAgent);
   let mats = [];
   if (!window.APP_ANDROID && conta?.papel === 'dono') mats = await api('/api/extras').then(l => (Array.isArray(l) ? l : []).filter(x => !x.comprado && x.checkout)).catch(() => []);
-  if (!playStore && !mats.length) return ir('escala');
+  const ini = semanaInicial();
+  // o que ficou pronto, em 3 linhas: quem, a regra e a partir de quando
+  const feito = `<ul class="fim-feito">
+      <li><b>${info.pessoas ? plural(info.pessoas, 'colaborador', 'colaboradores') : 'Sua equipe'}</b><span>${info.unidade ? esc(info.unidade) : 'na escala'}</span></li>
+      <li><b>2 folgas por semana</b><span>domingo em rodízio, dentro da nova lei</span></li>
+      <li><b>4 semanas prontas</b><span>a partir de ${br(ini)} · as próximas se montam sozinhas</span></li></ul>`;
   const reaisX = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
   const play = playStore ? `<a class="fim-play" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">
       <img src="/img/icone-192.png?v=20261115b" alt="" width="52" height="52"><span><b>Baixe o app na Google Play</b><small>A escala no celular, como aplicativo. É só entrar com o mesmo e-mail.</small></span><i>Baixar</i></a>` : '';
@@ -833,10 +840,13 @@ async function telaFimQuiz() {
       <div><b>${esc(x.nome)}</b><p>${esc(x.resumo)}</p>
       <a class="btn pq" href="${esc(comEmail(x.checkout))}" target="_blank" rel="noopener" data-mat="${esc(x.extra)}">${esc(QUERO_FIM[x.extra] || 'Quero')} · ${reaisX(x.preco)}</a></div></article>`).join('')}</div>
       <p class="dica" style="text-align:center">Pagamento único. Os arquivos aparecem em Menu → Seus materiais logo depois do pagamento.</p>` : '';
-  $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card fim-quiz">
-    <div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Sua escala está pronta, dentro da lei.</b><span>Falta só conferir e publicar para a equipe.</span></div></div>
-    ${play}${lista}
-    <button class="btn cheio" id="fimVerEscala" style="margin-top:16px">Ver minha escala</button></div></div>`;
+  $('#v-comecar').innerHTML = `<div class="quiz-wrap com-fases"><div class="quiz-card fim-quiz">
+    <div class="q-fases" aria-hidden="true">${['Empresa', 'Equipe', 'Escala'].map(n => `<div class="q-fase feita"><i><b style="width:100%"></b></i><span>${n}</span></div>`).join('')}</div>
+    <div class="fim-topo"><svg class="fim-ok" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg>
+      <h1>Sua escala está pronta.</h1><p>Dentro da nova lei. Agora é conferir e mandar para a equipe.</p></div>
+    ${feito}
+    <button class="btn q-continuar" id="fimVerEscala" type="button">Ver minha escala<span aria-hidden="true" class="q-seta">→</span></button>
+    ${play}${lista}</div></div>`;
   $('#fimVerEscala').onclick = () => ir('escala');
   document.querySelectorAll('[data-mat]').forEach(a => a.addEventListener('click', () => { if (window.rastrear) rastrear('InitiateCheckout', {value: +(mats.find(m => m.extra === a.dataset.mat)?.preco || 0), currency: 'BRL', content_name: a.dataset.mat}); }));
 }
@@ -924,7 +934,7 @@ async function telaPlano() {
   v.innerHTML = `${dono ? heroPlano() : `<h1>Meu plano</h1><p class="sub">Seu plano, o que você comprou e os pagamentos.</p>`}
     ${dono ? '<div class="pl-grade"><article class="cartao pl-card" id="plRenovar"></article><article class="cartao pl-card" id="plExtras"><h3>Serviços adicionais</h3><p class="dica">Carregando…</p></article></div><article class="cartao pl-card" id="plPagos"><h3>Histórico de pagamentos</h3><p class="dica">Carregando…</p></article>'
       : `<article class="cartao pl-card"><h3>O plano é do dono da empresa</h3><p>Quem paga e renova é ${esc(conta.empresa || 'o dono da empresa')}. ${conta.vencido ? `O plano venceu em ${br(conta.acesso_ate)}: peça para renovar.` : conta.acesso_ate ? `O acesso vai até ${br(conta.acesso_ate)}.` : ''}</p></article>`}
-    ${conta.papel !== 'contador' ? `<article class="cartao pl-card pl-ind"><div><h3>Indique e ganhe 10% de desconto</h3><p>Cada empresa que comprar pelo seu link dá 10% de desconto no seu próximo pagamento.</p></div><button type="button" class="btn sec" data-ir="indique">Pegar meu link</button></article>` : ''}`;
+    ${typeof ganhaIndicando === 'function' && ganhaIndicando() ? `<article class="cartao pl-card pl-ind"><div><h3>Indique e ganhe 10% de desconto</h3><p>Cada empresa que comprar pelo seu link dá 10% de desconto no seu próximo pagamento.</p></div><button type="button" class="btn sec" data-ir="indique">Pegar meu link</button></article>` : ''}`;
   if (!dono) return;
   const pl = eu.plano, p = eu.planos || {}, c = eu.checkouts;
   $('#plRenovar').innerHTML = !c ? `<h3>Renovar</h3><p>Para renovar ou levar o ano inteiro, abra <b>suaescala5x2.com/app</b> no navegador.</p>`

@@ -67,7 +67,7 @@
       sem_cnpj: !!b.sem_cnpj && b.porte === 'mei', cnpj: soCnpj(b.cnpj) || null,
       responsavel: t(b.responsavel, 80), responsavel_cargo: t(b.responsavel_cargo, 60), telefone: soNum(b.telefone).replace(/^55(?=\d{10,11}$)/, '').slice(0, 11),
       cep: soNum(b.cep).slice(0, 8), endereco: t(b.endereco, 160) || null, uf: t(b.uf, 2).toUpperCase(), cidade: t(b.cidade, 80),
-      segmento: t(b.segmento, 20), funcionarios_qtd: Math.round(+b.funcionarios_qtd), unidades_qtd: Math.round(+b.unidades_qtd),
+      segmento: t(b.segmento, 20), funcionarios_qtd: +b.funcionarios_qtd ? Math.round(+b.funcionarios_qtd) : null, unidades_qtd: Math.round(+b.unidades_qtd),
       como_conheceu: ORIGENS[b.como_conheceu] ? b.como_conheceu : null, como_conheceu_outro: t(b.como_conheceu_outro, 80) || null,
     };
     if (d.sem_cnpj) d.cnpj = null;
@@ -84,7 +84,8 @@
     if (!d.uf || !/^[A-Z]{2}$/.test(d.uf)) return falha('uf', 'Escolha o estado.');
     if (!d.cidade) return falha('cidade', 'Escreva a cidade.');
     if (!d.segmento) return falha('segmento', 'Escolha o tipo de negócio.');
-    if (!(d.funcionarios_qtd >= 1 && d.funcionarios_qtd <= 100000)) return falha('funcionarios_qtd', 'Quantos funcionários a empresa tem? Pelo menos 1.');
+    // o total de funcionários é opcional aqui: o quiz da escala conta a equipe e preenche depois
+    if (d.funcionarios_qtd != null && !(d.funcionarios_qtd >= 1 && d.funcionarios_qtd <= 100000)) return falha('funcionarios_qtd', 'Quantos funcionários a empresa tem? Pelo menos 1.');
     if (!(d.unidades_qtd >= 1 && d.unidades_qtd <= 1000)) return falha('unidades_qtd', 'Quantas lojas ou unidades? Pelo menos 1.');
     if (!d.como_conheceu) return falha('como_conheceu', 'Conte como conheceu a Sua Escala 5x2.');
     return { dados: d };
