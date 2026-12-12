@@ -15,7 +15,7 @@
       dicas: ['Sexta e sábado costumam pedir mais gente no caixa.', 'Açougue e padaria internos podem ser cadastrados como funções.'] },
     farmacia: { nome: 'Farmácia / drogaria', local: 'farmácia', comercio: true, abertos: [1,1,1,1,1,1,1], minimo: [3,3,3,3,3,3,2], abre: '07:00', fecha: '22:00',
       funcoes: ['Farmacêutico(a)', 'Balconista', 'Caixa', 'Gerente'],
-      criticas: [{ nome: 'Farmacêutico(a)', chave: 'farmac', minimo: [2,2,2,2,2,2,2], explica: 'A farmácia só pode funcionar com farmacêutico presente durante todo o horário (Lei 13.021/2014, art. 6º). Se abre mais de 9h por dia, são 2 farmacêuticos por dia, um em cada turno.' }],
+      criticas: [{ nome: 'Farmacêutico(a)', chave: 'farmac', lei: true, minimo: [2,2,2,2,2,2,2], explica: 'A farmácia só pode funcionar com farmacêutico presente durante todo o horário (Lei 13.021/2014, art. 6º). Se abre mais de 9h por dia, são 2 farmacêuticos por dia, um em cada turno.' }],
       dicas: ['Marque quem é farmacêutico: a escala nunca deixa um dia sem.'] },
     varejo: { nome: 'Loja (roupas, calçados, shopping)', local: 'loja', comercio: true, abertos: [1,1,1,1,1,1,1], minimo: [2,2,2,2,3,4,3], abre: '10:00', fecha: '22:00',
       funcoes: ['Vendedor(a)', 'Caixa', 'Estoquista', 'Gerente'], criticas: [],
@@ -105,6 +105,22 @@
     if (facultCache[ano]) return facultCache[ano];
     const p = pascoa(ano), d = n => { const x = new Date(p); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
     return (facultCache[ano] = { [d(-48)]: 'Carnaval (segunda)', [d(-47)]: 'Carnaval (terça)', [d(60)]: 'Corpus Christi' });
+  }
+  // outras datas do ano que não são feriado: pontos facultativos (Carnaval, Quarta de Cinzas até 14h, Corpus Christi)
+  // e datas fortes do comércio (movimento maior: vale reforçar a escala). A loja abre normalmente.
+  function outrasDatas(ano) {
+    const p = pascoa(ano), d = n => { const x = new Date(p); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+    const nDom = (mes, n) => { const x = new Date(Date.UTC(ano, mes - 1, 1)); x.setUTCDate(1 + (7 - x.getUTCDay()) % 7 + 7 * (n - 1)); return iso(x); };
+    const bf = (() => { const x = new Date(Date.UTC(ano, 10, 1)); x.setUTCDate(1 + (4 - x.getUTCDay() + 7) % 7 + 21 + 1); return iso(x); })(); // dia seguinte à 4ª quinta de novembro
+    return [
+      { data: d(-48), nome: 'Carnaval (segunda)', tipo: 'facultativo' }, { data: d(-47), nome: 'Carnaval (terça)', tipo: 'facultativo' },
+      { data: d(-46), nome: 'Quarta-feira de Cinzas', tipo: 'facultativo', obs: 'ponto facultativo até 14h' },
+      { data: `${ano}-03-15`, nome: 'Dia do Consumidor', tipo: 'comercio' },
+      { data: nDom(5, 2), nome: 'Dia das Mães', tipo: 'comercio' }, { data: d(60), nome: 'Corpus Christi', tipo: 'facultativo' },
+      { data: `${ano}-06-12`, nome: 'Dia dos Namorados', tipo: 'comercio' }, { data: nDom(8, 2), nome: 'Dia dos Pais', tipo: 'comercio' },
+      { data: bf, nome: 'Black Friday', tipo: 'comercio' },
+      { data: `${ano}-12-24`, nome: 'Véspera de Natal', tipo: 'comercio' }, { data: `${ano}-12-31`, nome: 'Véspera de Ano Novo', tipo: 'comercio' },
+    ].sort((a, b) => a.data < b.data ? -1 : 1);
   }
   // Feriados estaduais (data magna / leis estaduais). Feriados municipais a empresa informa.
   const ESTADUAIS = {
@@ -390,7 +406,7 @@
     // 3. duas folgas por semana
     const semDuas = [];
     e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length, seis = somaDias(e.inicio, s * 7 + 6) < INICIO_5X2; if (livres < (seis ? 1 : 2) && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
-    itens.push(semDuas.length ? { ok: false, titulo: 'Folga faltando', texto: `Sem as 2 folgas da semana: ${semDuas.slice(0, 3).join(', ')}${semDuas.length > 3 ? '…' : ''}. Ajuste clicando no dia.` }
+    itens.push(semDuas.length ? { ok: false, lei: true, titulo: 'Folga faltando', texto: `Sem as 2 folgas da semana: ${semDuas.slice(0, 3).join(', ')}${semDuas.length > 3 ? '…' : ''}. Ajuste clicando no dia.` }
       : { ok: true, titulo: '2 folgas por semana para todos', texto: 'Ninguém trabalha mais de 5 dias na semana.' });
     // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 4; mulheres: 1 a cada 2, CLT art. 386)
     // opts.domingosAntes[i]: domingos seguidos que a pessoa já trabalhou antes do período analisado
@@ -401,8 +417,8 @@
       const ruimM = seguidos.filter(x => x.mulher && x.ds < ds && x.max >= x.ds), ruim = seguidos.filter(x => !ruimM.includes(x) && x.max >= x.ds);
       const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTE 2.041/2026).`;
       const regraM = seguidos.some(x => x.mulher && x.ds < ds) ? ' Mulheres: folga no domingo a cada 15 dias (CLT, art. 386).' : '';
-      if (ruimM.length) itens.push({ ok: false, titulo: 'Domingo de folga das mulheres', texto: ruimM.map(x => `${x.nome}: domingo de folga a cada 15 dias (CLT, art. 386)`).join('. ') + '.' });
-      if (ruim.length) itens.push({ ok: false, titulo: 'Domingo seguido demais', texto: `${ruim.map(x => x.nome).join(', ')} ${ruim.length === 1 ? 'trabalha' : 'trabalham'} ${ds} domingos seguidos. ${regra}` });
+      if (ruimM.length) itens.push({ ok: false, lei: true, titulo: 'Domingo de folga das mulheres', texto: ruimM.map(x => `${x.nome}: domingo de folga a cada 15 dias (CLT, art. 386)`).join('. ') + '.' });
+      if (ruim.length) itens.push({ ok: false, lei: true, titulo: 'Domingo seguido demais', texto: `${ruim.map(x => x.nome).join(', ')} ${ruim.length === 1 ? 'trabalha' : 'trabalham'} ${ds} domingos seguidos. ${regra}` });
       if (!ruim.length && !ruimM.length) itens.push({ ok: true, titulo: 'Rodízio de domingo em dia', texto: regra.replace('deve cair', 'cai') + regraM });
     }
     // 4b. função que não pode faltar (farmacêutico, caixa, cozinha...)
@@ -412,7 +428,7 @@
       const faltas = [];
       e.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (e.abertos[d] && (c.minimo?.[d] || 0) > 0 && !feriadoFechado(somaDias(e.inicio, s * 7 + d), opts.ctx)) { const p = membros.filter(i => sem[i]?.[d] === 'T').length; if (p < c.minimo[d]) faltas.push(`${somaDias(e.inicio, s * 7 + d).slice(8)}/${somaDias(e.inicio, s * 7 + d).slice(5, 7)}: ${p} de ${c.minimo[d]}`); } });
       itens.push(faltas.length
-        ? { ok: false, titulo: `${c.nome}: falta em ${pl(faltas.length, 'dia', 'dias')}`, texto: `${faltas.slice(0, 4).join(' · ')}${faltas.length > 4 ? ' · …' : ''}. ${pess(membros.length)} com essa função. ${c.explica || ''}` }
+        ? { ok: false, lei: !!c.lei, titulo: `${c.nome}: falta em ${pl(faltas.length, 'dia', 'dias')}`, texto: `${faltas.slice(0, 4).join(' · ')}${faltas.length > 4 ? ' · …' : ''}. ${pess(membros.length)} com essa função. ${c.explica || ''}` }
         : { ok: true, titulo: `${c.nome} em todos os dias`, texto: `${pess(membros.length)} com essa função, cobrindo o mínimo de cada dia. ${c.explica || ''}` });
     }
     // 5. horas por semana (EC 141/2026)
@@ -421,8 +437,8 @@
     const limMin = Math.min(lim, limFim);
     // transição (42h): até 8h24 por dia em 5 dias, sem hora extra (liminar do STF de 12/11/2026, ADIs 8.041 e 8.042)
     if (horasDia > 8 && limMin === 42 && horasDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(horasDia)} por dia: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
-    else if (horasDia > 8) itens.push({ ok: false, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
-    else if (semanais > limMin) itens.push({ ok: false, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
+    else if (horasDia > 8) itens.push({ ok: false, lei: true, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
+    else if (semanais > limMin) itens.push({ ok: false, lei: true, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
     else itens.push({ ok: true, titulo: `${hm(semanais)} por semana`, texto: semanais <= 40
       ? 'Já dentro do limite final de 40h da nova lei. Não vai precisar mudar em 2027.'
       : `Dentro do limite de ${limMin}h deste período. A partir de 16/12/2027 o limite cai para 40h.` });
@@ -438,8 +454,8 @@
     const abertosFer = fer.filter(f => f.abre && f.trabalham);
     if (fer.length) itens.push({ ok: null, titulo: `${pl(fer.length, 'feriado', 'feriados')} no período`, texto: fer.map(f => `${f.data.slice(8)}/${f.data.slice(5, 7)} ${f.nome}: ${f.abre ? `abre, ${f.trabalham} trabalhando` : 'fechado, todos folgam'}`).join(' · ') + '.'
       + (abertosFer.length ? ' Quem trabalha no feriado recebe em dobro ou ganha outra folga na semana (Lei 605/49). No comércio, abrir em feriado depende da convenção coletiva.' : '') });
-    const problemas = itens.filter(x => x.ok === false).length;
-    return { itens, problemas, necessarios, n, diasAbertos, horasSemana: semanais, limite: limMin,
+    const problemas = itens.filter(x => x.ok === false).length, foraDaLei = itens.filter(x => x.ok === false && x.lei).map(x => x.titulo);
+    return { itens, problemas, foraDaLei, necessarios, n, diasAbertos, horasSemana: semanais, limite: limMin,
       resumo: problemas ? `${pl(problemas, 'ponto', 'pontos')} para ajustar antes de publicar a escala.` : 'Escala dentro da regra: pode publicar para a equipe.' };
   }
 
@@ -521,6 +537,6 @@
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
   const api = { iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
-    feriadoAberto, feriadoFechado, feriadosEntre, diasFeriadoFechado, configFeriados, avaliar };
+    feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

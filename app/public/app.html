@@ -146,6 +146,7 @@ main.larga{max-width:1180px}
 .status small{display:block;font-weight:500;font-size:.85rem;opacity:.85}
 .status.ok{background:var(--verde-claro);color:var(--verde-esc-tx)}.status.ok .ic{color:var(--verde-tx)}
 .status.ruim{background:var(--amarelo-claro);color:var(--amarelo-tx)}.status.ruim .ic{color:#8a5a00}
+.status.lei{background:var(--vermelho-claro);color:var(--vermelho-esc-tx);box-shadow:inset 0 0 0 1.5px var(--vermelho)}.status.lei .ic{background:var(--vermelho);color:#fff}
 .dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:14px}
 .dias button{border:1.5px solid var(--linha);background:var(--sup);border-radius:12px;padding:8px 0 7px;cursor:pointer;line-height:1.15;position:relative}
 .dias button small{display:block;font-size:.72rem;font-weight:700;color:var(--mut);text-transform:uppercase}
@@ -1610,13 +1611,12 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 #escModos.esc-modos{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:none;padding:0;border-radius:0;margin-bottom:14px}
 .esc-per,.esc-ver{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--linha2)}
 .esc-ver{align-items:center}
-.esc-ver>span{padding:0 8px 0 10px;color:var(--mut);font-weight:700;font-size:.8rem}
 #escModos .esc-per button,#escModos .esc-ver button{flex:0 0 auto;min-height:40px;padding:0 14px;border:0;background:none;border-radius:9px;font-weight:700;font-size:.875rem;color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #escModos .esc-ver button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #escModos button.on{background:var(--sup);color:var(--tinta);box-shadow:0 1px 3px rgba(7,29,65,.18)}
 :root[data-tema="escuro"] #escModos button.on{background:var(--azul);color:#fff}
 @media(prefers-color-scheme:dark){:root[data-tema="auto"] #escModos button.on{background:var(--azul);color:#fff}}
-@media(max-width:620px){#escModos .esc-per,#escModos .esc-ver{flex:1 1 100%}#escModos .esc-per button,#escModos .esc-ver button{flex:1 1 0;justify-content:center;padding:0 6px;font-size:.8125rem}.esc-ver>span{display:none}#escModos .esc-ver button svg{display:none}}
+@media(max-width:620px){#escModos .esc-per,#escModos .esc-ver{flex:1 1 100%}#escModos .esc-per button{flex:1 1 0;justify-content:center;padding:0 6px;font-size:.8125rem}}
 /* fotinha com as iniciais */
 .avc{--h:210;flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:hsl(var(--h) 65% 90%);color:hsl(var(--h) 55% 28%);font:800 .8rem/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
 .avc.pq{width:28px;height:28px;font-size:.68rem}
@@ -1972,6 +1972,56 @@ body.menu-recolhido .lat-esh .lat-cad{display:none}
 @media(prefers-reduced-motion:reduce){.au-pessoas button,.au-tipos button,.au-resumo{transition:none;animation:none}}
 #ocLista .oc-item{display:flex;align-items:center;gap:12px}#ocLista .oc-meio{flex:1;min-width:0}
 .fer-ano{display:flex;align-items:baseline;gap:10px;font:800 1.3rem/1 var(--display);color:var(--tinta);margin:22px 0 10px}.fer-ano:first-child{margin-top:4px}.fer-ano small{font:600 .85rem var(--corpo);color:var(--mut)}
+
+/* Visualizar por (lista de escolha) */
+#escModos .esc-ver{display:flex;align-items:center;gap:8px;padding:3px 3px 3px 12px;border-radius:12px;background:var(--linha2);margin:0;cursor:pointer}
+#escModos .esc-ver>span:first-child{padding:0;color:var(--mut);font-weight:700;font-size:.82rem;white-space:nowrap;display:inline}
+.esc-ver-sel{position:relative;display:inline-flex;align-items:center;background:var(--sup);border-radius:9px;box-shadow:0 1px 2px rgba(12,27,51,.08)}
+.esc-ver-sel svg{position:absolute;left:10px;width:18px;height:18px;fill:none;stroke:var(--tinta);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.esc-ver-sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23566173' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center;min-height:40px;padding:0 36px 0 36px;font:700 .875rem var(--corpo);color:var(--tinta);cursor:pointer;border-radius:9px;width:auto}
+.esc-ver-sel select:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+@media(max-width:620px){#escModos .esc-ver{flex:1 1 100%;justify-content:space-between}.esc-ver-sel{flex:1}.esc-ver-sel select{width:100%}}
+/* Semana › Agenda: um dia por coluna */
+.ags{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:start}
+.ags-col{background:var(--sup);border:1px solid var(--linha);border-radius:14px;padding:10px 8px;display:grid;gap:8px;min-height:180px;align-content:start}
+.ags-col.hoje{border-color:var(--azul);box-shadow:inset 0 0 0 1px var(--azul)}
+.ags-col.fechado{background:var(--sup2)}
+.ags-cab{text-align:center;padding-bottom:6px;border-bottom:1px solid var(--linha2)}
+.ags-cab small{display:block;font:800 .72rem var(--display);color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.ags-cab b{font:800 1.35rem/1.1 var(--display);color:var(--tinta)}
+.ags-col.hoje .ags-cab b{color:var(--azul)}
+.ags-fer{display:flex;align-items:center;gap:6px;font-size:.74rem;font-weight:700;color:var(--amarelo-tx);background:var(--amarelo-claro);border-radius:8px;padding:4px 6px}
+.ags-fer .fer-svg{width:18px;height:18px;flex:none}
+.ags-trab{display:grid;gap:6px}
+.ags-p{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;background:var(--azul-claro);border-radius:10px;padding:6px;cursor:pointer;color:var(--tinta);min-width:0}
+.ags-p .avc{width:26px;height:26px;font-size:.62rem}
+.ags-p span{min-width:0}.ags-p b{display:block;font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ags-p small{display:block;font-size:.7rem;color:var(--azul-tx);font-weight:700}
+.ags-p:hover{box-shadow:inset 0 0 0 1px var(--azul)}
+.ags-folga{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;border-top:1px dashed var(--linha)}
+.ags-folga small{flex:1 1 100%;font-size:.7rem;font-weight:800;color:var(--mut)}
+.ags-folga span{font-size:.72rem;font-weight:700;background:var(--amarelo-claro);color:var(--amarelo-tx);border-radius:99px;padding:2px 8px}
+.ags-folga span.aus{background:var(--roxo-claro);color:var(--roxo-tx)}
+.ags-vazio{font-size:.78rem;color:var(--mut);text-align:center;margin:8px 0}
+@media(max-width:1100px){.ags{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch}.ags-col{flex:0 0 150px;scroll-snap-align:start}}
+
+.fer-outras{font:800 1rem var(--display);color:var(--tinta);margin:18px 0 8px}
+.fer-outras small{display:block;font:500 .84rem var(--corpo);color:var(--mut);margin-top:2px}
+.fer-cal li.outra .fer-cal-st{background:var(--sup2);color:var(--mut)}
+.fer-cal li.outra.comercio .fer-cal-st{background:var(--verde-claro);color:var(--verde-esc-tx)}
+
+.oc-filtro{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.oc-filtro .chip{border:1px solid var(--linha);background:var(--sup);border-radius:99px;padding:7px 14px;font-weight:700;color:var(--texto);cursor:pointer;font-size:.86rem;min-height:36px}
+.oc-filtro .chip span{color:var(--mut);font-weight:600;margin-left:2px}
+.oc-filtro .chip.on{background:var(--azul);border-color:var(--azul);color:#fff}.oc-filtro .chip.on span{color:#dce7fb}
+@media(max-width:620px){.oc-filtro{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px}.oc-filtro .chip{flex:0 0 auto}}
+
+.fech-ck{margin-bottom:12px}@media print{.fech-ck{display:none}}.fech-ck h2{font:800 1.05rem var(--display);margin:0 0 8px}
+.fech-ck ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.fech-ck li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linha2)}.fech-ck li:first-child{border-top:0}
+.fech-ck li>div{flex:1;min-width:0}.fech-ck li b{display:block;font-size:.95rem}.fech-ck li small{display:block;color:var(--mut);font-size:.84rem}
+.fech-ck .ck{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:var(--verde-claro);color:var(--verde-tx)}
+.fech-ck li.pend .ck{background:var(--amarelo-claro);color:var(--amarelo-tx)}
 </style>
 </head>
 <body>
@@ -2112,8 +2162,8 @@ body.menu-recolhido .lat-esh .lat-cad{display:none}
 
     <!-- férias e faltas -->
     <section class="vista hide" id="v-feriados">
-      <h1>Feriados</h1>
-      <p class="sub">Os próximos feriados da unidade, quanto falta e se ela abre ou fecha. A escala já conta com eles.</p>
+      <h1>Feriados e datas</h1>
+      <p class="sub">Os próximos feriados da unidade, quanto falta e se ela abre ou fecha, e as outras datas que mexem com a escala: pontos facultativos e datas fortes do comércio.</p>
       <div id="ferCorpo"></div>
     </section>
     <section class="vista hide" id="v-funcoes">
@@ -2148,9 +2198,9 @@ body.menu-recolhido .lat-esh .lat-cad{display:none}
         <div class="sem-nav mes-nav" id="fechMesNav"></div>
         <div><label for="fechEq" style="margin-top:0">Unidade</label><select id="fechEq"></select></div>
       </div>
+      <div id="fechAvisos"></div>
       <div class="cartao" id="fechStatus" style="margin-bottom:12px"></div>
       <div class="acoes" style="margin:0 0 14px"><button class="btn azul" id="btnCsv">Baixar planilha</button><button class="btn sec" id="btnImpFech">Imprimir</button></div>
-      <div id="fechAvisos"></div>
       <div class="cartao rolagem" id="fechResumo" style="margin-bottom:12px" tabindex="0" role="region" aria-label="Resumo da competência"></div>
       <div class="cartao"><h3 style="margin-bottom:10px">Dia a dia</h3><div class="rolagem" id="fechEspelho" tabindex="0" role="region" aria-label="Dia a dia da competência"></div>
         <div class="legenda"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span></div>
@@ -2309,18 +2359,18 @@ body.menu-recolhido .lat-esh .lat-cad{display:none}
 </dialog>
 
 <script src="/rastreio.js" defer></script>
-<script src="/scheduler.js?v=44"></script>
+<script src="/scheduler.js?v=45"></script>
 <script src="/cadastro.js?v=36"></script>
 <script src="/ooxml.js?v=37"></script>
 <script src="/exportar.js?v=52"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=1"></script>
-<script src="/feriados-ico.js?v=1"></script>
-<script src="/inicio.js?v=108"></script>
-<script src="/materiais-personalizados.js?v=4"></script>
-<script src="/extras-materiais.js?v=41"></script>
-<script src="/app.js?v=77"></script>
+<script src="/feriados-ico.js?v=2"></script>
+<script src="/inicio.js?v=109"></script>
+<script src="/materiais-personalizados.js?v=5"></script>
+<script src="/extras-materiais.js?v=42"></script>
+<script src="/app.js?v=78"></script>
 <script src="/suporte.js?v=7" defer></script>
 </body>
 </html>

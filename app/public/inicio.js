@@ -347,7 +347,7 @@ function proximoPasso() {
 }
 async function telaInicio() {
   const v = $('#v-inicio'), dono = conta.papel === 'dono', cont = conta.papel === 'contador';
-  const [p, extras] = await Promise.all([api('/api/inicio'), api('/api/extras').catch(() => []), jor ? null : carregaJornada()]);
+  const [p, extras] = await Promise.all([api('/api/inicio'), api('/api/extras').catch(() => []), carregaJornada()]);
   progresso = p;
   const ps = proximoPasso();
   // faixa de banners em imagem
@@ -383,7 +383,6 @@ async function telaInicio() {
     ${carrosselImg}
     <header class="nf-oi"><p>Olá, <b>${esc(nomeCurto(eu.nome))}</b></p><h1>${esc(conta.empresa || 'Sua empresa')}</h1>
       <p class="nf-data">${dataLonga(hojeIso())}</p></header>
-    ${!ehModoContador() ? htmlEscalinha() : ''}
     ${passo}
     ${atual && p.unidades && !ehModoContador() ? `<div class="ini-baixo"><section class="ih2" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Hoje</h2><p class="dica">Carregando…</p></section>${htmlProxFeriados()}</div>` : ''}
     ${fileira('fAula', 'Aprenda mais', aulas, '<button class="nf-ver" data-ir="aula">Ver todas</button>')}
@@ -471,7 +470,16 @@ function telaFeriados() {
       <div class="fer-cal-tx"><b>${esc(f.nome)}</b><small>${diaSemFer(f.data)}, ${br(f.data)} · ${TIPO_FER[f.tipo] || ''}</small></div>
       <span class="fer-cal-q">${quandoFer(f.data)}</span><span class="fer-cal-st">${f.abre ? 'Abre' : 'Fecha'}</span>
       <button type="button" class="btn-mini" data-fer-sem="${f.data}">Ver a semana</button></li>`;
-  el.innerHTML = `${anos.map(a => { const fs = lista.filter(f => f.data.startsWith(a)); return `<h2 class="fer-ano">${a}<small>${plural(fs.length, 'feriado', 'feriados')}${a === hojeIso().slice(0, 4) ? ' até o fim do ano' : ''}</small></h2><ul class="fer-cal">${fs.map(itemFer).join('')}</ul>`; }).join('') || '<p class="dica">Nenhum feriado nos próximos meses.</p>'}
+  // outras datas (não são feriado): pontos facultativos e datas fortes do comércio, sem as que a unidade já marcou como feriado
+  const ctx = ctxU(), hoje = hojeIso(), fim = soma(hoje, 400);
+  const outras = Array.from({ length: +fim.slice(0, 4) - +hoje.slice(0, 4) + 1 }, (_, i) => +hoje.slice(0, 4) + i).flatMap(a => Escala.outrasDatas(a))
+    .filter(o => o.data >= hoje && o.data <= fim && !Escala.feriado(o.data, ctx));
+  const itemOutra = o => `<li class="outra ${o.tipo}"><span class="fer-cal-ico" aria-hidden="true">${icoFer(o.nome)}</span>
+      <div class="fer-cal-tx"><b>${esc(o.nome)}</b><small>${diaSemFer(o.data)}, ${br(o.data)} · ${o.tipo === 'comercio' ? 'Data do comércio: movimento maior' : 'Ponto facultativo' + (o.obs ? ` (${o.obs.replace('ponto facultativo ', '')})` : '')}</small></div>
+      <span class="fer-cal-q">${quandoFer(o.data)}</span><span class="fer-cal-st">Abre</span>
+      <button type="button" class="btn-mini" data-fer-sem="${o.data}">Ver a semana</button></li>`;
+  el.innerHTML = `${anos.map(a => { const fs = lista.filter(f => f.data.startsWith(a)), os = outras.filter(o => o.data.startsWith(a)); return `<h2 class="fer-ano">${a}<small>${plural(fs.length, 'feriado', 'feriados')}${a === hoje.slice(0, 4) ? ' até o fim do ano' : ''}</small></h2><ul class="fer-cal">${fs.map(itemFer).join('')}</ul>
+      ${os.length ? `<h3 class="fer-outras">Outras datas de ${a}<small>Não são feriado: a unidade abre normalmente. Nas datas do comércio o movimento costuma ser maior, vale reforçar a escala.</small></h3><ul class="fer-cal">${os.map(itemOutra).join('')}</ul>` : ''}`; }).join('') || '<p class="dica">Nenhum feriado nos próximos meses.</p>'}
     <div class="nota" style="margin-top:14px"><b>Semana com feriado:</b> se a unidade fecha, todos folgam no feriado e as 2 folgas da semana continuam (o feriado é um descanso pago à parte, Lei 605/49). Por isso a semana do Natal e a do Ano Novo têm 3 dias sem trabalho. Se precisar de gente, marque que a unidade abre no feriado: quem trabalhar recebe em dobro ou ganha outra folga. No comércio, abrir em feriado depende da convenção coletiva.</div>
     ${podeEditar() ? '<p style="margin-top:12px"><button type="button" class="btn sec" data-ir="funcionamento">Escolher em quais feriados a unidade abre</button></p>' : ''}`;
   $$('[data-fer-sem]').forEach(b => b.onclick = () => { semData = segundaDe(b.dataset.ferSem); semana = null; ir('escala/semana'); });
@@ -480,7 +488,7 @@ function telaFeriados() {
 let enviadaMarcada = false;
 window.marcaEnviada = () => {
   if (enviadaMarcada || !podeEditar() || progresso?.escala_enviada) return;
-  enviadaMarcada = true; api('/api/inicio/enviada', { method: 'POST' }).then(() => { if (jor?.fatos) jor.fatos.publicada = true; }).catch(() => { enviadaMarcada = false; });
+  enviadaMarcada = true; api('/api/inicio/enviada', { method: 'POST' }).then(async () => { if (progresso) progresso.escala_enviada = true; await carregaJornada(); if (ultGuia) pintaGuia(...ultGuia); }).catch(() => { enviadaMarcada = false; });
 };
 
 // ================= menu lateral (computador) e gaveta (celular) =================

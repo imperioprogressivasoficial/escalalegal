@@ -294,6 +294,7 @@ async function carregaJornada() { try { jor = await api('/api/jornada'); } catch
 const fato = k => jor?.fatos?.[k];
 const raizTela = r => String(r || '').split('/')[0];
 // a faixa só aparece quando o passo é em outra tela; na tela do passo, o próprio botão dela fica em destaque
+let ultGuia = null; // [vista, rota] da tela aberta, para repintar a faixa quando o passo muda
 function pintaGuia(vista, v) {
   const sec = document.getElementById('v-' + vista); if (!sec) return;
   const velha = sec.querySelector(':scope > .guia'); if (velha) velha.outerHTML = '';
@@ -376,7 +377,7 @@ async function rota() {
     else if (v === 'contador') await telaContador();
     else if (v === 'empresa') { await telaEmpresa(); if (extra === 'historico') $('#listaHist')?.scrollIntoView({block: 'start'}); }
     else if (v === 'conta') telaConta();
-    pintaGuia(vista, v);
+    ultGuia = [vista, v]; pintaGuia(vista, v);
   } catch (err) { toast(err.message); }
 }
 // abas no topo de Colaboradores (colaboradores | ausências) e de Fechamento (competência | contabilidade)
@@ -985,8 +986,8 @@ async function telaEscala() {
   if (!semData) semData = semanaInicial();
   $('#semTit').textContent = tituloSemana(semData, modoEsc === 'mes' ? 27 : 6);
   $('#escModos').innerHTML = `<div class="esc-per" role="group" aria-label="Período">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']].map(([k, t]) => `<button type="button" data-ir="escala${k === 'dia' ? '' : '/' + k}" class="${modoEsc === k ? 'on' : ''}" ${modoEsc === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</div>
-    <div class="esc-ver" role="group" aria-label="Modo de ver"><span>Ver</span>${[['quadro', 'Quadro', ICO_VER.quadro], ['pessoa', 'Por colaborador', ICO_VER.pessoa], ['agenda', 'Agenda', ICO_VER.agenda]].map(([k, t, ic]) => `<button type="button" data-vista="${k}" class="${vistaEsc === k ? 'on' : ''}" aria-pressed="${vistaEsc === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${t}</b></button>`).join('')}</div>`;
-  $$('#escModos [data-vista]').forEach(b => b.onclick = () => { vistaEsc = b.dataset.vista; gravar('esc:vista', vistaEsc); $$('#escModos [data-vista]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); if (modoEsc === 'mes') desenhaMes(); else if (semana?.escala) desenhaSemana(); });
+    <label class="esc-ver"><span>Visualizar por</span><span class="esc-ver-sel"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO_VER[vistaEsc]}</svg><select id="escVista">${[['quadro', 'Quadro'], ['pessoa', 'Colaborador'], ['agenda', 'Agenda']].map(([k, t]) => `<option value="${k}" ${vistaEsc === k ? 'selected' : ''}>${t}</option>`).join('')}</select></span></label>`;
+  $('#escVista').onchange = ev => { vistaEsc = ev.target.value; gravar('esc:vista', vistaEsc); $('#escModos .esc-ver-sel svg').innerHTML = ICO_VER[vistaEsc]; if (modoEsc === 'mes') desenhaMes(); else if (semana?.escala) desenhaSemana(); };
   $('#semSub').textContent = modoEsc === 'mes' ? '4 semanas' : semData === segHoje ? 'Esta semana' : semData === soma(segHoje, 7) ? 'Semana que vem' : semData === soma(segHoje, -7) ? 'Semana passada' : '';
   $('#escCorpo').innerHTML = esqueletoSemana();
   const pedido = semData;
@@ -1157,6 +1158,7 @@ function desenhaSemana() {
   const minV = minVisto(e.minimo), vis = sem.map((_, f) => f).filter(f => naVisao(e.funcionarios[f])), trab = d => vis.filter(f => sem[f][d] === 'T').length;
   const furos = DIAS.map((_, d) => e.abertos[d] && !ferF(d) && trab(d) < minV[d]).filter(Boolean).length;
   const status = !a.problemas ? `<button class="status ok" id="btnAnalise"><span class="ic">✓</span><span>Escala dentro da lei<small>Toque para ver os detalhes</small></span></button>`
+    : a.foraDaLei?.length ? `<button class="status lei" id="btnAnalise"><span class="ic">!</span><span>Escala fora da lei<small>${esc(a.foraDaLei.slice(0, 2).join(' · '))}. Toque para ver como corrigir</small></span></button>`
     : `<button class="status ruim" id="btnAnalise"><span class="ic">!</span><span>${esc(a.resumo)}<small>${furos ? `${plural(furos, 'dia fica', 'dias ficam')} com menos gente. ` : ''}Toque para ver o que fazer</small></span></button>`;
   const pills = DIAS.map((d, i) => {
     const data = soma(semData, i), p = trab(i), fer = Escala.feriado(data, ctxU());
@@ -1742,11 +1744,23 @@ function pintaMesNav(id, rotulo) {
   nav.innerHTML = `<button type="button" class="seta" data-passo-mes="-1" aria-label="Mês anterior">‹</button><div class="tit" aria-live="polite"><b>${MES[m - 1]} de ${a}</b><small>${rotulo}</small></div><button type="button" class="seta" data-passo-mes="1" aria-label="Próximo mês">›</button>`;
   nav.querySelectorAll('[data-passo-mes]').forEach(b => b.onclick = () => { const d = new Date(a, m - 1 + +b.dataset.passoMes, 15); campo.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; campo.onchange(); });
 }
+let ocFiltro = '';
 async function telaOcorrencias() {
   if (!$('#ocMes').value) $('#ocMes').value = mesAtual();
   pintaMesNav('ocMes', 'Ausências do mês');
   const [de, ate] = limitesMes($('#ocMes').value);
-  const lista = await api(`/api/ocorrencias?de=${de}&ate=${ate}`);
+  const todas = await api(`/api/ocorrencias?de=${de}&ate=${ate}`);
+  // filtro: férias, faltas e atestados, afastamento, folga extra, banco de horas (só aparecem os que têm lançamento no mês)
+  const grupoOc = t => ['falta', 'atestado'].includes(t) ? 'faltas' : t;
+  const FILTRO_OC = [['', 'Todas'], ['ferias', 'Férias'], ['faltas', 'Faltas e atestados'], ['afastamento', 'Afastamentos'], ['folga_extra', 'Folgas extras'], ['banco_horas', 'Banco de horas']];
+  const conta_ = k => todas.filter(o => !k || grupoOc(o.tipo) === k).length;
+  if (ocFiltro && !conta_(ocFiltro)) ocFiltro = '';
+  let fil = $('#ocFiltro'); if (!fil) { fil = document.createElement('div'); fil.id = 'ocFiltro'; fil.className = 'oc-filtro'; fil.setAttribute('role', 'group'); fil.setAttribute('aria-label', 'Filtrar ausências'); $('#ocLista').before(fil); }
+  const chips = FILTRO_OC.filter(([k]) => !k || conta_(k));
+  fil.hidden = chips.length < 3;
+  fil.innerHTML = chips.map(([k, t]) => `<button type="button" class="chip${ocFiltro === k ? ' on' : ''}" aria-pressed="${ocFiltro === k}" data-ocf="${k}">${t} <span>${conta_(k)}</span></button>`).join('');
+  fil.querySelectorAll('[data-ocf]').forEach(b => b.onclick = () => { ocFiltro = b.dataset.ocf; telaOcorrencias(); });
+  const lista = todas.filter(o => !ocFiltro || grupoOc(o.tipo) === ocFiltro);
   const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${String(+o.horas).replace('.', ',')}h` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
   $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li class="oc-item">${avc(o.funcionario)}<div class="oc-meio"><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span><br>
       <span class="dica">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)} · ${dias(o)}${equipes.length > 1 ? ' · ' + esc(o.equipe) : ''}</span></div>
@@ -1797,6 +1811,19 @@ async function telaFechamento() {
   $('#btnCsv').closest('.acoes').classList.toggle('hide', !L.length);
   $('#fechEspelho').closest('.cartao').classList.toggle('hide', !L.length);
   if (!L.length) { $('#fechResumo').innerHTML = '<p class="dica">Ninguém neste mês.</p>'; $('#fechEspelho').innerHTML = ''; return; }
+  // confira antes de fechar: o que costuma faltar no fim do mês (ausências, feriados trabalhados, banco de horas, contabilidade)
+  if (!fech.fechado && podeEditar() && $('#fechMes').value <= mesAtual()) {
+    const soma_ = k => L.reduce((a, l) => a + (+l[k] || 0), 0);
+    const aus = soma_('faltas') + soma_('atestado') + soma_('ferias') + soma_('afastamento'), ferT = soma_('feriados'), banco = L.filter(l => +l.banco_mes).length;
+    const temCont = jor?.fatos ? jor.fatos.contador : true;
+    const it = (ok, tit, txt, ir_, bt) => `<li class="${ok ? 'ok' : 'pend'}"><span class="ck" aria-hidden="true">${ok ? '✓' : '!'}</span><div><b>${tit}</b><small>${txt}</small></div>${ir_ ? `<button type="button" class="btn-mini" data-ir="${ir_}">${bt}</button>` : ''}</li>`;
+    $('#fechAvisos').innerHTML = `<section class="fech-ck cartao" aria-labelledby="tFck"><h2 id="tFck">Antes de fechar, confira</h2><ul>
+      ${it(true, aus ? `${plural(aus, 'dia de ausência lançado', 'dias de ausência lançados')}` : 'Nenhuma ausência lançada', 'Faltas, atestados, férias e afastamentos do mês entram no fechamento. Faltou lançar alguma?', 'colaboradores/ausencias', 'Ver ausências')}
+      ${ferT ? it(true, `${plural(ferT, 'feriado trabalhado', 'feriados trabalhados')}`, 'Quem trabalhou no feriado recebe em dobro ou ganha outra folga (Lei 605/49).', '', '') : ''}
+      ${banco ? it(true, `Banco de horas de ${plural(banco, 'colaborador', 'colaboradores')}`, 'Confira o saldo antes de mandar para a contabilidade.', 'colaboradores/banco', 'Ver banco') : ''}
+      ${conta.papel === 'dono' ? it(temCont, temCont ? 'A contabilidade tem acesso' : 'A contabilidade ainda não tem acesso', temCont ? 'Ela recebe um aviso por e-mail quando você fechar.' : 'Libere o acesso para ela receber o fechamento sem você mandar planilha.', temCont ? '' : 'fechamento/contabilidade', 'Liberar acesso') : ''}
+    </ul></section>`;
+  }
   const n = v => v ? `<b>${v}</b>` : '<span class="dica">0</span>';
   const h = v => v ? `<b>${v > 0 ? '+' : ''}${String(v).replace('.', ',')}h</b>` : '<span class="dica">0</span>';
   $('#fechResumo').innerHTML = `<table class="tab"><thead><tr><th>Colaborador</th>${equipes.length > 1 ? '<th>Unidade</th>' : ''}<th class="n">Trabalhou</th><th class="n">Folgas</th><th class="n">Domingos</th><th class="n">Feriados</th><th class="n">Faltas</th><th class="n">Atestado</th><th class="n">Férias</th><th class="n">Afast.</th><th class="n">Banco</th></tr></thead><tbody>
@@ -2148,16 +2175,17 @@ function htmlDiaAgenda(e, sem, d) {
 }
 // Semana › Agenda: um dia por linha, com quem trabalha (e o horário) e quem folga
 function htmlSemanaAgenda(e, sem) {
+  // semana como calendário: um dia por coluna, da esquerda para a direita (no celular, rola para o lado)
   const hoje = hojeIso(), vis = e.funcionarios.map((f, i) => ({f, i, ...turnoDe(f.id)})).filter(o => naVisao(o.f));
-  return `<div class="agl">${DIAS.map((dn, d) => {
+  return `<div class="ags" role="list">${DIAS.map((dn, d) => {
     const data = soma(semData, d), fer = Escala.feriado(data, ctxU());
-    const cab = `<div class="agl-dia ${data === hoje ? 'hoje' : ''}"><small>${dn}</small><b>${Number(data.slice(8))}</b></div>`;
-    if (!e.abertos[d]) return `<div class="agl-lin fechado">${cab}<div class="agl-cont"><p class="agl-vazio">Fechado</p></div></div>`;
+    const cab = `<div class="ags-cab"><small>${dn}</small><b>${Number(data.slice(8))}</b></div>`;
+    if (!e.abertos[d]) return `<div class="ags-col fechado${data === hoje ? ' hoje' : ''}" role="listitem">${cab}<p class="ags-vazio">Fechado</p></div>`;
     const t = vis.filter(o => sem[o.i][d] === 'T').sort((a, b) => a.ini - b.ini || a.f.nome.localeCompare(b.f.nome));
     const f = vis.filter(o => sem[o.i][d] === 'F'), a = vis.filter(o => COD[sem[o.i][d]]);
-    return `<div class="agl-lin">${cab}<div class="agl-cont">${fer ? `<p class="agl-fer">${icoFer(fer)} ${esc(fer)}</p>` : ''}
-      <div class="agl-trab">${t.map(o => `<button type="button" class="agl-p" data-ag="${o.i}:${d}">${avc(o.f.nome, 'pq')}<span><b>${esc(o.f.nome)}</b><small>${hhmm(o.ini % 1440)}–${hhmm(o.fim % 1440)}</small></span></button>`).join('') || '<p class="agl-vazio">Ninguém trabalha</p>'}</div>
-      ${f.length || a.length ? `<p class="agl-folga">${f.length ? `<span><b>Folgam:</b> ${f.map(o => esc(o.f.nome)).join(', ')}</span>` : ''}${a.map(o => `<span><b>${esc(COD[sem[o.i][d]])}:</b> ${esc(o.f.nome)}</span>`).join('')}</p>` : ''}</div></div>`;
+    return `<div class="ags-col${data === hoje ? ' hoje' : ''}" role="listitem">${cab}${fer ? `<p class="ags-fer">${icoFer(fer)}<span>${esc(fer)}</span></p>` : ''}
+      <div class="ags-trab">${t.map(o => `<button type="button" class="ags-p" data-ag="${o.i}:${d}">${avc(o.f.nome, 'pq')}<span><b>${esc(nomeCurto(o.f.nome))}</b><small>${hhmm(o.ini % 1440)}–${hhmm(o.fim % 1440)}</small></span></button>`).join('') || '<p class="ags-vazio">Ninguém trabalha</p>'}</div>
+      ${f.length || a.length ? `<div class="ags-folga">${f.length ? `<small>Folgam</small>${f.map(o => `<span>${esc(nomeCurto(o.f.nome))}</span>`).join('')}` : ''}${a.map(o => `<span class="aus">${esc(nomeCurto(o.f.nome))} · ${esc(COD[sem[o.i][d]])}</span>`).join('')}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
 // Mês › Por colaborador: o calendário do mês de cada pessoa, com as folgas marcadas

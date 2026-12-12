@@ -23,11 +23,16 @@
     saojorge: S(`<path d="M16 5c4 1.5 7 2 9 2v8c0 6-4 9.5-9 11-5-1.5-9-5-9-11V7c2 0 5-.5 9-2z" fill="#c62828"/><path d="M16 9v13M11 14h10" stroke="#fff" stroke-width="2.4"/>`, '#fbe3e3'),
     independencia: S(`<rect x="5" y="8" width="22" height="16" rx="2" fill="#1d8a3a"/><path d="M16 10.2 25 16l-9 5.8L7 16z" fill="#ffcd07"/><circle cx="16" cy="16" r="3.6" fill="#1351b4"/><path d="M12.6 15.3c2.2-.6 4.6-.4 6.8.6" stroke="#fff" stroke-width=".9" fill="none"/>`, '#e3f3e6'),
     local: S(`<path d="M16 27s-8-7.4-8-13.2a8 8 0 0 1 16 0C24 19.6 16 27 16 27z" fill="#e5322d"/><circle cx="16" cy="13.8" r="3.2" fill="#fff"/>`, '#fbe3e3'),
+    maes: S(`<path d="M16 26s-9-5.6-9-11.6A4.6 4.6 0 0 1 16 12a4.6 4.6 0 0 1 9 2.4C25 20.4 16 26 16 26z" fill="#e5487a"/><path d="M16 12c0-3 1.4-5.4 3.6-6.6" stroke="#1d8a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M19.4 5.6c1.6-.6 3-.2 3.8.8-1.4.8-2.8.8-3.8-.8z" fill="#1d8a3a"/>`, '#fde4ec'),
+    namorados: S(`<path d="M12.5 22s-6.5-4-6.5-8.4a3.3 3.3 0 0 1 6.5-1 3.3 3.3 0 0 1 6.5 1c0 4.4-6.5 8.4-6.5 8.4z" fill="#e5322d"/><path d="M20 27s-5-3.1-5-6.5a2.6 2.6 0 0 1 5-.8 2.6 2.6 0 0 1 5 .8c0 3.4-5 6.5-5 6.5z" fill="#ff8a9a"/>`, '#fde4e4'),
+    pais: S(`<path d="M12 6h8l-1.6 3.4H13.6z" fill="#0b2d6b"/><path d="M13.6 9.4h4.8L21 22l-5 5-5-5z" fill="#1351b4"/><path d="M14.4 13.5 19 18M13.4 18l5 4.4" stroke="#8db7ff" stroke-width="1.2"/>`, '#e4edfb'),
+    blackfriday: S(`<path d="M6 15.5V7.5A1.5 1.5 0 0 1 7.5 6h8l10.4 10.4a1.6 1.6 0 0 1 0 2.2l-7.3 7.3a1.6 1.6 0 0 1-2.2 0z" fill="#1b1b1b"/><circle cx="10.6" cy="10.6" r="1.9" fill="#ffcd07"/><path d="m13.8 19.8 6-6" stroke="#ffcd07" stroke-width="1.8" stroke-linecap="round"/>`, '#ececec'),
+    consumidor: S(`<path d="M8 12h16l-1.4 14H9.4z" fill="#168821"/><path d="M12 12V9.6a4 4 0 0 1 8 0V12" stroke="#0f5c17" stroke-width="1.8" fill="none"/><path d="m12.6 18.6 2.4 2.4 4.4-4.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, '#e3f5e1'),
     padrao: S(`<path d="M9 5v23" stroke="#0b2d6b" stroke-width="2" stroke-linecap="round"/><path d="M10 6h14l-3 5 3 5H10z" fill="#1351b4"/><path d="m16.5 8.4.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2z" fill="#ffcd07"/>`, '#e4edfb'),
   };
-  const REG = [[/natal/i, 'natal'], [/confraterniza|ano novo|réveillon/i, 'anonovo'], [/carnaval/i, 'carnaval'], [/sexta-feira santa|paix/i, 'santa'],
+  const REG = [[/natal/i, 'natal'], [/confraterniza|ano novo|réveillon/i, 'anonovo'], [/carnaval|cinzas/i, 'carnaval'], [/sexta-feira santa|paix/i, 'santa'],
     [/tiradentes/i, 'tiradentes'], [/trabalho/i, 'trabalho'], [/aparecida/i, 'aparecida'], [/finados/i, 'finados'], [/proclama/i, 'proclamacao'],
     [/consci/i, 'consciencia'], [/corpus/i, 'corpus'], [/s[ãa]o jo[ãa]o/i, 'saojoao'], [/s[ãa]o jorge/i, 'saojorge'], [/independ/i, 'independencia'],
-    [/municipal|cidade|padroeir|anivers/i, 'local']];
+    [/municipal|cidade|padroeir|anivers/i, 'local'], [/m[ãa]es/i, 'maes'], [/namorados/i, 'namorados'], [/pais\b/i, 'pais'], [/black friday/i, 'blackfriday'], [/consumidor/i, 'consumidor']];
   window.icoFer = nome => ART[(REG.find(([r]) => r.test(nome || '')) || [0, 'padrao'])[1]];
 })();

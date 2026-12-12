@@ -7,7 +7,8 @@
 .mat-topo h1{margin:0 0 4px;font:800 1.6rem/1.15 var(--display,"Archivo",Arial,sans-serif);color:var(--tinta,#0c1b33)}
 .mat-topo p{margin:0;color:var(--mut,#566173)}
 .mat-card{background:var(--sup,#fff);border:1px solid var(--linha,#dfe3ea);border-radius:14px;overflow:hidden}
-.mat-poster{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.mat-poster{flex:none;display:block;width:176px;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
+@media (max-width:520px){.mat-poster{width:104px;border-radius:8px}}
 .mat-grade{display:grid;gap:16px}@media (min-width:900px){.mat-grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .mat-cab{display:flex;gap:14px;align-items:flex-start;padding:18px 18px 14px}
 .mat-capa{flex:none;width:52px;height:64px;border-radius:6px;background:var(--azul,#1351b4);position:relative;box-shadow:0 6px 14px -8px rgba(7,29,65,.6)}
@@ -67,7 +68,43 @@
 .ed-erro{color:var(--vermelho,#c4161c);font-weight:700}
 .ed-check{display:flex;gap:8px;flex-wrap:wrap}
 .ed-check label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--texto,#3d4a5c)}
-.ed-check input{width:auto;margin:0}`;
+.ed-check input{width:auto;margin:0}
+.mat-ferr{padding:16px 18px;border-top:1px solid var(--linha,#dfe3ea)}
+.mat-ferr h3{margin:0 0 4px;font:800 1.08rem/1.2 var(--display,"Archivo",Arial,sans-serif);color:var(--tinta,#0c1b33)}
+.mat-ferr>p{margin:0 0 12px;color:var(--mut,#566173);font-size:.9rem;line-height:1.45}
+.calc-grade{display:grid;gap:10px}@media (min-width:640px){.calc-grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.calc-grade label{display:block;font-size:.82rem;font-weight:700;color:var(--mut,#566173)}
+.calc-grade input,.calc-grade select{width:100%;padding:10px 12px;border:1px solid var(--linha,#dfe3ea);border-radius:10px;font:inherit;margin-top:4px;box-sizing:border-box;background:var(--sup,#fff);color:var(--tinta,#0c1b33)}
+.calc-grade small{display:block;font-size:.76rem;color:var(--mut,#566173);margin-top:3px;font-weight:500}
+.calc-res{margin-top:14px;display:grid;gap:10px}@media (min-width:640px){.calc-res{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.calc-box{border:1px solid var(--linha,#dfe3ea);border-radius:12px;padding:12px 14px;background:var(--sup,#fff)}
+.calc-box small{display:block;color:var(--mut,#566173);font-size:.8rem;font-weight:700}
+.calc-box b{display:block;font:800 1.35rem/1.2 var(--display,"Archivo",Arial,sans-serif);color:var(--tinta,#0c1b33);margin-top:4px}
+.calc-box span{display:block;font-size:.82rem;color:var(--texto,#3d4a5c);margin-top:4px;line-height:1.4}
+.calc-box.destaque{border-color:var(--azul,#1351b4);background:var(--azul-claro,#e8f0fb)}
+.calc-aviso{margin:12px 0 0;font-size:.86rem;line-height:1.5;color:var(--texto,#3d4a5c)}
+.calc-aviso b{color:var(--tinta,#0c1b33)}
+.mat-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.plq-grade{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}@media (min-width:900px){.plq-grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.plq{border:1px solid var(--linha,#dfe3ea);border-radius:12px;overflow:hidden;background:var(--sup,#fff);display:flex;flex-direction:column}
+.plq-img{background:var(--cinza,#f3f5f8);aspect-ratio:1240/1754;display:grid;place-items:center;overflow:hidden}
+.plq-img img{width:100%;height:100%;object-fit:contain;display:block}
+.plq-img p{font-size:.8rem;color:var(--mut,#566173);padding:10px;text-align:center;margin:0}
+.plq-tx{padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:8px}
+.plq-tx b{font-size:.92rem;color:var(--tinta,#0c1b33)}.plq-tx small{color:var(--mut,#566173);font-size:.78rem;line-height:1.35}
+.plq-bts{display:flex;gap:6px;margin-top:auto}
+.plq-bts button{flex:1;border:1px solid var(--azul,#1351b4);background:var(--sup,#fff);color:var(--azul,#1351b4);font-weight:800;font-size:.82rem;padding:8px 6px;border-radius:9px;cursor:pointer}
+.plq-bts button.cheio{background:var(--azul,#1351b4);color:#fff}
+.plq-bts button:disabled{opacity:.5;cursor:not-allowed}
+.mat-modelos summary{cursor:pointer;padding:12px 18px;font-weight:800;color:var(--azul,#1351b4);border-top:1px solid var(--linha,#dfe3ea);list-style:none}
+.mat-modelos summary::-webkit-details-marker{display:none}
+.mat-modelos summary::after{content:" ▾"}.mat-modelos[open] summary::after{content:" ▴"}
+#matPrint{display:none}
+@media print{body.mat-print>*:not(#matPrint){display:none!important}body.mat-print #matPrint{display:block}
+  #matPrint img{width:100%;height:auto;page-break-after:always;break-after:page}#matPrint img:last-child{page-break-after:auto;break-after:auto}
+  #matPrint .calc-print{font:12pt/1.45 "Public Sans",Arial,sans-serif;color:#000}#matPrint .calc-print h1{font:800 18pt Archivo,Arial,sans-serif;margin:0 0 4pt}
+  #matPrint table{width:100%;border-collapse:collapse;margin:10pt 0}#matPrint td{border:1px solid #999;padding:6pt 8pt}#matPrint td:last-child{text-align:right;font-weight:700}}
+`;
   const QUERO = { kit_rh: 'Quero o Kit RH', calculadora: 'Quero a Calculadora', plaquinhas: 'Quero as Plaquinhas' };
   const CAPA = { kit_rh: 'Kit RH', calculadora: 'Calcu&shy;ladora', plaquinhas: 'Plaqui&shy;nhas' };
   const CAPA_IMG = { kit_rh: 'mat-kit', calculadora: 'mat-calc', plaquinhas: 'mat-placas' };
@@ -279,6 +316,113 @@
     await renderizarMateriais(containerMat);
   };
 
+
+  // ---------- impressão: só o conteúdo pedido (plaquinha ou resultado da calculadora) ----------
+  function imprimirMat(html) {
+    let el = document.getElementById('matPrint');
+    if (!el) { el = document.createElement('div'); el.id = 'matPrint'; document.body.append(el); }
+    el.innerHTML = html; document.body.classList.add('mat-print');
+    const fim = () => { document.body.classList.remove('mat-print'); el.innerHTML = ''; window.removeEventListener('afterprint', fim); };
+    window.addEventListener('afterprint', fim);
+    const imgs = [...el.querySelectorAll('img')];
+    Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => { window.print(); setTimeout(fim, 1500); });
+  }
+
+  // ---------- Calculadora de custo, dentro do app ----------
+  // Quanto a empresa precisa para cobrir as horas que somem com a jornada menor: hora extra ou contratar.
+  // Valor da hora = salário / (horas semanais x 5), o mesmo divisor da CLT (220 para 44h).
+  const brl = v => (Number.isFinite(v) ? v : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const hNum = v => String(Math.round(v * 10) / 10).replace('.', ',') + 'h';
+  function htmlCalc() {
+    const hoje = new Date().toISOString().slice(0, 10), lim = hoje < '2027-12-16' ? 42 : 40;
+    return `<div class="mat-ferr" id="calcBox"><h3>Calcule aqui</h3><p>Coloque os números da sua equipe. A conta mostra quantas horas por semana deixam de existir com a jornada menor e quanto custa cobrir: com hora extra ou contratando.</p>
+      <div class="calc-grade">
+        <div><label for="cN">Colaboradores</label><input id="cN" type="number" min="1" max="999" inputmode="numeric"></div>
+        <div><label for="cSal">Salário médio (R$)</label><input id="cSal" inputmode="decimal" placeholder="Ex.: 2.000,00"><small>Do cadastro, quando tiver</small></div>
+        <div><label for="cEnc">Encargos sobre a folha (%)</label><input id="cEnc" type="number" min="0" max="200" inputmode="decimal" placeholder="Ex.: o que seu contador usa"><small>Em branco, conta só o salário</small></div>
+        <div><label for="cHoje">Jornada de hoje (horas por semana)</label><input id="cHoje" type="number" min="1" max="60" step="0.5" value="44"></div>
+        <div><label for="cLim">Nova jornada</label><select id="cLim"><option value="42" ${lim === 42 ? 'selected' : ''}>42h por semana (até 15/12/2027)</option><option value="40" ${lim === 40 ? 'selected' : ''}>40h por semana (desde 16/12/2027)</option></select></div>
+      </div>
+      <div class="calc-res" id="calcRes" aria-live="polite"></div>
+      <p class="calc-aviso"><b>O salário não pode diminuir</b> por causa da jornada menor (EC 141/2026). Hora extra: no máximo 2 por dia, com pelo menos 50% a mais (CLT, art. 59). A conta é uma estimativa e não inclui reflexos de hora extra em DSR, férias e 13º: confira com o seu contador.</p>
+      <div class="mat-acoes"><button type="button" class="mat-editar" id="calcImp">Imprimir o resultado</button></div></div>`;
+  }
+  function contaCalc() {
+    const val = id => document.getElementById(id)?.value || '';
+    const MP = window.MateriaisPersonalizados;
+    const n = Math.max(0, Math.floor(+val('cN') || 0)), sal = (MP ? MP.parseSalario(val('cSal')) : +val('cSal')) || 0;
+    const enc = Math.max(0, +val('cEnc') || 0), atual = +val('cHoje') || 44, lim = +val('cLim') || 42;
+    const falta = Math.max(0, n * (atual - lim)), horaAntes = sal / (atual * 5), horaDepois = sal / (lim * 5);
+    const extra = falta * 5 * horaDepois * 1.5 * (1 + enc / 100), pessoas = falta ? Math.ceil(falta / lim) : 0, contratar = pessoas * sal * (1 + enc / 100);
+    const porPessoa = n ? (atual - lim) : 0, passa = porPessoa > 10;
+    return { n, sal, enc, atual, lim, falta, horaAntes, horaDepois, extra, pessoas, contratar, porPessoa, passa };
+  }
+  function pintaCalc() {
+    const r = contaCalc(), el = document.getElementById('calcRes'); if (!el) return r;
+    if (!r.n || !r.sal) { el.innerHTML = '<p class="mat-nota">Preencha colaboradores e salário para ver a conta.</p>'; return r; }
+    if (r.atual <= r.lim) { el.innerHTML = '<p class="mat-nota">A jornada de hoje já cabe na nova regra: nenhuma hora para cobrir.</p>'; return r; }
+    const melhor = r.extra <= r.contratar ? 'extra' : 'contratar';
+    el.innerHTML = `<div class="calc-box"><small>Horas por semana para cobrir</small><b>${hNum(r.falta)}</b><span>${r.n} × (${hNum(r.atual)} − ${hNum(r.lim)}). A hora de cada um passa de ${brl(r.horaAntes)} para ${brl(r.horaDepois)}.</span></div>
+      <div class="calc-box${melhor === 'extra' ? ' destaque' : ''}"><small>Cobrir com hora extra</small><b>${brl(r.extra)} por mês</b><span>${hNum(r.porPessoa)} a mais por pessoa na semana, com 50%.${r.passa ? ' Passa de 2h por dia: não dá só com hora extra.' : ''}</span></div>
+      <div class="calc-box${melhor === 'contratar' ? ' destaque' : ''}"><small>Contratar</small><b>${brl(r.contratar)} por mês</b><span>${r.pessoas} ${r.pessoas === 1 ? 'pessoa nova' : 'pessoas novas'} de ${hNum(r.lim)}${r.enc ? `, com ${String(r.enc).replace('.', ',')}% de encargos` : ', só o salário'}.</span></div>`;
+    return r;
+  }
+  async function ligaCalc() {
+    const box = document.getElementById('calcBox'); if (!box) return;
+    try {
+      const d = await carregaDadosMat(), fs = d.funcionarios || [];
+      if (fs.length && !document.getElementById('cN').value) document.getElementById('cN').value = fs.length;
+      const sals = fs.map(f => +f.salario_mensal).filter(v => v > 0);
+      if (sals.length && !document.getElementById('cSal').value) {
+        const media = sals.reduce((a, b) => a + b, 0) / sals.length;
+        document.getElementById('cSal').value = media.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+    } catch { /* sem dados: a pessoa digita */ }
+    box.querySelectorAll('input,select').forEach(i => i.addEventListener('input', pintaCalc));
+    pintaCalc();
+    document.getElementById('calcImp').onclick = () => {
+      const r = pintaCalc(); if (!r.n || !r.sal) return toastMat('Preencha colaboradores e salário.');
+      let emp = ''; try { emp = (typeof conta !== 'undefined' && conta && conta.empresa) || ''; } catch { /* */ }
+      imprimirMat(`<div class="calc-print"><h1>Custo da nova jornada${emp ? ' · ' + esc(emp) : ''}</h1><p>Calculado em ${new Date().toLocaleDateString('pt-BR')} no Sua Escala 5x2.</p>
+        <table><tr><td>Colaboradores</td><td>${r.n}</td></tr><tr><td>Salário médio</td><td>${brl(r.sal)}</td></tr><tr><td>Encargos</td><td>${r.enc ? String(r.enc).replace('.', ',') + '%' : 'não informado'}</td></tr>
+        <tr><td>Jornada de hoje / nova</td><td>${hNum(r.atual)} / ${hNum(r.lim)} por semana</td></tr><tr><td>Horas por semana para cobrir</td><td>${hNum(r.falta)}</td></tr>
+        <tr><td>Valor da hora (antes / depois)</td><td>${brl(r.horaAntes)} / ${brl(r.horaDepois)}</td></tr>
+        <tr><td>Cobrir com hora extra (50%)</td><td>${brl(r.extra)} por mês${r.passa ? ' (passa de 2h por dia)' : ''}</td></tr>
+        <tr><td>Contratar ${r.pessoas} ${r.pessoas === 1 ? 'pessoa' : 'pessoas'}</td><td>${brl(r.contratar)} por mês</td></tr></table>
+        <p>O salário não pode diminuir por causa da jornada menor (EC 141/2026). Hora extra: no máximo 2 por dia, com pelo menos 50% a mais (CLT, art. 59). Estimativa sem reflexos em DSR, férias e 13º: confira com o seu contador.</p></div>`);
+    };
+  }
+
+  // ---------- Plaquinhas, dentro do app: prévia de cada uma, imprimir ou baixar em PDF ----------
+  const PLAQ = [
+    ['horario', 'Horário de funcionamento', 'Dias e horário da unidade, para a porta.', 'canvasHorario'],
+    ['quadro', 'Quadro da semana', 'A escala da semana com os nomes e as folgas, para o mural.', 'canvasQuadroSemana'],
+    ['folga', 'Aviso de folga', 'Quem está de folga hoje, para o balcão.', 'canvasAvisoFolga'],
+    ['clientes', 'Aviso aos clientes', 'Explica a nova escala para quem compra.', 'canvasAvisoClientes'],
+  ];
+  const htmlPlaq = () => `<div class="mat-ferr" id="plqBox"><h3>Suas plaquinhas</h3><p>Já saem com o nome da empresa, o horário e a escala da semana. Confira a prévia e imprima direto daqui.</p>
+    <div class="plq-grade">${PLAQ.map(([k, t, d]) => `<div class="plq"><div class="plq-img" data-plq-img="${k}"><p>Gerando…</p></div>
+      <div class="plq-tx"><b>${t}</b><small>${d}</small><div class="plq-bts"><button type="button" class="cheio" data-plq-imp="${k}" disabled>Imprimir</button><button type="button" data-plq-pdf="${k}" disabled>PDF</button></div></div></div>`).join('')}</div>
+    ${podeEditarMat() ? `<div class="mat-acoes"><button type="button" class="mat-editar sec" onclick="abrirEditorMateriais('plaquinhas')">Conferir e editar os dados</button></div>` : ''}</div>`;
+  async function ligaPlaq() {
+    const box = document.getElementById('plqBox'), MP = window.MateriaisPersonalizados; if (!box || !MP) return;
+    let dados; try { dados = await carregaDadosMat(); } catch (e) { box.querySelectorAll('[data-plq-img]').forEach(el => { el.innerHTML = `<p>${esc(e.message || 'Não deu para carregar.')}</p>`; }); return; }
+    for (const [k, , , fn] of PLAQ) {
+      const alvo = box.querySelector(`[data-plq-img="${k}"]`);
+      try {
+        let cvs;
+        if (k === 'folga') { const ps = MP.folguistasDeHoje(dados); cvs = ps.length ? await Promise.all(ps.map(p => MP.canvasAvisoFolga(dados, p))) : [await MP.canvasAvisoFolga(dados, null)]; }
+        else cvs = [await MP[fn](dados)];
+        const urls = cvs.map(c => c.toDataURL('image/png'));
+        alvo.innerHTML = `<img src="${urls[0]}" alt="Prévia: ${esc(PLAQ.find(p => p[0] === k)[1])}">`;
+        const bi = box.querySelector(`[data-plq-imp="${k}"]`), bp = box.querySelector(`[data-plq-pdf="${k}"]`);
+        bi.disabled = bp.disabled = false;
+        bi.onclick = () => imprimirMat(urls.map(u => `<img src="${u}" alt="">`).join(''));
+        bp.onclick = () => window.baixarPers('plaquinha', k, bp);
+      } catch (e) { alvo.innerHTML = `<p>${esc(e.message || 'Não deu para gerar.')}</p>`; }
+    }
+  }
+
   function estilo() {
     if (document.getElementById('mat-css')) return;
     const s = document.createElement('style'); s.id = 'mat-css'; s.textContent = CSS; document.head.append(s);
@@ -287,7 +431,7 @@
   function cartao(x, cid) {
     const capa = `<div class="mat-capa" aria-hidden="true"><span>${CAPA[x.extra] || ''}</span></div>`;
     const poster = CAPA_IMG[x.extra] ? `<img class="mat-poster" src="/img/capas/${CAPA_IMG[x.extra]}.webp?v=1" alt="" width="960" height="540" loading="lazy" decoding="async">` : '';
-    const cab = `${poster}<div class="mat-cab">${CAPA_IMG[x.extra] ? '' : capa}<div><h2>${esc(x.nome)}</h2><p>${esc(x.resumo)}</p><span class="mat-formatos">${logos(x.extra)}</span>${x.comprado ? '<span class="mat-selo">Liberado para você</span>' : ''}</div></div>`;
+    const cab = `<div class="mat-cab">${CAPA_IMG[x.extra] ? poster : capa}<div><h2>${esc(x.nome)}</h2><p>${esc(x.resumo)}</p><span class="mat-formatos">${logos(x.extra)}</span>${x.comprado ? '<span class="mat-selo">Liberado para você</span>' : ''}</div></div>`;
     if (x.comprado) {
       const q = cid ? `?conta=${encodeURIComponent(cid)}` : '';
       const itens = x.arquivos.map(a => `<li><a class="${a.tipo === 'zip' ? 'mat-tudo' : ''}" href="${esc(a.url + q)}" download="${esc(a.arquivo)}">
@@ -298,6 +442,8 @@
       // também se editam aqui dentro do app (não só na planilha).
       const calcNota = x.extra === 'calculadora' && podeEditarMat()
         ? `<p class="mat-calc-nota">A calculadora usa o salário e os horários do cadastro. Para mudar esses dados, edite aqui dentro do app: <button type="button" class="mat-editar sec" onclick="abrirEditorMateriais('calculadora','funcionarios')">Editar salários e horários</button></p>` : '';
+      if (x.extra === 'calculadora') return `<article class="mat-card">${cab}${htmlCalc()}<details class="mat-modelos"><summary>Planilha para baixar (Excel e Google Planilhas)</summary><ul class="mat-lista">${itens}</ul></details></article>`;
+      if (x.extra === 'plaquinhas' && window.MateriaisPersonalizados) return `<article class="mat-card">${cab}${htmlPlaq()}<details class="mat-modelos"><summary>Modelos em branco para baixar</summary><ul class="mat-lista">${itens}</ul></details></article>`;
       return `<article class="mat-card">${cab}${secaoPersonalizada(x.extra)}<ul class="mat-lista">${itens}</ul>${calcNota}</article>`;
     }
     if (window.APP_ANDROID) return ''; // no app da Play Store não há compra
@@ -324,13 +470,13 @@
     if (so && lista.some(x => x.extra === so)) lista = lista.filter(x => x.extra === so);
     const tem = lista.filter(x => x.comprado), falta = lista.filter(x => !x.comprado);
     container.innerHTML = `<div class="mat">
-      <div class="mat-topo"><h1>${so && lista.length === 1 ? esc(lista[0].nome) : 'Ferramentas'}</h1><p>${tem.length ? 'Baixe quando quiser, quantas vezes precisar.' : 'Materiais prontos para usar junto com a sua escala.'}</p></div>
+      <div class="mat-topo"><h1>${so && lista.length === 1 ? esc(lista[0].nome) : 'Ferramentas'}</h1><p>${tem.length ? 'Use aqui dentro do app e imprima quando precisar.' : 'Ferramentas prontas para usar junto com a sua escala.'}</p></div>
       ${tem.map(x => cartao(x, cid)).join('')}
       ${falta.length && tem.length ? '<p class="mat-nota" style="margin-top:6px">Também pode ajudar:</p>' : ''}
       ${falta.map(x => cartao(x, cid)).join('')}
       <p class="mat-nota">Os modelos são de referência. Confira com o seu contador ou advogado antes de assinar.</p>
     </div>`;
-    await Promise.all([preencherResumo(), preencherFaltando()]);
+    await Promise.all([preencherResumo(), preencherFaltando(), ligaCalc(), ligaPlaq()]);
     return lista;
   }
 

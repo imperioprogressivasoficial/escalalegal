@@ -512,7 +512,7 @@
     avisoBaixado();
   }
 
-  const apiPublica = { carregaDados, listaFaltando, resumoFaltando, resumoPreview, baixarPlaquinha, baixarKitRh, docTermoAditivo, docComunicado, docBancoHoras, docAvisoEmpregados, canvasFolhaPonto, folguistasDeHoje, FALTA, campo, limpaCpf, mascaraCpf, validaCpf, parseSalario, formataSalario, corpoFuncionario };
+  const apiPublica = { carregaDados, listaFaltando, resumoFaltando, resumoPreview, baixarPlaquinha, baixarKitRh, canvasHorario, canvasQuadroSemana, canvasAvisoFolga, canvasAvisoClientes, docTermoAditivo, docComunicado, docBancoHoras, docAvisoEmpregados, canvasFolhaPonto, folguistasDeHoje, FALTA, campo, limpaCpf, mascaraCpf, validaCpf, parseSalario, formataSalario, corpoFuncionario };
   if (typeof module !== 'undefined' && module.exports) module.exports = apiPublica;
   else root.MateriaisPersonalizados = apiPublica;
 })(typeof window !== 'undefined' ? window : globalThis);
