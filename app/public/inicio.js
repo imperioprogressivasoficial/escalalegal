@@ -400,33 +400,40 @@ window.marcaEnviada = () => {
 // Cinco itens, iguais nos dois: Início · Escala · Colaboradores · Fechamento · Mais.
 function itensMenu() {
   const mc = ehModoContador(), cont = conta.papel === 'contador', dono = conta.papel === 'dono', ed = podeEditar();
-  // grupo: [rota principal, título, subitens [[rota, título]]]
-  // Escala, Colaboradores e Fechamento são um item só: os modos e as abas ficam no topo da própria tela
-  const escala = ['escala', 'Escala'], colab = ['colaboradores', 'Colaboradores'], fech = ['fechamento', 'Fechamento'];
+  // grupo: [rota principal, título, subitens [[rota, título]]]. No computador os subitens abrem ao lado (passar o mouse);
+  // no celular, dentro da gaveta, abrem embaixo do item.
+  const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/agenda', 'Agenda'], ['escala/pessoa', 'Por colaborador'], ['escala/mes', 'Mês'],
+    ...(ed ? [['escala/publicar', 'Publicar e compartilhar']] : [])]];
+  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Lista de colaboradores'], ['colaboradores/ausencias', 'Ausências e férias']]];
+  const fech = ['fechamento', 'Fechamento', [['fechamento', 'Fechar competência'], ...(dono ? [['fechamento/contabilidade', 'Acesso da contabilidade']] : [])]];
   const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(!mc ? [['setores', 'Setores']] : []), ...(dono ? [['empresa', 'Dados da empresa']] : []),
     ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta'], ['instalar', 'Tela inicial']]];
   const principal = mc ? [['contador', 'Suas empresas']] : cont ? [fech, escala, colab] : [['inicio', 'Início'], escala, colab, fech];
-  const recursos = [['aula', 'Aulas'], ['materiais', 'Seus materiais'], ...(mc || cont ? [] : [['indique', 'Indique para empresários']])];
-  return { principal, recursos, config };
+  const recursos = [['aula', 'Aulas'], ['materiais', 'Seus materiais']];
+  // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
+  const meu = mc || cont ? null : ['plano', 'Meu Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indicar para empresários']]];
+  return { principal, recursos, config, meu };
 }
 const gruposAbertos = () => { try { return new Set(JSON.parse(ler('menuAberto') || '[]')); } catch { return new Set(); } };
 function pintaLateral() {
   const el = $('#lateral'); if (!el) return;
-  const mc = ehModoContador(), { principal, recursos, config } = itensMenu(), abertos = gruposAbertos();
+  const mc = ehModoContador(), { principal, recursos, config, meu } = itensMenu(), abertos = gruposAbertos(), cel = celular.matches;
   const ini = (eu.nome || eu.email || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
   const bt = ([r, t], cls = '') => `<button type="button" class="lat-item ${cls}" data-ir="${r}" data-lat="${r}">${t}</button>`;
   const item = x => {
     if (!Array.isArray(x[2])) return bt(x);
-    const [r, t, subs] = x, aberto = abertos.has(r);
+    const [r, t, subs] = x, aberto = cel && abertos.has(r);
     return `<div class="lat-grupo ${aberto ? 'aberto' : ''}" data-grupo="${r}">
       <div class="lat-gl">${bt([r, t], 'lat-g')}<button type="button" class="lat-chevb" aria-expanded="${aberto}" aria-controls="lg-${r}" aria-label="Mostrar opções de ${t}"><i class="lat-chev" aria-hidden="true"></i></button></div>
-      <div class="lat-sub" id="lg-${r}" role="group" aria-label="${t}" ${aberto ? '' : 'inert'}><div class="lat-sub-in">${subs.map(s => bt(s, 'sub')).join('')}</div></div></div>`;
+      <div class="lat-sub" id="lg-${r}" role="group" aria-label="${t}" ${aberto || !cel ? '' : 'inert'}><div class="lat-sub-in"><p class="lat-fly-t" aria-hidden="true">${t}</p>${subs.map(s => bt(s, 'sub')).join('')}</div></div></div>`;
   };
   el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"><small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + PAPEL[conta.papel].toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
       <div class="lat-quem so-gaveta"><i aria-hidden="true">${typeof meuAvatar === 'function' ? meuAvatar() : esc(ini)}</i><span><b>${esc(eu.nome || '')}</b><em>${esc(eu.email)}</em></span></div>
       <button type="button" class="gav-x so-gaveta" data-fecha-gaveta aria-label="Fechar o menu">×</button></div>
+    <div class="lat-busca so-gaveta">${htmlBusca('gav')}</div>
     <nav aria-label="Seções">${principal.map(item).join('')}
-      <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}</nav>
+      <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}
+      ${meu ? `<p class="lat-sec">Sua conta</p>${item(meu)}` : ''}</nav>
     <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ajuda>Central de ajuda</button></nav>
       <button type="button" class="lat-sair-btn" data-sair>Sair do app</button><span>${esc(eu.email)}</span></div>`;
 }
@@ -434,20 +441,21 @@ function abreGrupo(g, abrir, salvar = true) {
   const el = $(`#lateral [data-grupo="${g}"]`); if (!el) return;
   el.classList.toggle('aberto', abrir);
   el.querySelector('.lat-chevb').setAttribute('aria-expanded', String(abrir));
-  el.querySelector('.lat-sub').inert = !abrir;
+  el.querySelector('.lat-sub').inert = !abrir && celular.matches;
   if (salvar) { const s = gruposAbertos(); abrir ? s.add(g) : s.delete(g); gravar('menuAberto', JSON.stringify([...s])); }
 }
 // destaca o item da tela atual (o subitem exato quando houver) e abre o grupo dela
 function marcaLateral(v, extra) {
-  const grupoDe = { funcionamento: 'configuracoes', unidades: 'configuracoes', setores: 'configuracoes', empresa: 'configuracoes', conta: 'configuracoes', instalar: 'configuracoes', comecar: 'inicio', cadastro: 'inicio' };
-  const exato = extra && extra !== 'dia' ? `${v}/${extra}` : v;
+  const grupoDe = { indique: 'plano', funcionamento: 'configuracoes', unidades: 'configuracoes', setores: 'configuracoes', empresa: 'configuracoes', conta: 'configuracoes', instalar: 'configuracoes', comecar: 'inicio', cadastro: 'inicio' };
+  const exato = extra && extra !== 'dia' && !(v === 'configuracoes' && extra !== 'aparencia') ? `${v}/${extra}` : v;
   const grupo = grupoDe[v] || v;
   $$('#lateral .lat-item').forEach(b => { b.classList.remove('on'); b.removeAttribute('aria-current'); });
   const sub = $(`#lateral .lat-item.sub[data-lat="${exato}"]`) || (grupoDe[v] ? $(`#lateral .lat-item.sub[data-lat="${v}"]`) : null);
   const alvo = sub || $(`#lateral .lat-item:not(.sub)[data-lat="${grupo}"]`);
   if (alvo) { alvo.classList.add('on'); alvo.setAttribute('aria-current', 'page'); }
   const g = $(`#lateral [data-grupo="${grupo}"]`);
-  if (g) { g.querySelector('.lat-g').classList.add('dentro'); if (!g.classList.contains('aberto')) abreGrupo(grupo, true, false); }
+  if (g) { g.querySelector('.lat-g').classList.add('dentro'); if (celular.matches && !g.classList.contains('aberto')) abreGrupo(grupo, true, false); }
+  ligaBusca();
 }
 // Mais › Unidades e empresas: trocar de unidade, criar unidade, trocar ou cadastrar empresa
 function telaUnidades() {
@@ -742,4 +750,103 @@ document.addEventListener('DOMContentLoaded', () => {
     await api('/api/eu/foto', { method: 'DELETE' }).catch(() => {});
     fotoEm = null; pintaAvatares(); toast('Foto removida.');
   };
+});
+
+// ================= busca de páginas (topo no computador, gaveta no celular) =================
+// Procura nas telas do menu e em palavras que o cliente usa ("férias", "pdf", "senha", "renovar"...).
+const BUSCA_EXTRA = [
+  ['colaboradores/ausencias', 'Ausências e férias', 'ferias atestado falta afastamento licenca banco de horas folga extra'],
+  ['escala', 'Trocar uma folga', 'trocar folga mudar folga ajustar escala dia'],
+  ['escala/publicar', 'Publicar e compartilhar', 'imprimir pdf whatsapp imagem excel planilha csv link da equipe compartilhar baixar'],
+  ['conta', 'Minha conta', 'senha email e-mail foto nome'],
+  ['empresa', 'Dados da empresa', 'logo cores cnpj razao social endereco'],
+  ['funcionamento', 'Funcionamento', 'feriado horario abre fecha dias minimo cobertura domingo'],
+  ['fechamento/contabilidade', 'Acesso da contabilidade', 'contador contabilidade escritorio convite'],
+  ['plano', 'Meu plano', 'pagamento fatura renovar anual mensal plano vencimento historico compra extras'],
+  ['materiais', 'Seus materiais', 'plaquinha plaquinhas kit rh calculadora modelos'],
+  ['aula', 'Aulas', 'aula video lei 5x2 6x1 curso'],
+  ['instalar', 'Tela inicial', 'instalar app atalho celular android'],
+  ['unidades', 'Unidades e empresas', 'nova unidade filial loja outra empresa trocar empresa'],
+  ['indique', 'Indicar para empresários', 'indicar indicacao link amigo'],
+];
+const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function htmlBusca(id) {
+  return `<div class="busca" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="busca-${id}" type="search" placeholder="Buscar no app" autocomplete="off" enterkeyhint="go" aria-label="Buscar páginas no app" role="combobox" aria-autocomplete="list" aria-controls="buscaRes-${id}" aria-expanded="false">
+    <div class="busca-res" id="buscaRes-${id}" role="listbox" aria-label="Resultados" hidden></div></div>`;
+}
+function paginasBusca() {
+  const { principal, recursos, config, meu } = itensMenu(), lista = [], visto = new Set();
+  const add = (r, t, onde = '', chaves = '') => { const k = r + '|' + t; if (visto.has(k)) return; visto.add(k); lista.push({ r, t, onde, chaves: semAcento(`${t} ${onde} ${chaves}`) }); };
+  [...principal, ...recursos, ...(meu ? [meu] : []), config].forEach(([r, t, subs]) => {
+    if (!subs) return add(r, t);
+    add(r, t); subs.forEach(([sr, st]) => add(sr, st, t));
+  });
+  const pode = new Set(lista.map(x => x.r));
+  BUSCA_EXTRA.forEach(([r, t, k]) => { if (pode.has(r)) add(r, t, '', k); });
+  if (!ehModoContador() && typeof funcs !== 'undefined' && Array.isArray(funcs)) funcs.forEach(f => add('colaboradores', f.nome, 'Colaborador', f.cargo || ''));
+  add('#ajuda', 'Central de ajuda', '', 'ajuda suporte duvida whatsapp atendimento');
+  return lista;
+}
+function ligaBusca() {
+  $$('.busca input:not([data-ok])').forEach(inp => {
+    inp.dataset.ok = '1';
+    const res = inp.parentElement.querySelector('.busca-res');
+    let itens = [], sel = 0;
+    const fecha = () => { res.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+    const vai = x => {
+      fecha(); inp.value = ''; inp.blur();
+      if (x.r === '#ajuda') { fechaGaveta(); if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; return; }
+      fechaGaveta(); ir(x.r);
+    };
+    const pinta = () => {
+      const t = semAcento(inp.value.trim());
+      if (!t) { fecha(); return; }
+      const ps = t.split(/\s+/);
+      itens = paginasBusca().filter(x => ps.every(p => x.chaves.includes(p)))
+        .sort((a, b) => (semAcento(b.t).startsWith(t) ? 1 : 0) - (semAcento(a.t).startsWith(t) ? 1 : 0)).slice(0, 8);
+      sel = 0;
+      res.innerHTML = itens.length ? itens.map((x, i) => `<button type="button" role="option" id="${res.id}-${i}" data-i="${i}" aria-selected="${i === sel}" tabindex="-1"><b>${esc(x.t)}</b>${x.onde ? `<small>${esc(x.onde)}</small>` : ''}</button>`).join('')
+        : `<p class="busca-nada">Nada com "${esc(inp.value.trim())}". Tente outra palavra ou abra a Central de ajuda.</p>`;
+      res.hidden = false; inp.setAttribute('aria-expanded', 'true');
+      if (itens.length) inp.setAttribute('aria-activedescendant', `${res.id}-0`);
+    };
+    const marca = () => { res.querySelectorAll('[role=option]').forEach((b, i) => b.setAttribute('aria-selected', String(i === sel))); inp.setAttribute('aria-activedescendant', `${res.id}-${sel}`); res.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: 'nearest' }); };
+    inp.addEventListener('input', pinta);
+    inp.addEventListener('focus', () => { if (inp.value.trim()) pinta(); });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { if (!res.hidden) { e.stopPropagation(); fecha(); } else inp.blur(); return; }
+      if (res.hidden || !itens.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % itens.length; marca(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + itens.length) % itens.length; marca(); }
+      else if (e.key === 'Enter') { e.preventDefault(); vai(itens[sel]); }
+    });
+    res.addEventListener('mousedown', e => e.preventDefault()); // não perde o foco antes do clique
+    res.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) vai(itens[+b.dataset.i]); });
+    inp.addEventListener('blur', () => setTimeout(fecha, 120));
+  });
+}
+// computador: o submenu abre ao lado do item, na altura dele (a barra rola, então a posição é calculada na hora)
+function posicionaFly(g) {
+  const sub = g.querySelector('.lat-sub'); if (!sub || celular.matches) return;
+  const r = g.getBoundingClientRect();
+  sub.style.setProperty('--fy', `${Math.round(r.top)}px`);
+  requestAnimationFrame(() => {
+    const h = sub.offsetHeight, max = innerHeight - h - 12;
+    if (r.top > max) sub.style.setProperty('--fy', `${Math.max(76, Math.round(max))}px`);
+  });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const lat = $('#lateral');
+  const tb = $('#topoBusca'); if (tb) { tb.innerHTML = htmlBusca('topo'); ligaBusca(); }
+  const aj = $('#btnTopoAjuda'); if (aj) aj.onclick = () => { if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; };
+  lat.addEventListener('mouseover', e => { const g = e.target.closest('.lat-grupo'); if (g && !g.contains(e.relatedTarget)) posicionaFly(g); });
+  lat.addEventListener('focusin', e => { const g = e.target.closest('.lat-grupo'); if (g) posicionaFly(g); });
+  lat.addEventListener('scroll', () => { const g = lat.querySelector('.lat-grupo:hover, .lat-grupo:focus-within'); if (g) posicionaFly(g); }, { passive: true });
+  // atalho: "/" leva para a busca (fora de campos de texto)
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || /input|textarea|select/i.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
+    const b = $('#busca-topo'); if (b && b.offsetParent) { e.preventDefault(); b.focus(); }
+  });
+  celular.addEventListener('change', () => { if (typeof conta !== 'undefined' && conta && rotaAtual) { pintaLateral(); const [v, x] = rotaAtual.split('/'); marcaLateral(v, x); } });
 });

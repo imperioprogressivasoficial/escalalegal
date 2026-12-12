@@ -198,6 +198,44 @@ module.exports = function extras({ app, q, erro, limpa, logado, fila, modelo, AP
     }));
   }));
 
+  // Meu plano: histórico de pagamentos de quem pagou (só o e-mail da própria pessoa; nunca o corpo inteiro do webhook)
+  app.get('/api/plano/pagamentos', logado, erro(async (req, res) => {
+    const { classificaPlano } = require('./pagamento.js');
+    const { rows } = await q(`select criado_em, acao, evento, payload from pagamentos_eventos
+      where lower(email)=lower($1) and acao in ('liberar','bloquear') order by criado_em asc limit 300`, [req.u.email]);
+    const FORMA = { credit_card: 'Cartão de crédito', pix: 'Pix', boleto: 'Boleto', bank_slip: 'Boleto', debit_card: 'Cartão de débito' };
+    const NOMES = { kit_rh: 'Kit RH', calculadora: 'Calculadora', plaquinhas: 'Plaquinhas' };
+    const pedidos = new Map();
+    for (const r of rows) {
+      const b = r.payload || {}, pr = b.Product || b.product || {};
+      const idReal = b.order_id || b.order_ref || b.transaction || b.transacao || b.data?.purchase?.transaction || '';
+      const id = String(idReal || r.criado_em.toISOString());
+      const c = (() => { try { return classificaPlano(b); } catch { return {}; } })();
+      const extras = Array.isArray(b._extras) ? b._extras.map(x => NOMES[x] || x) : [];
+      const nome = limpa(pr.product_name || pr.name || b.product_name || '', 120)
+        || (extras.length ? extras.join(' + ') : c.plano === 'anual' ? 'Sua Escala 5x2: 1 ano' : c.plano === 'mensal' ? 'Sua Escala 5x2: 1 mês' : 'Sua Escala 5x2');
+      const status = String(b.order_status || r.evento || '').toLowerCase();
+      const sit = r.acao === 'liberar' ? 'Pago' : /charge/.test(status) ? 'Contestado' : /refund|reembols/.test(status) ? 'Reembolsado' : 'Cancelado';
+      const ant = pedidos.get(id);
+      const data = b.approved_date || b.created_at || r.criado_em;
+      pedidos.set(id, {
+        data: ant?.data || (Number.isNaN(+new Date(String(data).replace(' ', 'T'))) ? r.criado_em : new Date(String(data).replace(' ', 'T'))),
+        descricao: ant?.descricao || nome,
+        forma: ant?.forma || FORMA[String(b.payment_method || '').toLowerCase()] || null,
+        valor: ant?.valor ?? (c.valor || null),
+        situacao: sit,
+        pedido: idReal && /^[\w-]{4,60}$/.test(String(idReal)) ? String(idReal).slice(-8).toUpperCase() : null,
+      });
+    }
+    const lista = [...pedidos.values()].sort((a, b) => new Date(b.data) - new Date(a.data));
+    // conta antiga sem evento registrado: mostra a compra que liberou o acesso
+    if (!lista.length) {
+      const { rows: cs } = await q('select criado_em, plano from compras where lower(email)=lower($1) and status=$2', [req.u.email, 'aprovada']).catch(() => ({ rows: [] }));
+      cs.forEach(c => lista.push({ data: c.criado_em, descricao: c.plano === 'anual' ? 'Sua Escala 5x2: 1 ano' : c.plano === 'mensal' ? 'Sua Escala 5x2: 1 mês' : 'Sua Escala 5x2', forma: null, valor: null, situacao: 'Pago', pedido: null }));
+    }
+    res.json(lista);
+  }));
+
   app.get('/api/extras/:extra/:arquivo', logado, erro(async (req, res) => {
     const { extra, arquivo } = req.params;
     const caminho = arquivoPermitido(extra, arquivo);

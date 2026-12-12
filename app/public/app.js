@@ -357,6 +357,7 @@ async function rota() {
     else if (v === 'materiais') await renderizarMateriais($('#v-materiais'));
     else if (v === 'instalar') telaInstalar();
     else if (v === 'indique') await telaIndique();
+    else if (v === 'plano') await telaPlano();
     else if (v === 'configuracoes') { telaConfig(); if (extra === 'aparencia') $('#aparencia')?.scrollIntoView({ block: 'start' }); }
     else if (v === 'unidades') telaUnidades();
     else if (v === 'setores') telaSetores();
@@ -848,8 +849,8 @@ function pintaAvisoPlano() {
     : 'Peça ao dono da empresa para renovar. Tudo o que já foi montado continua salvo e pode ser baixado.'}</span>${dono ? botoesPlano(true) : ''}`;
 }
 // Minha conta: plano, vencimento e como trocar ou cancelar
-function pintaPlano() {
-  const el = $('#mcPlano'); if (!el) return;
+function pintaPlano(el = $('#mcPlano')) {
+  if (!el) return;
   const pl = eu.plano, p = eu.planos || {};
   if (!pl) { el.classList.add('hide'); return; }
   el.classList.remove('hide');
@@ -869,7 +870,40 @@ function pintaPlano() {
     ? `<p style="margin-top:10px"><a href="${esc(eu.checkouts.anual)}" target="_blank" rel="noopener">Trocar para o anual e economizar ${reaisPlano(p.economia)}</a></p>` : '';
   const cancelar = pl !== 'vitalicio' && eu.recorrente && eu.plano_status !== 'cancelada'
     ? '<p class="dica">Para cancelar, responda o e-mail da compra ou fale com o suporte. Você usa até o fim do período pago.</p>' : '';
-  el.innerHTML = `<h3>Seu plano</h3><p class="plano-nome"><b>${nome}</b></p>${sit}${renovar}${trocar}${cancelar}`;
+  const emPlano = el.id === 'plPlano';
+  el.innerHTML = `<h3>Seu plano</h3><p class="plano-nome"><b>${nome}</b></p>${sit}${emPlano ? '' : `${renovar}${trocar}`}${cancelar}${emPlano ? '' : '<p style="margin-top:10px"><button type="button" class="link" data-ir="plano">Pagamentos e serviços adicionais ›</button></p>'}`;
+}
+// Menu › Meu Escala 5x2 › Meu plano: plano, renovar ou levar o ano, serviços adicionais e histórico de pagamentos
+async function telaPlano() {
+  const v = $('#v-plano'), dono = conta.papel === 'dono' && !ehModoContador();
+  v.innerHTML = `<h1>Meu plano</h1><p class="sub">Seu plano, o que você comprou e os pagamentos.</p>
+    ${dono ? '<div class="pl-grade"><article class="cartao pl-card" id="plPlano"></article><article class="cartao pl-card" id="plRenovar"></article></div><article class="cartao pl-card" id="plExtras"><h3>Serviços adicionais</h3><p class="dica">Carregando…</p></article><article class="cartao pl-card" id="plPagos"><h3>Histórico de pagamentos</h3><p class="dica">Carregando…</p></article>'
+      : `<article class="cartao pl-card"><h3>O plano é do dono da empresa</h3><p>Quem paga e renova é ${esc(conta.empresa || 'o dono da empresa')}. ${conta.vencido ? `O plano venceu em ${br(conta.acesso_ate)}: peça para renovar.` : conta.acesso_ate ? `O acesso vai até ${br(conta.acesso_ate)}.` : ''}</p></article>`}
+    ${conta.papel !== 'contador' ? '<article class="cartao pl-card pl-ind"><div><h3>Indique para outros empresários</h3><p>Mande o seu link para quem também precisa sair da 6x1.</p></div><button type="button" class="btn sec" data-ir="indique">Pegar meu link</button></article>' : ''}`;
+  if (!dono) return;
+  pintaPlano($('#plPlano'));
+  const pl = eu.plano, p = eu.planos || {}, c = eu.checkouts;
+  $('#plRenovar').innerHTML = !c ? `<h3>Renovar</h3><p>Para renovar ou levar o ano inteiro, abra <b>suaescala5x2.com/app</b> no navegador.</p>`
+    : pl === 'vitalicio' ? `<h3>Renovar</h3><p>Seu acesso não vence. Não precisa renovar.</p>`
+    : `<h3>${pl === 'anual' ? 'Renovar' : 'Leve o ano inteiro'}</h3>
+      ${pl === 'anual' ? '' : `<p>No anual sai ${reaisPlano(p.por_mes_anual)} por mês e você economiza ${reaisPlano(p.economia)} no ano.</p>`}
+      <div class="pl-bts"><a class="btn cheio" href="${esc(c.anual)}" target="_blank" rel="noopener">1 ano: ${reaisPlano(p.anual)}</a>
+      <a class="btn sec" href="${esc(c.mensal)}" target="_blank" rel="noopener">1 mês: ${reaisPlano(p.mensal)}</a></div>
+      <p class="dica">Pagamento único, sem cobrança automática. O tempo novo soma ao que você ainda tem${eu.acesso_ate && !eu.vencido ? ` (hoje vai até ${br(eu.acesso_ate)})` : ''}.</p>`;
+  const [extras, pagos] = await Promise.all([api('/api/extras').catch(() => []), api('/api/plano/pagamentos').catch(() => null)]);
+  if (!$('#plExtras')) return; // saiu da tela enquanto carregava
+  const ex = (Array.isArray(extras) ? extras : []).filter(x => x.comprado || (x.checkout && c));
+  $('#plExtras').innerHTML = `<h3>Serviços adicionais</h3>${ex.length ? `<ul class="pl-extras">${ex.map(x => `<li><span><b>${esc(x.nome)}</b><small>${esc(x.resumo || '')}</small></span>
+      ${x.comprado ? '<span class="pl-tag ok">Comprado</span><button type="button" class="btn sec pq" data-ir="materiais">Abrir</button>'
+        : `<span class="pl-preco">${reaisPlano(x.preco)}</span><a class="btn sec pq" href="${esc(x.checkout)}" target="_blank" rel="noopener">Comprar</a>`}</li>`).join('')}</ul>`
+    : '<p class="dica">Nenhum serviço adicional por aqui.</p>'}`;
+  const forma = x => x.forma ? esc(x.forma) : '—';
+  $('#plPagos').innerHTML = `<h3>Histórico de pagamentos</h3>${!Array.isArray(pagos) ? '<p class="erro-tx">Não foi possível carregar os pagamentos. Abra a tela de novo.</p>'
+    : !pagos.length ? '<p class="dica">Os pagamentos aparecem aqui assim que a compra é aprovada.</p>'
+    : `<div class="pl-tab-wrap"><table class="pl-tab"><thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Forma</th><th scope="col" class="num">Valor</th><th scope="col">Situação</th></tr></thead>
+      <tbody>${pagos.map(x => `<tr><td>${br(String(new Date(x.data).toISOString()).slice(0, 10))}</td><td>${esc(x.descricao)}${x.pedido ? `<small>Pedido ${esc(x.pedido)}</small>` : ''}</td><td>${forma(x)}</td>
+        <td class="num">${x.valor ? reaisPlano(x.valor) : '—'}</td><td><span class="pl-tag ${x.situacao === 'Pago' ? 'ok' : 'nao'}">${esc(x.situacao)}</span></td></tr>`).join('')}</tbody></table></div>
+      <p class="dica">O comprovante e a nota chegam no e-mail da compra. Para reembolso, veja os <a href="/termos#reembolso" target="_blank" rel="noopener">Termos</a>.</p>`}`;
 }
 
 // ================= escala (tela principal) =================
