@@ -36,6 +36,7 @@
     logoEmpresa: () => typeof logoEmpresa !== 'undefined' ? logoEmpresa : null,
     pdfDeJpegs: () => typeof pdfDeJpegs !== 'undefined' ? pdfDeJpegs : null,
     toast: () => typeof toast !== 'undefined' ? toast : null,
+    semData: () => typeof semData !== 'undefined' ? semData : null,
   };
   const pega = n => { try { return GLOBAIS[n] ? GLOBAIS[n]() : null; } catch (e) { return null; } };
   const apiFn = () => pega('api');
@@ -82,10 +83,15 @@
     const unidade = unidadeAtual() || (Array.isArray(equipes) ? equipes[0] : null) || null;
     let semana = null, funcionarios = [];
     if (unidade) {
-      const inicio = segundaDa(hojeIso());
-      const carregaPeriodo = pega('carregaPeriodo');
+      // semana da plaquinha: a que está aberta na Escala, se for desta semana em diante; senão a semana em curso.
+      // Antes da nova lei, a primeira semana 5x2 (a plaquinha fala em 2 folgas por semana).
+      // Antes usava carregaPeriodo(), que depende da semana aberta na Escala: abrindo direto em Seus materiais, vinha sem escala.
+      const semAberta = pega('semData'), estaSemana = segundaDa(hojeIso());
+      let inicio = semAberta && semAberta >= estaSemana ? segundaDa(semAberta) : estaSemana;
+      const lei = root.Escala && root.Escala.INICIO_5X2;
+      if (lei && somaDias(inicio, 6) < lei) inicio = segundaDa(lei);
       const [sems, funcs] = await Promise.all([
-        (typeof carregaPeriodo === 'function' && unidadeAtual() ? carregaPeriodo(1).catch(() => []) : api(`/api/equipes/${unidade.id}/semana?data=${inicio}`).then(r => (r.escala ? [{ inicio, funcionarios: r.escala.funcionarios, abertos: r.escala.abertos, minimo: r.escala.minimo, linhas: r.escala.dados[r.semana], ajustes: r.escala.ajustes || [] }] : [])).catch(() => [])),
+        api(`/api/equipes/${unidade.id}/semana?data=${inicio}`).then(r => (r.escala ? [{ inicio, funcionarios: r.escala.funcionarios, abertos: r.escala.abertos, minimo: r.escala.minimo, linhas: r.escala.dados[r.semana], ajustes: r.escala.ajustes || [] }] : [])).catch(() => []),
         api(`/api/equipes/${unidade.id}/funcionarios`).catch(() => []),
       ]);
       semana = sems[0] || null;
