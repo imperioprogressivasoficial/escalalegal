@@ -662,7 +662,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
 
   app.get('/api/relatorio', L, erro(async (req, res) => {
     const mes = mesValido(req.query.mes) || hojeBR().slice(0, 7);
-    if (req.query.formato === 'csv') { auditar(req, `Baixou a planilha do fechamento de ${mesBR(mes)}`); return enviarPlanilha(res, req.conta.id, mes, +req.query.equipe || null); }
+    if (req.query.formato === 'csv') { await auditar(req, `Baixou a planilha do fechamento de ${mesBR(mes)}`); return enviarPlanilha(res, req.conta.id, mes, +req.query.equipe || null); }
     const f = await fechamentoDoMes(req.conta.id, mes, +req.query.equipe || null);
     const cfg = await configDe(req.conta.id);
     res.json({ ...f, empresa: cfg.razao_social || cfg.nome || req.conta.empresa, cnpj: cfg.cnpj || null, sem_matricula: f.linhas.filter(l => !l.matricula).length });
