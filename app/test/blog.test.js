@@ -102,7 +102,7 @@ test('blog no subdomínio: rotas, sitemap, sem redirecionar, lead e Google Ads',
   const home = await b('/');
   assert.equal(home.status, 200, 'o blog não é redirecionado');
   for (const x of ['<h1>Gere sua escala 5x2 grátis</h1>', 'id="gerador"', '/scheduler.js', '/gerador.js', '/rastreio.js', `<link rel="canonical" href="https://${BLOG}/">`,
-    '"@type":"WebApplication"', '"@type":"FAQPage"', 'id="teste"', 'capa-empresaria', 'Teste grátis', `https://${process.env.DOMAIN}/privacidade`, `https://${process.env.DOMAIN}/termos`, 'data-g='])
+    '"@type":"WebApplication"', '"@type":"FAQPage"', 'id="teste"', 'class="manchete"', 'Teste grátis', `https://${process.env.DOMAIN}/privacidade`, `https://${process.env.DOMAIN}/termos`, 'data-g='])
     assert.ok(home.txt.includes(x), 'falta no início do blog: ' + x);
   assert.ok(home.h['content-security-policy'].includes('https://www.googleadservices.com'));
   const ger = await b('/gerador?utm_source=google&utm_term=como+fazer+escala+5x2');
