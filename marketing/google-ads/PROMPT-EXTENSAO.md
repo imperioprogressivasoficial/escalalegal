@@ -122,10 +122,11 @@ Se o Google recusar algum título, por exemplo por pontuação ou maiúsculas, m
 - Valores: Lojas, Mercados, Farmácias, Restaurantes, Salões, Academias
 
 **Imagens:**
-- Use "Adicionar imagens" → "Escanear site" com `https://suaescala5x2.com` e com `https://blog.suaescala5x2.com`.
-- Escolha até 4 imagens de pessoas reais ou do app: fotos de lojas e comércio, prints do app no iPhone ou no Mac.
-- Não use logotipos de terceiros (WhatsApp, Excel, Google) nem imagens com muito texto.
-- O Google pede corte quadrado (1:1) e paisagem (1,91:1). Ajuste o corte sem cortar rosto nem tela do app.
+- Eu vou deixar no computador a pasta `imagens` (arquivo `imagens-google-ads.zip`, já descompactado).
+- Em "Adicionar imagens" → "Fazer upload", suba as 21 imagens.
+- Arquivos que terminam em `-1200x628` são paisagem; os que terminam em `-quadrada` são quadrados.
+- Se a janela de upload pedir para eu escolher os arquivos, me avise e espere.
+- Se o Google recusar alguma imagem, me diga qual e siga com as outras.
 
 **Logotipo da empresa:**
 - `https://suaescala5x2.com/img/icone-512.png`
