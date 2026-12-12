@@ -427,7 +427,7 @@ ${inicio ? ultimas() + LOC.blocoHome() + guiaLei() : `<section class="wrap recen
   ${blocoPago('artigo', a.slug)}
   ${rel.length ? `<section class="relacionados"><h2>Leia também</h2><div class="cartoes">${rel.map(cartao).join('')}</div></section>` : ''}
 </div></div>
-<aside class="lado">${ladoGerador}${miniLista(LT.filter(x => x.slug !== a.slug).slice(0, 5), 'Mais lidas')}</aside>
+<aside class="lado">${ladoGerador}${miniLista(LT.filter(x => x.slug !== a.slug).slice(0, 5), 'Mais lidas')}${LOC.ladoArtigo(a.titulo + ' ' + (a.categoria || ''))}</aside>
 </div>
 </article>`;
     return pagina({ aba: a.aba, desc: a.descricao, rota: `/blog/${a.slug}`, og, ogAlt: a.titulo, tipo: 'article', corpo,

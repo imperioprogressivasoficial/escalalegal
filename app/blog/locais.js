@@ -244,7 +244,15 @@ ${foto ? `<figure class="art-foto"><img src="/img/blog/${foto[0]}.webp?v=4" widt
     ...Object.keys(ESTADOS).map(u => `- [Escala 5x2 ${ESTADOS[u][2]} ${ESTADOS[u][0]}](${BLOG_URL}/escala-5x2/${ESTADOS[u][1]}): feriados de ${ANO} e o fim da 6x1 em ${ESTADOS[u][4][0]} e no estado.`),
     ...Object.keys(NEGOCIOS).map(k => `- [Escala 5x2 para ${NEGOCIOS[k][1]}](${BLOG_URL}/escala-5x2/${NEGOCIOS[k][0]}): modelo pronto, quem não pode faltar e o rodízio de domingo.`),
   ].join('\n');
-  return { PAGINAS, indice, rotas, blocoHome, llms };
+  // barra lateral dos artigos: o negócio citado no texto vem primeiro
+  const ladoArtigo = (texto = '') => {
+    const t = texto.toLowerCase();
+    const chaves = Object.keys(NEGOCIOS);
+    const citados = chaves.filter(k => t.includes(NEGOCIOS[k][1].split(' ')[0].toLowerCase()));
+    const ordem = [...citados, ...chaves.filter(k => !citados.includes(k))];
+    return `<section class="lado-bloco"><h2>Escala 5x2 por negócio</h2><ul class="lado-links">${ordem.map(k => `<li>${linkNeg(k)}</li>`).join('')}</ul><p><a href="/escala-5x2">Por estado, com os feriados</a></p></section>`;
+  };
+  return { PAGINAS, indice, rotas, blocoHome, llms, ladoArtigo };
 };
 module.exports.ESTADOS = ESTADOS;
 module.exports.NEGOCIOS = NEGOCIOS;

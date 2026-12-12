@@ -71,6 +71,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
     if (E.GOOGLE_SITE_VERIFICATION) head += `\n<meta name="google-site-verification" content="${esc(E.GOOGLE_SITE_VERIFICATION)}">`;
     if (E.META_DOMAIN_VERIFICATION) head += `\n<meta name="facebook-domain-verification" content="${esc(E.META_DOMAIN_VERIFICATION)}">`;
     if (rota === '/') head += `\n<script type="application/ld+json">${JSON.stringify(dadosEstruturados(h))}</script>`;
+    else if (indexavel) head += `\n<script type="application/ld+json">${JSON.stringify(dadosPagina(h, titulo, desc, url))}</script>`;
     // guarda anticlone primeiro (cópia em outro domínio volta para cá) e a marca d'água que identifica o original
     const marca = seg ? `<!-- Sua Escala 5x2 · original em ${APP_URL} · ${seg.MARCA} -->\n` : '';
     h = h.replace('<!--HEAD-->', marca + (seg ? seg.guarda() : '') + head)
@@ -82,16 +83,32 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
       .replaceAll('{{NUM_MENSAL}}', String(PLANOS.mensal)).replaceAll('{{NUM_ANUAL}}', String(PLANOS.anual))
       .replaceAll('{{POR_MES}}', Planos.reais(PLANOS.por_mes_anual)).replaceAll('{{ECONOMIA}}', Planos.reais(PLANOS.economia)).replaceAll('{{ECONOMIA_PCT}}', String(PLANOS.economia_pct))
       .replaceAll('{{CHECKOUT_MENSAL}}', esc(PLANOS.checkout.mensal)).replaceAll('{{CHECKOUT_ANUAL}}', esc(PLANOS.checkout.anual))
-      .replaceAll('{{ANO}}', String(new Date().getFullYear())).replaceAll('{{SITE}}', APP_URL);
+      .replaceAll('{{ANO}}', String(new Date().getFullYear())).replaceAll('{{SITE}}', APP_URL).replaceAll('{{BLOG}}', BLOG_URL || APP_URL);
     // atendimento (widget "Fale com a gente") na página de vendas, ajuda e obrigado: carrega depois da página
     if (['/', '/ajuda', '/obrigado'].includes(rota)) h = h.replace('</body>', `${ATENDIMENTO}\n</body>`);
     cache.set(arq, h);
     return h;
   }
+  function perguntas(h) {
+    return [...h.matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
+      .map(m => ({ '@type': 'Question', name: m[1].replace(/<[^>]+>/g, '').trim(), acceptedAnswer: { '@type': 'Answer', text: m[2].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() } }));
+  }
+  // páginas de apoio (ajuda, privacidade, termos): página + trilha + perguntas, se houver
+  function dadosPagina(h, titulo, desc, url) {
+    const nome = titulo.replace(/\s+—\s+Sua Escala 5x2$/, '');
+    const faq = perguntas(h);
+    return [
+      { '@context': 'https://schema.org', '@type': 'WebPage', name: nome, description: desc, url, inLanguage: 'pt-BR',
+        isPartOf: { '@type': 'WebSite', name: 'Sua Escala 5x2', url: APP_URL + '/' } },
+      { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Sua Escala 5x2', item: APP_URL + '/' },
+        { '@type': 'ListItem', position: 2, name: nome, item: url }] },
+      ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq }] : []),
+    ];
+  }
   // Google entende o produto, o preço e as perguntas frequentes
   function dadosEstruturados(h) {
-    const faq = [...h.matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
-      .map(m => ({ '@type': 'Question', name: m[1].replace(/<[^>]+>/g, '').trim(), acceptedAnswer: { '@type': 'Answer', text: m[2].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() } }));
+    const faq = perguntas(h);
     return [
       { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Sua Escala 5x2', url: APP_URL + '/',
         applicationCategory: 'BusinessApplication', applicationSubCategory: 'Escala de trabalho', operatingSystem: 'Web, Android, iOS', inLanguage: 'pt-BR',
