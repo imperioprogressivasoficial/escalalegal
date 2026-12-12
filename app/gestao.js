@@ -4,8 +4,8 @@
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2 } = require('./public/scheduler.js');
-// a escala só aparece a partir do dia em que a nova lei vale (16/12/2026). ESCALA_INICIO='' desliga (testes).
+const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2, domingoSemanasPessoa } = require('./public/scheduler.js');
+// dia em que a 5x2 passa a valer (nova lei, 16/12/2026): semana inteira antes é 6x1. ESCALA_INICIO='' desliga (testes).
 const INICIO = process.env.ESCALA_INICIO ?? INICIO_5X2;
 
 const Cadastro = require('./public/cadastro.js');
@@ -104,7 +104,6 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   function sobrepor(escala, mapa) {
     const dados = escala.dados.map((sem, s) => sem.map((dias, f) => dias.map((c, d) => {
       const fid = escala.funcionarios[f]?.id, data = somaDias(escala.inicio, s * 7 + d);
-      if (INICIO && data < INICIO) return 'P'; // antes da nova lei: a escala não aparece
       const oc = fid && mapa.get(fid + '|' + data);
       if (oc && escala.abertos[d]) return oc;
       // ocorrência apagada: o certo é regenerar (o DELETE /api/ocorrencias já regenera no
@@ -291,7 +290,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // ---------- escalas ----------
   const proximaSegunda = () => { const h = hojeBR(), dow = (new Date(h + 'T12:00:00Z').getUTCDay() + 6) % 7; return somaDias(h, dow === 0 ? 0 : 7 - dow); };
   // gera e salva a escala da unidade (férias, atestados etc. já lançados entram no cálculo)
-  async function gerarParaEquipe(req, equipe, inicio, semanas) {
+  // domingoLivre: ids de quem folga no domingo nesta geração (semana passada montada depois das seguintes, para
+  // não emendar domingos trabalhados com a escala que já existe)
+  async function gerarParaEquipe(req, equipe, inicio, semanas, domingoLivre) {
     const sets = await setores.daEquipe(equipe.id);
     const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, fds_alterna from funcionarios where equipe_id=$1 and ativo order by nome`, [equipe.id]);
     if (!fs.length) { const e = new Error('Cadastre pelo menos uma pessoa antes de gerar a escala.'); e.status = 400; throw e; }
@@ -306,9 +307,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const { rows: antes } = await q(`select inicio, funcionarios, abertos, dados from escalas where equipe_id=$1 and inicio < $2::date and inicio + semanas * 7 >= $2::date
       order by criado_em desc limit 10`, [equipe.id, inicio]);
     const ant = antes.find(e => diasEntre(e.inicio, inicio) % 7 === 0);
-    const anteriores = ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
+    const ds = domingoSemanasDe(equipe.setor);
+    // semana montada para trás: o domingo de folga sai só para quem já teria domingos seguidos demais depois
+    const anteriores = domingoLivre ? fs.map(f => ({ domingos: domingoLivre.has(f.id) ? domingoSemanasPessoa(f, ds) - 1 : 0, seguidos: 0 })) : ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
     const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna, fora: Setores.foraDoSetor(sets.find(x => x.id === f.setor_id)) })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
-      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio, aPartirDe: INICIO || undefined });
+      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, anteriores, inicio, aPartirDe: INICIO || undefined, semRodizio: !!domingoLivre });
     // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
     // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
     // quando a pessoa ainda está na equipe, o dia ainda é T/F e não tem ocorrência nele.
@@ -368,10 +371,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       order by criado_em desc limit 10`, [eq.id, seg, dom]);
     let escala = cand.find(e => diasEntre(e.inicio, seg) % 7 === 0) || null;
     // semana inteira antes da nova lei: não mostra nem monta escala
-    if (INICIO && dom < INICIO) return res.json({ inicio: seg, escala: null, semana: null, montada: false, motivo: 'antes_lei', refazerAtual: false, refazerFuturo: false, avisoRefazer: null, novos: 0, ...avisoPlano(req) });
-    // semana em que a lei começa: escala feita antes desta regra tem trabalho/folga nos dias anteriores; refaz
-    const preDias = INICIO && seg < INICIO ? [0, 1, 2, 3, 4, 5, 6].filter(d => somaDias(seg, d) < INICIO) : [];
-    const semPre = !!(escala && preDias.length && (escala.dados[diasEntre(escala.inicio, seg) / 7] || []).some(l => preDias.some(d => l[d] !== 'P')));
+    // nova lei: semana inteira antes de INICIO é 6x1 (1 folga). Escala feita antes dessa regra (5x2, ou com 'P' da versão
+    // que escondia os dias de antes) fica desatualizada.
+    const segLei = INICIO ? segundaDe(INICIO) : '';
+    const semAtual = escala ? escala.dados[diasEntre(escala.inicio, seg) / 7] || [] : [];
+    const comP = semAtual.some(l => l.includes('P'));
+    const ferDatas = new Set(escala?.feriados || []);
+    const era5x2 = !!(escala && INICIO && dom < INICIO && semAtual.some((l, f) => !ehCiclo(escala.funcionarios[f]?.regime)
+      && l.filter((c, d) => c === 'F' && escala.abertos[d] && !ferDatas.has(somaDias(seg, d))).length >= 2));
+    const semPre = comP || era5x2;
     const podeMontar = req.conta.papel !== 'contador' && req.conta.liberado && fs.length > 0;
     const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
@@ -387,7 +395,35 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       || !igual(escala.criticas || [], eq.criticas || []) || (escala.setor ?? null) !== (eq.setor ?? null) || semPre);
     let montada = false, avisoRefazer = null;
     // monta: semana sem escala (da atual em diante) ou semana futura desatualizada. A semana em curso nunca é refeita sozinha.
-    if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && (seg > hoje || (semPre && hoje < INICIO)))) && seg <= somaDias(hoje, 26 * 7)) {
+    // semana que já passou, sem escala, no mês em que a lei começa: monta a 6x1 para o mês ficar completo (só até a lei)
+    const passadaDoMes = !!(INICIO && !escala && seg < segundaDe(hoje) && seg < segLei && dom >= INICIO.slice(0, 8) + '01');
+    if (podeMontar && passadaDoMes) {
+      // só as semanas sem escala até a próxima que já existe (ou até a lei); quem já trabalha os domingos seguintes folga neste
+      const { rows: [prox] } = await q(`select inicio from escalas where equipe_id=$1 and inicio > $2 and inicio < $3 order by inicio limit 1`, [eq.id, seg, segLei]);
+      const ate = prox ? prox.inicio : segLei, semanas = Math.max(1, Math.min(4, diasEntre(seg, ate) / 7));
+      // monta de trás para frente, uma semana por vez: cada uma olha os domingos da semana seguinte
+      const livreAntes = async proxSeg => {
+        const livre = new Set();
+        const { rows: cobre } = await q(`select * from escalas where equipe_id=$1 and inicio < $3::date and inicio + semanas * 7 > $2::date order by criado_em desc`, [eq.id, proxSeg, somaDias(proxSeg, 28)]);
+        // escala que vale em cada uma das 4 semanas seguintes (a mais nova que cobre a semana)
+        const sems = [0, 1, 2, 3].map(k => { const w = somaDias(proxSeg, k * 7); const e = cobre.find(x => x.inicio <= w && diasEntre(x.inicio, w) < x.semanas * 7 && diasEntre(x.inicio, w) % 7 === 0); return e && { e, s: diasEntre(e.inicio, w) / 7 }; });
+        if (!sems[0] || !sems[0].e.abertos?.[6]) return livre;
+        sems[0].e.funcionarios.forEach(f => {
+          let c = 0;
+          for (const x of sems) { const i = x ? x.e.funcionarios.findIndex(g => g.id === f.id) : -1; if (i < 0 || x.e.dados[x.s]?.[i]?.[6] !== 'T') break; c++; }
+          if (c >= domingoSemanasPessoa(f, domingoSemanasDe(eq.setor)) - 1) livre.add(f.id);
+        });
+        return livre;
+      };
+      try {
+        for (let k = semanas - 1; k >= 0; k--) {
+          const ini = somaDias(seg, k * 7);
+          escala = await gerarParaEquipe(req, eq, ini, 1, await livreAntes(somaDias(ini, 7)));
+        }
+        montada = true;
+      }
+      catch (e) { if (!e.status) throw e; avisoRefazer = e.message; }
+    } else if (podeMontar && ((!escala && seg >= segundaDe(hoje)) || (desatualizada && (seg > hoje || comP))) && seg <= somaDias(hoje, 26 * 7)) {
       try { escala = await gerarParaEquipe(req, eq, seg, 4); montada = true; }
       catch (e) { if (!e.status) throw e; avisoRefazer = e.message; }
     }
@@ -921,8 +957,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       left join empresa_config c on c.conta_id=e.usuario_id where e.link_token=$1`, [String(token || '').slice(0, 40)]);
     const e = rows[0];
     if (!e) return null;
-    const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, segLei = INICIO ? somaDias(INICIO, -((new Date(INICIO + 'T12:00:00Z').getUTCDay() + 6) % 7)) : '';
-    const de = segLei && somaDias(hoje, -dow) < segLei ? segLei : somaDias(hoje, -dow), ate = somaDias(de, 27);
+    const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
     const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = { ...(await ctxDe(e.usuario_id)), config: configFeriados(e.feriados_config, e.abertos) };

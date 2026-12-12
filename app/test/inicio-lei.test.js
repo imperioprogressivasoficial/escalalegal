@@ -26,19 +26,15 @@ test('escala só aparece a partir do início da lei', { skip: pular }, async t =
   const eq = (await chama('/api/equipes', { method: 'POST', cookie: c, body: { nome: 'Loja', setor: 'varejo' } })).json;
   await chama(`/api/equipes/${eq.id}/funcionarios`, { method: 'POST', cookie: c, body: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fábio'].map(nome => ({ nome })) });
 
-  // semana inteira antes da lei: nada
+  // semana inteira antes da lei: 6x1 (1 folga)
   const s0 = (await chama(`/api/equipes/${eq.id}/semana?data=${seg}`, { cookie: c })).json;
-  assert.equal(s0.motivo, 'antes_lei'); assert.equal(s0.escala, null);
-  // semana em que a lei começa: seg e ter ficam 'P', o resto tem trabalho e folga
+  assert.ok(s0.escala, JSON.stringify(s0));
+  for (const l of s0.escala.dados[s0.semana]) assert.equal(l.filter(x => x === 'F').length, 1);
+  // semana em que a lei começa: 5x2 (2 folgas), sem dia escondido
   const s1 = (await chama(`/api/equipes/${eq.id}/semana?data=${prox}`, { cookie: c })).json;
-  assert.ok(s1.escala, JSON.stringify(s1));
-  for (const l of s1.escala.dados[s1.semana]) {
-    assert.deepEqual(l.slice(0, 2), ['P', 'P']);
-    assert.ok(l.slice(2).every(x => x === 'T' || x === 'F'));
-  }
-  // link da equipe: começa na semana da lei, e os dias de antes vêm vazios
-  const { link } = (await chama(`/api/equipes/${eq.id}/link`, { method: 'POST', cookie: c, body: {} })).json;
-  const pub = (await chama(`/api/publico/escala/${link.split('/e/')[1]}`)).json;
-  assert.equal(pub.dias[0].data, prox);
-  for (const p of pub.pessoas) { assert.equal(p.dias[0], ''); assert.equal(p.dias[1], ''); assert.ok(['T', 'F'].includes(p.dias[2])); }
+  for (const l of s1.escala.dados[s1.semana]) { assert.equal(l.filter(x => x === 'F').length, 2); assert.ok(l.every(x => x === 'T' || x === 'F')); }
+  // escala antiga da semana de antes, feita em 5x2: a semana em curso não muda sozinha, mas oferece refazer
+  await pool.query(`update escalas set dados = jsonb_set(dados, '{0}', (select jsonb_agg('["F","F","T","T","T","T","T"]'::jsonb) from generate_series(1, 6))) where equipe_id=$1 and inicio=$2`, [eq.id, seg]);
+  const s2 = (await chama(`/api/equipes/${eq.id}/semana?data=${seg}`, { cookie: c })).json;
+  assert.ok(s2.refazerAtual, JSON.stringify({ r: s2.refazerAtual, m: s2.montada }));
 });

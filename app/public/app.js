@@ -25,7 +25,7 @@ const hojeIso = () => { const d = new Date(); return new Date(d.getTime() - d.ge
 const segundaDe = d => soma(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
 const mesAtual = () => hojeIso().slice(0, 7);
 // a semana que importa: no sábado e no domingo já é a que vem (a atual está acabando)
-const semanaInicial = () => { const h = hojeIso(), dow = new Date(h + 'T12:00:00').getDay(), s = dow === 0 || dow === 6 ? segundaDe(soma(h, 7)) : segundaDe(h), lei = segundaDe(Escala.INICIO_5X2); return s < lei ? lei : s; };
+const semanaInicial = () => { const h = hojeIso(), dow = new Date(h + 'T12:00:00').getDay(), s = dow === 0 || dow === 6 ? segundaDe(soma(h, 7)) : segundaDe(h); return s; };
 const ler = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, v ?? ''); } catch {} };
 const podeEditar = () => conta && conta.papel !== 'contador';
@@ -947,7 +947,7 @@ async function telaEscala() {
   }
   const e = r.escala, s = r.semana;
   if (modoEsc === 'mes') return desenhaMes();
-  if (diaSel === null) { const i = semData === segHoje ? (new Date(hoje + 'T12:00:00').getDay() + 6) % 7 : e.abertos.findIndex((a, d) => a && soma(semData, d) >= Escala.INICIO_5X2); diaSel = Math.max(0, i); }
+  if (diaSel === null) { const i = semData === segHoje ? (new Date(hoje + 'T12:00:00').getDay() + 6) % 7 : e.abertos.findIndex(Boolean); diaSel = Math.max(0, i); }
   desenhaSemana();
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
@@ -955,9 +955,9 @@ async function telaEscala() {
 const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span></p>';
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
-    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${data < Escala.INICIO_5X2 ? ' · antes da lei' : f ? ' · feriado' : ''}</small></th>`; }).join('')}</tr></thead>
+    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}</tr></thead>
     <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? CURTO[c] || '' : '–'}</span></td>`).join('')}</tr>`).join('')}
-    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d] || soma(w.inicio, d) < Escala.INICIO_5X2) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
+    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
     </tbody></table></div></div>`;
 }
 // Mês: o mês com mais dias no período de 4 semanas a partir da semana aberta.
@@ -988,7 +988,7 @@ async function carregaMes(ano, mes, eqId = atual.id) {
 }
 // Conferência do mês, no mesmo cartão do resumo da lei.
 function htmlConferencia(conf) {
-  if (conf.ok) return `<div class="cartao prejuizo"><div class="diag-topo ok"><img src="/img/mascote.svg?v=20261115b" alt=""><div><b>Tudo certo: folgas, domingos e cobertura</b>Todo mundo com as 2 folgas da semana, o rodízio de domingo em dia e nenhum dia abaixo do mínimo.</div></div></div>`;
+  if (conf.ok) return `<div class="cartao prejuizo"><div class="diag-topo ok"><img src="/img/mascote.svg?v=20261115b" alt=""><div><b>Tudo certo: folgas, domingos e cobertura</b>Todo mundo com as folgas da semana, o rodízio de domingo em dia e nenhum dia abaixo do mínimo.</div></div></div>`;
   return `<div class="cartao prejuizo"><div class="diag-topo ruim"><img src="/img/mascote.svg?v=20261115b" alt=""><div><b>Conferência: ${plural(conf.problemas.length, 'ponto precisa', 'pontos precisam')} de atenção</b>Confira os dias abaixo antes de publicar.</div></div>
     <ul class="diag">${conf.problemas.slice(0, 5).map(p => `<li><span class="ic ruim">!</span><div><span>${esc(p)}</span></div></li>`).join('')}</ul>${conf.problemas.length > 5 ? `<p class="dica" style="margin-top:8px">e mais ${conf.problemas.length - 5} ${conf.problemas.length - 5 === 1 ? 'ponto' : 'pontos'} no resumo abaixo.</p>` : ''}</div>`;
 }
@@ -1073,7 +1073,7 @@ function semanaDados() { const e = semana.escala; return e.dados[semana.semana];
 function desenhaSemana() {
   const e = semana.escala, s = semana.semana, sem = semanaDados(), hoje = hojeIso(), ed = podeEditar();
   // a lei nesta semana
-  const a = analiseSemana(), ferF = d => e.abertos[d] && (Escala.feriadoFechado(soma(semData, d), ctxU()) || soma(semData, d) < Escala.INICIO_5X2);
+  const a = analiseSemana(), ferF = d => e.abertos[d] && Escala.feriadoFechado(soma(semData, d), ctxU());
   const minV = minVisto(e.minimo), vis = sem.map((_, f) => f).filter(f => naVisao(e.funcionarios[f])), trab = d => vis.filter(f => sem[f][d] === 'T').length;
   const furos = DIAS.map((_, d) => e.abertos[d] && !ferF(d) && trab(d) < minV[d]).filter(Boolean).length;
   const status = !a.problemas ? `<button class="status ok" id="btnAnalise"><span class="ic">✓</span><span>Escala dentro da lei<small>Toque para ver os detalhes</small></span></button>`
@@ -1081,7 +1081,7 @@ function desenhaSemana() {
   const pills = DIAS.map((d, i) => {
     const data = soma(semData, i), p = trab(i), fer = Escala.feriado(data, ctxU());
     const falta = e.abertos[i] && !ferF(i) && p < minV[i];
-    return `<button data-dia="${i}" class="${i === diaSel ? 'on' : ''} ${data === hoje ? 'hoje' : ''} ${e.abertos[i] && data >= Escala.INICIO_5X2 ? '' : 'fechado'}"><small>${d}</small><b>${data.slice(8)}</b>${falta ? '<i></i>' : fer ? '<i class="fer"></i>' : ''}</button>`;
+    return `<button data-dia="${i}" class="${i === diaSel ? 'on' : ''} ${data === hoje ? 'hoje' : ''} ${e.abertos[i] ? '' : 'fechado'}"><small>${d}</small><b>${data.slice(8)}</b>${falta ? '<i></i>' : fer ? '<i class="fer"></i>' : ''}</button>`;
   }).join('');
   let corpo;
   if (modoEsc === 'agenda') corpo = htmlAgenda(e, sem);
@@ -1096,8 +1096,7 @@ function desenhaSemana() {
     }).join('')}</ul>`;
   } else {
     const d = diaSel, data = soma(semData, d), fer = Escala.feriado(data, ctxU());
-    if (data < Escala.INICIO_5X2) corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2></div><div class="grupo"><p class="vazio-grupo">A escala 5x2 começa em ${br(Escala.INICIO_5X2)}, quando a nova lei passa a valer.</p></div>`;
-    else if (!e.abertos[d]) corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2></div><div class="grupo"><p class="vazio-grupo">Fechado neste dia. Ninguém trabalha.</p></div>`;
+    if (!e.abertos[d]) corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2></div><div class="grupo"><p class="vazio-grupo">Fechado neste dia. Ninguém trabalha.</p></div>`;
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');

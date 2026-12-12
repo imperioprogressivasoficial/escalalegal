@@ -72,18 +72,13 @@ test('motor: 12x36 trabalha dia sim, dia não, conta na cobertura e fica fora do
   assert.equal(r3.escala[0][0][6], 'F');
 });
 
-test('motor: a escala começa no dia da nova lei (aPartirDe); antes disso fica P e não conta', () => {
+test('motor: antes da nova lei é 6x1 (1 folga); da semana da lei em diante, 5x2 (2 folgas)', () => {
   const Escala = require('../public/scheduler.js');
   assert.equal(Escala.INICIO_5X2, '2026-12-16');
   const fs = Array.from({ length: 6 }, (_, i) => ({ nome: 'P' + i }));
-  const r = Escala.gerarEscala({ funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], semanas: 2, inicio: '2026-12-14', aPartirDe: '2026-12-16' });
-  for (const l of r.escala[0]) {
-    assert.deepEqual(l.slice(0, 2), ['P', 'P']); // seg 14 e ter 15: antes da lei
-    assert.ok(l.slice(2).filter(c => c === 'F').length >= 1); // folga proporcional nos 5 dias que sobram
-    assert.ok(l.slice(2).every(c => c === 'T' || c === 'F'));
-  }
-  for (const l of r.escala[1]) assert.equal(l.filter(c => c === 'F').length, 2); // semana cheia: 2 folgas
-  assert.ok(!r.alertas.some(a => /Semana 1, (Seg|Ter)/i.test(a)), r.alertas.join(' | '));
-  const a = Escala.analisar({ inicio: '2026-12-14', semanas: 1, funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], dados: [r.escala[0]] }, {}); // semana 2 tem o Natal
-  assert.ok(a.itens.filter(i => i.ok === false).every(i => !/Folga faltando|abaixo do mínimo/.test(i.titulo)), JSON.stringify(a.itens));
+  const r = Escala.gerarEscala({ funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], semanas: 3, inicio: '2026-11-30', aPartirDe: '2026-12-16' });
+  for (const s of [0, 1]) for (const l of r.escala[s]) assert.equal(l.filter(c => c === 'F').length, 1, `semana ${s + 1}: 6x1`);
+  for (const l of r.escala[2]) assert.equal(l.filter(c => c === 'F').length, 2, 'semana da lei: 5x2');
+  const a = Escala.analisar({ inicio: '2026-11-30', semanas: 3, funcionarios: fs, abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], dados: r.escala }, {});
+  assert.ok(!a.itens.some(i => i.ok === false && /Folga faltando/.test(i.titulo)), JSON.stringify(a.itens));
 });

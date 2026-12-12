@@ -35,7 +35,7 @@ function quadroMes(sems, ano, mes) {
     const w = sems.find(x => data >= x.inicio && data <= fimSemana(x)) || null;
     let dia = -1;
     if (w) for (let k = 0; k < 7; k++) if (soma(w.inicio, k) === data) { dia = k; break; }
-    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia] && data >= Escala.INICIO_5X2, feriado: Escala.feriado(data, ctxU()) || null, ferFechado: Escala.feriadoFechado(data, ctxU()), minimo: w ? (w.minimo[dia] || 0) : 0});
+    dias.push({data, semana: w, dia, aberto: !!w && !!w.abertos[dia], feriado: Escala.feriado(data, ctxU()) || null, ferFechado: Escala.feriadoFechado(data, ctxU()), minimo: w ? (w.minimo[dia] || 0) : 0});
   }
   const linhas = funcs.map(() => dias.map(() => null));
   for (const w of sems) w.funcionarios.forEach((f, fi) => {
@@ -167,6 +167,7 @@ function resumoPeriodo(sems) {
   const s = seg(atual.setor), ds = Escala.domingoSemanasDe(atual.setor), lim = Escala.limiteSemanal(sems[0].inicio);
   const h = +atual.horas_dia || 8;
   const regras = [
+    ...(sems[0].inicio < Escala.INICIO_5X2 ? ['Até 15/12/2026 vale a 6x1: 1 folga por semana. A partir de 16/12/2026, a 5x2 da nova lei.'] : []),
     'Cada pessoa tem 2 folgas por semana. Ninguém trabalha 6 dias seguidos (Emenda 141/2026).',
     `${String(h).replace('.', ',')}h por dia, ${String(h * 5).replace('.', ',')}h por semana. O limite agora é ${lim}h${lim > 40 ? ` e cai para ${lim === 44 ? '42h em 16/12/2026 e 40h em 16/12/2027' : '40h em 16/12/2027'}` : ''}. Sem reduzir salário.`,
     `Domingo: cada pessoa folga pelo menos 1 domingo a cada ${ds} semanas${s.comercio ? ' (comércio, Lei 10.101)' : ' (Portaria do Ministério do Trabalho)'}.`,
