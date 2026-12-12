@@ -253,18 +253,22 @@ function folhaSetor(s) {
 function pintaTopo() {
   const sel = $('#selUnidade');
   sel.classList.toggle('hide', equipes.length < 2);
-  sel.innerHTML = equipes.map(e => `<option value="${e.id}" ${e.id === atual?.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('');
+  // "Todas as unidades": abre o mês com o quadro de todas juntas (a escala é por unidade; ver todas é só leitura lado a lado)
+  const vendoTodas = equipes.length > 1 && mesTodas && rotaAtual === 'escala/mes';
+  sel.innerHTML = equipes.map(e => `<option value="${e.id}" ${!vendoTodas && e.id === atual?.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')
+    + (equipes.length > 1 ? `<option value="todas" ${vendoTodas ? 'selected' : ''}>Todas as unidades</option>` : '');
   $('#topoQuem').classList.toggle('hide', equipes.length > 1);
   const ini = (eu.nome || eu.email || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
   $('#btnUser').innerHTML = typeof meuAvatar === 'function' ? meuAvatar() : ini; $('#muNome').textContent = eu.nome || ''; $('#muEmail').textContent = eu.email || '';
   $('#topoQuem').textContent = ehModoContador() ? eu.nome : conta.papel === 'contador' ? (conta.empresa || '') : (atual?.nome || conta.empresa || '');
 }
 async function trocaUnidade(id) {
+  if (mesTodas) { mesTodas = false; gravar('mes:todas', ''); }
   atual = equipes.find(e => e.id === id) || atual; gravar('unidade', atual.id);
   funcs = await api(`/api/equipes/${atual.id}/funcionarios`); semana = null; await carregaSetores(); pintaTopo();
-  if (location.hash === '#escala') rota(); else ir('escala');
+  if (/^#escala(\/(semana|agenda|pessoa|mes))?$/.test(location.hash)) rota(); else ir('escala');
 }
-$('#selUnidade').onchange = () => trocaUnidade(+$('#selUnidade').value);
+$('#selUnidade').onchange = () => { const v = $('#selUnidade').value; if (v === 'todas') { mesTodas = true; gravar('mes:todas', '1'); ir('escala/mes'); } else trocaUnidade(+v); };
 
 // rotas: #inicio #escala[/semana|pessoa|mes|publicar] #colaboradores[/ausencias] #fechamento[/contabilidade] #mais #funcionamento #unidades #empresa #conta #aula #materiais #comecar #contador
 window.onhashchange = () => { const d = $('#folha'); if (d && d.open && !/^#?escala\/publicar/.test(location.hash)) d.close(); rota(); };
@@ -305,6 +309,7 @@ function pintaGuia(vista, v) {
 // rota -> seção da página
 const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
 let rotaAtual = '';
+let mesTodas = ler('mes:todas') === '1'; // mês: quadro de todas as unidades juntas
 async function rota() {
   if (!conta) return;
   let h = location.hash.slice(1) || '';
@@ -330,6 +335,7 @@ async function rota() {
   const foco = ['comecar', 'cadastro'].includes(v); // quiz e cadastro: tela limpa, sem menu
   rotaAtual = extra ? `${v}/${extra}` : v;
   pintaLateral(); marcaLateral(v, extra);
+  if (equipes.length > 1 && $('#selUnidade').value === 'todas' !== (mesTodas && rotaAtual === 'escala/mes')) pintaTopo();
   pintaAbas(v, extra);
   $('#principal').classList.toggle('larga', ['fechamento', 'contador', 'inicio'].includes(v) || (v === 'escala' && ['mes', 'semana', 'agenda'].includes(extra)));
   $('#principal').classList.toggle('quiz-pg', foco);
@@ -993,7 +999,6 @@ function htmlConferencia(conf) {
     <ul class="diag">${conf.problemas.slice(0, 5).map(p => `<li><span class="ic ruim">!</span><div><span>${esc(p)}</span></div></li>`).join('')}</ul>${conf.problemas.length > 5 ? `<p class="dica" style="margin-top:8px">e mais ${conf.problemas.length - 5} ${conf.problemas.length - 5 === 1 ? 'ponto' : 'pontos'} no resumo abaixo.</p>` : ''}</div>`;
 }
 // Mês: uma unidade ou todas (quem tem várias unidades/lojas vê o mês de todas na mesma tela e no mesmo PDF).
-let mesTodas = ler('mes:todas') === '1';
 function htmlQuadroMes(q, soCobertura) {
   const diaSem = data => DIA_LONGO[(new Date(data + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
   const conf = soCobertura ? conferenciaMes(q, null, true) : null;
@@ -1068,6 +1073,7 @@ async function desenhaMes() {
     semana = null; telaEscala();
   };
   if (!todas) ligaChipsSetor(desenhaMes);
+  pintaTopo();
 }
 function semanaDados() { const e = semana.escala; return e.dados[semana.semana]; }
 function desenhaSemana() {
