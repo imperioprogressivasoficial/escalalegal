@@ -14,7 +14,7 @@ async function pagina(b, v) {
   await p.waitForTimeout(400);
   return p;
 }
-const quadro = (p, t) => p.evaluate(t => new Promise(ok => { desenha(t); requestAnimationFrame(() => ok()); }), t).then(() => p.screenshot({ type: 'jpeg', quality: 90 }));
+const quadro = (p, t) => p.evaluate(t => { desenha(t); }, t).then(() => p.screenshot({ type: 'jpeg', quality: 90 }));
 
 function codifica(entrada, saida, dur, kbps) {
   const args = ['-y', '-v', 'error', '-i', entrada, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-shortest',
@@ -59,6 +59,7 @@ async function video(b, v) {
   }
   const [de, ate] = a.split('-').map(Number);
   const fila = []; for (let v = de; v <= (ate || de); v++) fila.push(v);
-  await Promise.all(Array.from({ length: PAR }, async () => { while (fila.length) { const v = fila.shift(); try { await video(b, v); } catch (e) { console.error('erro v' + v, e.message); } } }));
   await b.close();
+  // um navegador por trabalhador: abas do mesmo navegador param de desenhar em segundo plano
+  await Promise.all(Array.from({ length: PAR }, async () => { const nb = await chromium.launch(); while (fila.length) { const v = fila.shift(); try { await video(nb, v); } catch (e) { console.error('erro v' + v, e.message); } } await nb.close(); }));
 })();
