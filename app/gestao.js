@@ -553,6 +553,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     }
     const { rows } = await q(`insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por)
       values ($1,$2,$3,$4,$5,$6,$7) returning *`, [fr[0].id, tipo, inicio, fim, horas, limpa(b.obs, 300) || null, req.u.id]);
+    // folga de compensação: desconta do banco as horas dos dias de folga (jornada do cadastro; sem horário, as horas/dia da unidade)
+    if (tipo === 'folga_extra' && b.compensa_banco) {
+      const hd = await horasDoDia(fr[0].id), dias = diasEntre(inicio, fim) + 1, desconto = -Math.round(hd * dias * 100) / 100;
+      await q(`insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por, vinculo) values ($1,'banco_horas',$2,$2,$3,$4,$5,$6)`,
+        [fr[0].id, inicio, desconto, `Folga de compensação (${dias} ${dias === 1 ? 'dia' : 'dias'})`, req.u.id, rows[0].id]);
+      rows[0].desconto_banco = desconto;
+    }
     const periodo = inicio === fim ? inicio.split('-').reverse().join('/') : `${inicio.split('-').reverse().join('/')} a ${fim.split('-').reverse().join('/')}`;
     auditar(req, `Lançou ${OCORRENCIAS[tipo].nome.toLowerCase()}${horas ? ` (${horas > 0 ? '+' : ''}${horas}h)` : ''} para ${fr[0].nome}: ${periodo}`);
     if (req.conta.papel === 'gestor') await notificar(req.conta.id, { tipo: 'ocorrencia', papel: 'dono', titulo: `${req.u.nome} lançou ${OCORRENCIAS[tipo].nome.toLowerCase()}`,
@@ -581,6 +588,60 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       }
     }
     res.json({ ok: true, refeito, aviso });
+  }));
+
+  // ---------- banco de horas ----------
+  // horas de um dia de trabalho da pessoa: entrada/saída menos o almoço; sem horário, as horas/dia da unidade (padrão 8)
+  async function horasDoDia(fid) {
+    const { rows } = await q(`select f.entrada, f.saida, f.intervalo_min, e.horas_dia from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1`, [fid]);
+    const r = rows[0] || {};
+    const min = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
+    const ent = min(r.entrada), sai = min(r.saida);
+    if (ent != null && sai != null) {
+      let tot = sai - ent; if (tot <= 0) tot += 24 * 60;
+      tot -= +r.intervalo_min || 0;
+      if (tot > 0 && tot <= 16 * 60) return Math.round(tot / 60 * 100) / 100;
+    }
+    return +r.horas_dia > 0 ? +r.horas_dia : 8;
+  }
+  app.get('/api/equipes/:id/banco', L, erro(async (req, res) => {
+    const { rows: eq } = await q('select id from equipes where id=$1 and usuario_id=$2', [+req.params.id || 0, req.conta.id]);
+    if (!eq[0]) return res.status(404).json({ erro: 'Unidade não encontrada.' });
+    const { rows: cfg } = await q('select banco_prazo_meses from empresa_config where conta_id=$1', [req.conta.id]);
+    const prazo = cfg[0]?.banco_prazo_meses === 12 ? 12 : 6;
+    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [eq[0].id]);
+    const { rows: ls } = await q(`select o.id, o.funcionario_id, to_char(o.inicio,'YYYY-MM-DD') data, o.horas::float horas, o.obs, o.vinculo, u.nome por
+      from ocorrencias o left join usuarios u on u.id=o.criado_por where o.funcionario_id = any($1) and o.tipo='banco_horas'
+      order by o.inicio, o.id`, [fs.map(f => f.id)]);
+    const hoje = hojeBR();
+    const somaMeses = (d, m) => { const [a, mm, dd] = d.split('-').map(Number); const x = new Date(Date.UTC(a, mm - 1 + m, dd)); return x.toISOString().slice(0, 10); };
+    const pessoas = fs.map(f => {
+      const meus = ls.filter(l => l.funcionario_id === f.id);
+      // compensação na ordem: as horas a menos gastam primeiro o crédito mais antigo
+      const fila = []; let devendo = 0;
+      for (const l of meus) {
+        let h = l.horas;
+        if (h > 0) { if (devendo > 0) { const u = Math.min(devendo, h); devendo -= u; h -= u; } if (h > 0) fila.push({ data: l.data, h }); }
+        else { let d = -h; while (d > 0 && fila.length) { const u = Math.min(d, fila[0].h); fila[0].h -= u; d -= u; if (fila[0].h <= 0.001) fila.shift(); } devendo += d; }
+      }
+      const r2 = n => Math.round(n * 100) / 100;
+      const saldo = r2(meus.reduce((t, l) => t + l.horas, 0));
+      const aberto = fila.filter(x => x.h > 0.001);
+      const venc = aberto.map(x => ({ ...x, vence: somaMeses(x.data, prazo) }));
+      const vencendo = r2(venc.filter(x => x.vence <= somaMeses(hoje, 1)).reduce((t, x) => t + x.h, 0));
+      return { id: f.id, nome: f.nome, cargo: f.cargo, saldo, creditos: r2(meus.filter(l => l.horas > 0).reduce((t, l) => t + l.horas, 0)),
+        debitos: r2(-meus.filter(l => l.horas < 0).reduce((t, l) => t + l.horas, 0)), vence_primeiro: venc[0]?.vence || null, vencendo, vencidas: r2(venc.filter(x => x.vence < hoje).reduce((t, x) => t + x.h, 0)),
+        horas_dia: null, lancamentos: meus.slice().reverse() };
+    });
+    await Promise.all(pessoas.map(async p => { p.horas_dia = await horasDoDia(p.id); }));
+    res.json({ prazo, pessoas });
+  }));
+  app.put('/api/empresa/banco', L, erro(async (req, res) => {
+    if (req.conta.papel !== 'dono') return res.status(403).json({ erro: 'Só o dono da empresa muda o prazo do banco de horas.' });
+    const prazo = +req.body?.prazo === 12 ? 12 : 6;
+    await q(`insert into empresa_config (conta_id, banco_prazo_meses) values ($1,$2) on conflict (conta_id) do update set banco_prazo_meses=$2`, [req.conta.id, prazo]);
+    auditar(req, `Mudou o prazo do banco de horas para ${prazo} meses`);
+    res.json({ prazo });
   }));
 
   // ---------- visão geral (hoje e próximos 7 dias) ----------

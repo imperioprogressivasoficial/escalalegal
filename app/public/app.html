@@ -1476,45 +1476,62 @@ body.modo-foco .btn-topo-ajuda,body.modo-foco .topo-busca{display:none}
 #telaApp .lateral .busca input{background:#fff;border-color:transparent;color:#0c1b33}
 #telaApp .lateral .busca>svg{stroke:#566173}
 
-/* menu lateral: azul da marca; passar o mouse deixa o item branco */
-body:not(.modo-foco) #telaApp .lateral{background:linear-gradient(180deg,#1659c4 0,#1351b4 45%,#0f4499 100%)}
+/* menu lateral: azul da marca, sanfona que abre para baixo (estilo Trinks), ícones nos itens de topo */
+body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px}
 #telaApp .lateral .lat-emp{border-bottom:1px solid rgba(255,255,255,.18)}
 #telaApp .lateral .lat-emp small{color:rgba(255,255,255,.72)}
-#telaApp .lateral .lat-item,#telaApp .lateral .lat-g{color:#fff;font-weight:600}
-#telaApp .lateral .lat-item:hover,#telaApp .lateral .lat-g:hover{background:#fff;color:#0b2d6b}
+#telaApp .lateral nav{gap:1px}
+#telaApp .lateral .lat-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:9px 12px;border-radius:8px;color:#fff;font-weight:600;font-size:.95rem;line-height:1.25;text-align:left}
+#telaApp .lateral .lat-item::before{display:none}
+#telaApp .lateral .lat-ico{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#telaApp .lateral .lat-txt{flex:1;min-width:0}
+#telaApp .lateral .lat-item:hover{background:rgba(255,255,255,.14);color:#fff}
 #telaApp .lateral .lat-item.on{background:#ffcd07;color:#071d41;font-weight:800}
-#telaApp .lateral .lat-g.dentro:not(.on){background:rgba(255,255,255,.16);color:#fff;font-weight:800}
-#telaApp .lateral .lat-sec{color:rgba(255,255,255,.7);text-transform:none;letter-spacing:0;font-size:.8rem;font-weight:700}
-#telaApp .lateral .lat-chevb{color:#fff}
-#telaApp .lateral .lat-pe{border-top:1px solid rgba(255,255,255,.18)}
-#telaApp .lateral .lat-pe span{color:rgba(255,255,255,.7)}
-#telaApp .lateral .lat-sair-btn{color:#ffd9d9}
+/* cabeçalho do grupo: seta para baixo; aberto, a faixa fica clara e a seta vira para cima */
+#telaApp .lateral .lat-chev{flex:none;width:8px;height:8px;margin:0 4px 3px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.9;transition:transform .2s ease}
+#telaApp .lateral .lat-grupo.aberto .lat-chev{transform:rotate(-135deg);margin-bottom:-3px}
+#telaApp .lateral .lat-grupo.aberto>.lat-g{background:#e9f0fb;color:#0b2d6b;font-weight:800;border-radius:8px 8px 0 0}
+#telaApp .lateral .lat-grupo.aberto>.lat-g:hover{background:#fff}
+#telaApp .lateral .lat-grupo:not(.aberto)>.lat-g.dentro{background:rgba(255,255,255,.1)}
+#telaApp .lateral .lat-pe .lat-txt{display:block;color:inherit;word-break:normal}
+#telaApp .lateral .lat-grupo:not(.aberto)>.lat-g.dentro{font-weight:800}
+#telaApp .lateral .lat-sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+#telaApp .lateral .lat-grupo.aberto .lat-sub{grid-template-rows:1fr}
+#telaApp .lateral .lat-sub-in,#telaApp .lateral .lat-grupo.aberto .lat-sub-in{overflow:hidden;min-height:0;margin:0;padding:0;border-radius:0 0 8px 8px;background:#0e449b}
+#telaApp .lateral .lat-grupo.aberto .lat-sub-in{padding:4px 0 6px;margin-bottom:4px}
+#telaApp .lateral .lat-item.sub{min-height:40px;padding:8px 12px 8px 46px;font-size:.92rem;font-weight:500;border-radius:0;color:#dfe8f7}
+#telaApp .lateral .lat-item.sub:hover{background:rgba(255,255,255,.12);color:#fff}
+#telaApp .lateral .lat-item.sub.on{background:none;color:#ffcd07;font-weight:800;box-shadow:inset 3px 0 0 #ffcd07}
+#telaApp .lateral .lat-item.sub.atual::after{background:#ffcd07}
+#telaApp .lateral .lat-item.sub.on.atual::after{display:none}
+#telaApp .lateral .lat-sec{color:rgba(255,255,255,.7);text-transform:none;letter-spacing:0;font-size:.8rem;font-weight:700;margin:16px 12px 4px}
+#telaApp .lateral .lat-pe{border-top:1px solid rgba(255,255,255,.18);margin-top:auto;padding:10px 0 0;display:grid;gap:1px}
+#telaApp .lateral .lat-baixo{margin:0}
+#telaApp .lateral .lat-recolher{color:rgba(255,255,255,.85);font-weight:600}
+#telaApp .lateral .lat-sair-btn{border:0;background:none;color:#ffd9d9;font-weight:700}
 #telaApp .lateral .lat-sair-btn:hover{background:#fff;color:var(--vermelho)}
-.lat-fly-t{display:none}
+#telaApp .lateral :focus-visible{outline:2px solid #ffcd07;outline-offset:-2px}
+:root[data-tema="escuro"] #telaApp .lateral,:root[data-tema="escuro"] body:not(.modo-foco) #telaApp .lateral{background:#0d2c5c}
+:root[data-tema="escuro"] #telaApp .lateral .lat-sub-in{background:#0a2350}
+@media(prefers-color-scheme:dark){:root[data-tema="auto"] body:not(.modo-foco) #telaApp .lateral{background:#0d2c5c}:root[data-tema="auto"] #telaApp .lateral .lat-sub-in{background:#0a2350}}
 @media(max-width:1023.98px){
-  #telaApp .lateral .lat-grupo.aberto .lat-sub-in{background:rgba(255,255,255,.1)}
-  #telaApp .lateral .lat-chevb:hover{background:rgba(255,255,255,.14)}
+  #telaApp .lateral .lat-recolher{display:none}
+  #telaApp .lateral .lat-item{min-height:48px;font-size:1rem}
+  #telaApp .lateral .lat-item.sub{min-height:44px}
 }
 @media(min-width:1024px){
-  /* a linha do grupo inteira fica branca no passar do mouse, como um item só */
-  #telaApp .lateral .lat-gl{border-radius:10px}
-  #telaApp .lateral .lat-grupo:hover .lat-gl,#telaApp .lateral .lat-grupo:focus-within .lat-gl{background:#fff}
-  #telaApp .lateral .lat-grupo:hover .lat-gl .lat-g,#telaApp .lateral .lat-grupo:focus-within .lat-gl .lat-g{background:none;color:#0b2d6b}
-  #telaApp .lateral .lat-grupo:hover .lat-chevb,#telaApp .lateral .lat-grupo:focus-within .lat-chevb{color:#0b2d6b}
-  #telaApp .lateral .lat-chevb{pointer-events:none;width:32px}
-  #telaApp .lateral .lat-grupo .lat-chev,#telaApp .lateral .lat-grupo.aberto .lat-chev{transform:rotate(-45deg);opacity:.85}
-  /* submenu ao lado: fixo, na altura do item (posicionaFly), com uma borda invisível que liga ao menu */
-  #telaApp .lateral .lat-sub{position:fixed;left:248px;top:var(--fy,80px);width:262px;display:block;padding-left:8px;z-index:45;visibility:hidden;opacity:0;transform:translateX(-6px);transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s}
-  #telaApp .lateral .lat-grupo:hover .lat-sub,#telaApp .lateral .lat-grupo:focus-within .lat-sub{visibility:visible;opacity:1;transform:none;transition:opacity .14s ease,transform .14s ease}
-  #telaApp .lateral .lat-grupo .lat-sub-in,#telaApp .lateral .lat-grupo.aberto .lat-sub-in{overflow:visible;margin:0;background:var(--sup);border-radius:12px;box-shadow:var(--somb-3),0 0 0 1px var(--linha);padding:6px}
-  #telaApp .lateral .lat-fly-t{display:block;margin:0;padding:8px 12px 6px;font:800 .95rem var(--display);color:var(--tinta)}
-  #telaApp .lateral .lat-sub .lat-item.sub{color:var(--texto);padding:10px 12px;font-weight:500;border-radius:8px}
-  #telaApp .lateral .lat-sub .lat-item.sub:hover{background:var(--cinza);color:var(--tinta)}
-  #telaApp .lateral .lat-sub .lat-item.sub.on{background:var(--azul-claro);color:var(--azul-tx);font-weight:700}
-  #telaApp .lateral .lat-sub .lat-item.sub.atual::after{background:var(--verde)}
-  #telaApp .lateral .lat-sub :focus-visible{outline-color:var(--azul)}
+  body:not(.modo-foco) #telaApp .lateral,body:not(.modo-foco) #telaApp main{transition:width .2s ease,margin-left .2s ease}
+  /* recolhido: só os ícones, numa faixa de 72px; o nome aparece ao passar o mouse (title) */
+  body.menu-recolhido:not(.modo-foco) #telaApp .lateral{width:72px;padding:14px 10px 10px;overflow-x:hidden}
+  body.menu-recolhido:not(.modo-foco) #telaApp main{margin-left:72px}
+  body.menu-recolhido #telaApp .lateral .lat-emp,body.menu-recolhido #telaApp .lateral .lat-txt,body.menu-recolhido #telaApp .lateral .lat-chev,body.menu-recolhido #telaApp .lateral .lat-sub{display:none}
+  body.menu-recolhido #telaApp .lateral .lat-sec{height:1px;margin:10px 8px;background:rgba(255,255,255,.18);font-size:0;overflow:hidden}
+  body.menu-recolhido #telaApp .lateral .lat-item{justify-content:center;padding:10px 0}
+  body.menu-recolhido #telaApp .lateral .lat-grupo.aberto>.lat-g{background:none;color:#fff;border-radius:8px}
+  body.menu-recolhido #telaApp .lateral .lat-g.dentro{background:#ffcd07!important;color:#071d41!important}
+  body.menu-recolhido #telaApp .lateral .lat-recolher .lat-ico{transform:scaleX(-1)}
 }
-@media(min-width:1024px) and (prefers-reduced-motion:reduce){#telaApp .lateral .lat-sub{transform:none;transition:none}}
+@media(prefers-reduced-motion:reduce){#telaApp .lateral .lat-sub,#telaApp .lateral .lat-chev,body:not(.modo-foco) #telaApp .lateral,body:not(.modo-foco) #telaApp main{transition:none!important}}
 
 /* Meu plano */
 #v-plano .pl-grade{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:20px}
@@ -1538,6 +1555,51 @@ body:not(.modo-foco) #telaApp .lateral{background:linear-gradient(180deg,#1659c4
 #v-plano .pl-tab .num{text-align:right;white-space:nowrap}
 #v-plano .pl-ind{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}
 #v-plano .pl-ind p{margin:0;color:var(--texto)}
+
+/* banco de horas */
+#v-banco .bh-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+#v-banco .bh-topo .dica{margin:0;flex:1 1 260px}
+#v-banco .bh-tab-wrap{overflow-x:auto;background:var(--sup);border:1px solid var(--linha);border-radius:var(--r-cartao)}
+#v-banco table{width:100%;border-collapse:collapse;min-width:620px;font-size:.94rem}
+#v-banco th{text-align:left;font-size:.8rem;color:var(--mut);font-weight:700;padding:12px 14px;border-bottom:1px solid var(--linha)}
+#v-banco td{padding:12px 14px;border-bottom:1px solid var(--linha2);color:var(--tinta);vertical-align:middle}
+#v-banco tr:last-child td{border-bottom:0}
+#v-banco .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#v-banco .bh-nome{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--azul-tx);cursor:pointer;text-align:left}
+#v-banco .bh-nome small{display:block;color:var(--mut);font-weight:500;font-size:.8rem}
+.bh-saldo{font-weight:800}.bh-saldo.pos{color:var(--verde-tx)}.bh-saldo.neg{color:var(--vermelho-tx)}
+.bh-alerta{display:inline-block;margin-top:2px;font-size:.78rem;font-weight:700;color:var(--amarelo-tx);background:var(--amarelo-claro);border-radius:99px;padding:2px 8px}
+.bh-alerta.venc{color:var(--vermelho-tx);background:var(--vermelho-claro)}
+.bh-extrato{list-style:none;margin:12px 0 0;padding:0}
+.bh-extrato li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--linha2)}
+.bh-extrato li>span{flex:1;min-width:0}.bh-extrato small{display:block;color:var(--mut)}
+.bh-tipos{display:grid;gap:8px;margin-top:12px}
+.bh-tipos button{text-align:left;border:1px solid var(--linha);background:var(--sup);border-radius:var(--r-ctl);padding:12px 14px;cursor:pointer;font-weight:700;color:var(--tinta)}
+.bh-tipos button small{display:block;font-weight:500;color:var(--mut);margin-top:2px}
+.bh-tipos button:hover,.bh-tipos button.on{border-color:var(--azul);background:var(--azul-claro)}
+
+/* Início: escala de hoje */
+.ini-hoje{background:var(--sup);border:1px solid var(--linha);border-radius:18px;padding:18px 20px;margin:4px 0 18px}
+.ini-hoje header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ini-hoje h2{margin:0;font-size:1.25rem}
+.ini-hoje header span{color:var(--mut);font-weight:700;font-size:.9rem}
+.ih-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:14px}
+.ih-grupos h3{font-size:.9rem;margin:0 0 8px;color:var(--texto)}
+.ih-grupos h3 b{display:inline-block;min-width:22px;text-align:center;border-radius:99px;background:var(--cinza);padding:0 7px;margin-left:4px;font-size:.8rem}
+.ih-lista{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ih-lista li{border-radius:10px;padding:7px 12px;font-weight:700;font-size:.92rem;line-height:1.2}
+.ih-lista li small{display:block;font-weight:500;font-size:.76rem;opacity:.85}
+.ih-lista li.t{background:var(--azul-claro);color:var(--azul-tx)}
+.ih-lista li.f{background:var(--amarelo-claro);color:var(--amarelo-tx)}
+.ih-lista li.o{background:var(--cinza);color:var(--texto)}
+.ih-lista li.vazio-ih{color:var(--mut);font-weight:500;padding-left:0}
+.ih-semana{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.ih-semana li{text-align:center;border:1px solid var(--linha);border-radius:10px;padding:6px 2px}
+.ih-semana li span{display:block;font-size:.74rem;color:var(--mut);font-weight:700}
+.ih-semana li b{font:800 1.05rem var(--display);color:var(--tinta)}
+.ih-semana li.hj{border-color:var(--azul);background:var(--azul-claro)}
+.ih-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#v-inicio .ih-bts .btn{min-height:44px;padding:10px 16px;font-size:.95rem}
 </style>
 </head>
 <body>
@@ -1594,7 +1656,7 @@ body:not(.modo-foco) #telaApp .lateral{background:linear-gradient(180deg,#1659c4
 <div class="hide" id="telaApp">
   <header class="topo"><div class="topo-in">
     <button class="btn-menu" id="btnMenu" type="button" aria-label="Abrir o menu" aria-controls="lateral" aria-expanded="false"><span class="btn-menu-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="btn-menu-txt">Menu</span></button>
-    <a class="marca" href="#inicio" aria-label="Sua Escala 5x2, início"><picture class="marca-cl"><source media="(max-width:520px)" srcset="/img/logo-claro-icone.webp?v=1" width="152" height="148"><img src="/img/logo-claro-completo.webp?v=1" alt="" width="814" height="148"></picture><picture class="marca-es"><source media="(max-width:520px)" srcset="/img/logo-escuro-icone.webp?v=1" width="152" height="148"><img src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"></picture></a>
+    <a class="marca" href="#inicio" aria-label="Sua Escala 5x2, início"><picture class="marca-cl"><source media="(max-width:520px)" srcset="/img/logo-claro-icone.webp?v=1" width="152" height="148"><img src="/img/logo-claro-completo.webp?v=2" alt="" width="814" height="148"></picture><picture class="marca-es"><source media="(max-width:520px)" srcset="/img/logo-escuro-icone.webp?v=1" width="152" height="148"><img src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"></picture></a>
     <div class="topo-busca" id="topoBusca"></div>
     <select id="selUnidade" class="hide" aria-label="Unidade"></select>
     <span class="quem" id="topoQuem"></span>
@@ -1675,6 +1737,12 @@ body:not(.modo-foco) #telaApp .lateral{background:linear-gradient(180deg,#1659c4
     </section>
 
     <!-- férias e faltas -->
+    <section class="vista hide" id="v-banco">
+      <div class="abas" data-abas="colaboradores"></div>
+      <h1>Banco de horas</h1>
+      <p class="sub">Horas a mais viram crédito, horas a menos e folgas de compensação descontam. O saldo entra no fechamento do mês.</p>
+      <div id="bhCorpo"><p class="dica">Carregando…</p></div>
+    </section>
     <section class="vista hide" id="v-ocorrencias">
       <div class="abas" data-abas="colaboradores"></div>
       <h1>Ausências e férias</h1>
@@ -1862,10 +1930,11 @@ body:not(.modo-foco) #telaApp .lateral{background:linear-gradient(180deg,#1659c4
 <script src="/exportar.js?v=48"></script>
 <script src="/aula.js?v=37"></script>
 <script src="/extras.js?v=37"></script>
-<script src="/inicio.js?v=102"></script>
+<script src="/atualizando.js?v=1"></script>
+<script src="/inicio.js?v=103"></script>
 <script src="/materiais-personalizados.js?v=4"></script>
 <script src="/extras-materiais.js?v=40"></script>
-<script src="/app.js?v=71"></script>
+<script src="/app.js?v=72"></script>
 <script src="/suporte.js?v=7" defer></script>
 </body>
 </html>

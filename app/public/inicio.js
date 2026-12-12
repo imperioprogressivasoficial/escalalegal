@@ -382,11 +382,34 @@ async function telaInicio() {
   v.innerHTML = `<div class="nf">
     <header class="nf-oi"><p>Olá, <b>${esc(nomeCurto(eu.nome))}</b></p><h1>${esc(conta.empresa || 'Sua empresa')}</h1>
       <p class="nf-data">${dataLonga(hojeIso())}${atual ? ` · ${esc(atual.nome)}` : ''}</p></header>
+    ${atual && p.unidades && !ehModoContador() ? '<section class="ini-hoje" id="iniHoje" aria-labelledby="tHoje"><h2 id="tHoje">Escala de hoje</h2><p class="dica">Carregando…</p></section>' : ''}
     ${carrosselImg}${passo}
     ${fileira('fAula', 'Aulas', aulas, '<button class="nf-ver" data-ir="aula">Ver aulas</button>')}
     ${fileira('fMat', 'Seus materiais', mats, '<button class="nf-ver" data-ir="materiais">Ver todos</button>')}
   </div>`;
   ligaCarrosselImg(); animaContadores(v);
+  pintaHoje();
+}
+// Início: a escala de hoje da unidade aberta (quem trabalha, quem folga) e a semana em números, com atalho para a escala
+async function pintaHoje() {
+  const el = $('#iniHoje'); if (!el || !atual) return;
+  let r; try { r = await api(`/api/equipes/${atual.id}/semana`); } catch { el.remove(); return; }
+  if (!$('#iniHoje')) return;
+  const e = r.escala, hoje = hojeIso(), d = (new Date(hoje + 'T12:00:00').getDay() + 6) % 7;
+  if (!e) { el.innerHTML = `<h2 id="tHoje">Escala de hoje</h2><p>A escala desta semana ainda não foi montada.</p><button class="btn" data-ir="escala">Abrir a escala</button>`; return; }
+  const sem = e.dados[r.semana] || [], fs = e.funcionarios || [];
+  const nomes = cod => fs.map((f, i) => ({ f, c: sem[i]?.[d] })).filter(x => cod(x.c));
+  const trab = nomes(c => c === 'T'), folga = nomes(c => c === 'F'), outros = nomes(c => c && !['T', 'F'].includes(c));
+  const chip = (x, cls) => `<li class="${cls}">${esc(nomeCurto(x.f.nome))}${x.f.horario ? `<small>${esc(x.f.horario)}</small>` : ''}</li>`;
+  const sig = { FE: 'férias', AT: 'atestado', FA: 'falta', AF: 'afastamento', FX: 'folga extra' };
+  const conta7 = [0, 1, 2, 3, 4, 5, 6].map(k => ({ k, n: sem.filter(l => l?.[k] === 'T').length, aberto: e.abertos?.[k] }));
+  const DS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  el.innerHTML = `<header><h2 id="tHoje">Escala de hoje</h2><span>${esc(atual.nome)}</span></header>
+    ${e.abertos?.[d] ? `<div class="ih-grupos"><div><h3>Trabalham <b>${trab.length}</b></h3><ul class="ih-lista">${trab.map(x => chip(x, 't')).join('') || '<li class="vazio-ih">Ninguém</li>'}</ul></div>
+      <div><h3>Folgam <b>${folga.length + outros.length}</b></h3><ul class="ih-lista">${folga.map(x => chip(x, 'f')).join('')}${outros.map(x => `<li class="o">${esc(nomeCurto(x.f.nome))}<small>${sig[x.c] || x.c}</small></li>`).join('') || (folga.length ? '' : '<li class="vazio-ih">Ninguém</li>')}</ul></div></div>`
+      : '<p>A unidade não abre hoje.</p>'}
+    <ol class="ih-semana" aria-label="Quantos trabalham em cada dia desta semana">${conta7.map(x => `<li class="${x.k === d ? 'hj' : ''}"><span>${DS[x.k]}</span><b>${x.aberto ? x.n : '–'}</b></li>`).join('')}</ol>
+    <div class="ih-bts"><button class="btn" data-ir="escala">Ver o dia</button><button class="btn sec" data-ir="escala/semana">Ver a semana</button>${podeEditar() ? '<button class="btn sec" data-ir="escala/publicar">Mandar para a equipe</button>' : ''}</div>`;
 }
 // escala mandada para a equipe (qualquer saída: WhatsApp, PDF, Excel, link...) marca o passo do progresso
 let enviadaMarcada = false;
@@ -400,11 +423,10 @@ window.marcaEnviada = () => {
 // Cinco itens, iguais nos dois: Início · Escala · Colaboradores · Fechamento · Mais.
 function itensMenu() {
   const mc = ehModoContador(), cont = conta.papel === 'contador', dono = conta.papel === 'dono', ed = podeEditar();
-  // grupo: [rota principal, título, subitens [[rota, título]]]. No computador os subitens abrem ao lado (passar o mouse);
-  // no celular, dentro da gaveta, abrem embaixo do item.
+  // grupo: [rota principal, título, subitens [[rota, título]]]. Os subitens abrem embaixo do item (sanfona), no computador e no celular.
   const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/agenda', 'Agenda'], ['escala/pessoa', 'Por colaborador'], ['escala/mes', 'Mês'],
     ...(ed ? [['escala/publicar', 'Publicar e compartilhar']] : [])]];
-  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Lista de colaboradores'], ['colaboradores/ausencias', 'Ausências e férias']]];
+  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Lista de colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/banco', 'Banco de horas']]];
   const fech = ['fechamento', 'Fechamento', [['fechamento', 'Fechar competência'], ...(dono ? [['fechamento/contabilidade', 'Acesso da contabilidade']] : [])]];
   const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(!mc ? [['setores', 'Setores']] : []), ...(dono ? [['empresa', 'Dados da empresa']] : []),
     ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta'], ['instalar', 'Tela inicial']]];
@@ -415,33 +437,59 @@ function itensMenu() {
   return { principal, recursos, config, meu };
 }
 const gruposAbertos = () => { try { return new Set(JSON.parse(ler('menuAberto') || '[]')); } catch { return new Set(); } };
+// ícones de linha do menu (desenho próprio, 24x24, traço)
+const ICO_MENU = {
+  inicio: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+  contador: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18"/>',
+  escala: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>',
+  colaboradores: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c.6-3.4 3-5.4 6-5.4s5.4 2 6 5.4"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.9c1.9.6 3.1 2.3 3.5 5.1"/>',
+  fechamento: '<path d="M7 3.5h7l4.5 4.5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4.5M9 14.5l2 2 4-4.5"/>',
+  aula: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10.5 9 4 2.5-4 2.5zM8 21h8"/>',
+  materiais: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 10.5v5.5M9.6 13.8 12 16.2l2.4-2.4"/>',
+  plano: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  configuracoes: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/>',
+  recolher: '<path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/>',
+  sair: '<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/>'
+};
+const icoMenu = r => `<svg class="lat-ico" viewBox="0 0 24 24" aria-hidden="true">${ICO_MENU[r] || ICO_MENU.inicio}</svg>`;
+// computador: o menu pode ficar recolhido (só os ícones); a escolha fica salva no aparelho
+const menuRecolhido = () => !celular.matches && ler('menuRecolhido') === '1';
+function aplicaRecolhido() {
+  const r = menuRecolhido();
+  document.body.classList.toggle('menu-recolhido', r);
+  const b = $('#lateral [data-recolher]');
+  if (b) { b.setAttribute('aria-expanded', String(!r)); b.title = r ? 'Abrir menu' : ''; const t = b.querySelector('.lat-txt'); if (t) t.textContent = r ? 'Abrir menu' : 'Recolher menu'; }
+}
 function pintaLateral() {
   const el = $('#lateral'); if (!el) return;
-  const mc = ehModoContador(), { principal, recursos, config, meu } = itensMenu(), abertos = gruposAbertos(), cel = celular.matches;
-  const ini = (eu.nome || eu.email || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-  const bt = ([r, t], cls = '') => `<button type="button" class="lat-item ${cls}" data-ir="${r}" data-lat="${r}">${t}</button>`;
+  const mc = ehModoContador(), { principal, recursos, config, meu } = itensMenu(), abertos = gruposAbertos();
+  // subitem: só texto; item de topo: ícone + texto (o texto vira dica quando o menu está recolhido)
+  const sub = ([r, t]) => `<button type="button" class="lat-item sub" data-ir="${r}" data-lat="${r}">${t}</button>`;
   const item = x => {
-    if (!Array.isArray(x[2])) return bt(x);
-    const [r, t, subs] = x, aberto = cel && abertos.has(r);
+    const [r, t, subs] = x;
+    if (!Array.isArray(subs)) return `<button type="button" class="lat-item" data-ir="${r}" data-lat="${r}" title="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span></button>`;
+    const aberto = abertos.has(r);
     return `<div class="lat-grupo ${aberto ? 'aberto' : ''}" data-grupo="${r}">
-      <div class="lat-gl">${bt([r, t], 'lat-g')}<button type="button" class="lat-chevb" aria-expanded="${aberto}" aria-controls="lg-${r}" aria-label="Mostrar opções de ${t}"><i class="lat-chev" aria-hidden="true"></i></button></div>
-      <div class="lat-sub" id="lg-${r}" role="group" aria-label="${t}" ${aberto || !cel ? '' : 'inert'}><div class="lat-sub-in"><p class="lat-fly-t" aria-hidden="true">${t}</p>${subs.map(s => bt(s, 'sub')).join('')}</div></div></div>`;
+      <button type="button" class="lat-item lat-g" data-lat="${r}" aria-expanded="${aberto}" aria-controls="lg-${r}" title="${t}">${icoMenu(r)}<span class="lat-txt">${t}</span><i class="lat-chev" aria-hidden="true"></i></button>
+      <div class="lat-sub" id="lg-${r}" role="group" aria-label="${t}" ${aberto ? '' : 'inert'}><div class="lat-sub-in">${subs.map(sub).join('')}</div></div></div>`;
   };
   el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148"><small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + PAPEL[conta.papel].toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
-      <div class="lat-quem so-gaveta"><i aria-hidden="true">${typeof meuAvatar === 'function' ? meuAvatar() : esc(ini)}</i><span><b>${esc(eu.nome || '')}</b><em>${esc(eu.email)}</em></span></div>
       <button type="button" class="gav-x so-gaveta" data-fecha-gaveta aria-label="Fechar o menu">×</button></div>
     <div class="lat-busca so-gaveta">${htmlBusca('gav')}</div>
     <nav aria-label="Seções">${principal.map(item).join('')}
       <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}
       ${meu ? `<p class="lat-sec">Sua conta</p>${item(meu)}` : ''}</nav>
-    <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ajuda>Central de ajuda</button></nav>
-      <button type="button" class="lat-sair-btn" data-sair>Sair do app</button><span>${esc(eu.email)}</span></div>`;
+    <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ajuda title="Central de ajuda">${icoMenu('ajuda')}<span class="lat-txt">Central de ajuda</span></button></nav>
+      <button type="button" class="lat-item lat-recolher" data-recolher aria-controls="lateral">${icoMenu('recolher')}<span class="lat-txt">Recolher menu</span></button>
+      <button type="button" class="lat-item lat-sair-btn" data-sair title="Sair do app">${icoMenu('sair')}<span class="lat-txt">Sair do app</span></button></div>`;
+  aplicaRecolhido();
 }
 function abreGrupo(g, abrir, salvar = true) {
   const el = $(`#lateral [data-grupo="${g}"]`); if (!el) return;
   el.classList.toggle('aberto', abrir);
-  el.querySelector('.lat-chevb').setAttribute('aria-expanded', String(abrir));
-  el.querySelector('.lat-sub').inert = !abrir && celular.matches;
+  el.querySelector('.lat-g').setAttribute('aria-expanded', String(abrir));
+  el.querySelector('.lat-sub').inert = !abrir;
   if (salvar) { const s = gruposAbertos(); abrir ? s.add(g) : s.delete(g); gravar('menuAberto', JSON.stringify([...s])); }
 }
 // destaca o item da tela atual (o subitem exato quando houver) e abre o grupo dela
@@ -454,7 +502,8 @@ function marcaLateral(v, extra) {
   const alvo = sub || $(`#lateral .lat-item:not(.sub)[data-lat="${grupo}"]`);
   if (alvo) { alvo.classList.add('on'); alvo.setAttribute('aria-current', 'page'); }
   const g = $(`#lateral [data-grupo="${grupo}"]`);
-  if (g) { g.querySelector('.lat-g').classList.add('dentro'); if (celular.matches && !g.classList.contains('aberto')) abreGrupo(grupo, true, false); }
+  $$('#lateral .lat-g').forEach(b => b.classList.remove('dentro'));
+  if (g) { g.querySelector('.lat-g').classList.add('dentro'); if (!g.classList.contains('aberto')) abreGrupo(grupo, true, false); }
   ligaBusca();
 }
 // Mais › Unidades e empresas: trocar de unidade, criar unidade, trocar ou cadastrar empresa
@@ -508,8 +557,13 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#lateral').addEventListener('click', e => {
     if (e.target.closest('[data-fecha-gaveta]')) fechaGaveta();
     else if (e.target.closest('[data-sair]')) sair();
-    else if (e.target.closest('.lat-chevb')) { const g = e.target.closest('.lat-grupo'); abreGrupo(g.dataset.grupo, !g.classList.contains('aberto')); }
-    else if (e.target.closest('.lat-g')) { const g = e.target.closest('.lat-grupo'); abreGrupo(g.dataset.grupo, true); }
+    else if (e.target.closest('[data-recolher]')) { gravar('menuRecolhido', menuRecolhido() ? '' : '1'); aplicaRecolhido(); }
+    else if (e.target.closest('.lat-g')) {
+      const g = e.target.closest('.lat-grupo');
+      // menu recolhido: o grupo leva direto para a primeira tela dele
+      if (menuRecolhido()) ir(g.querySelector('.lat-item.sub')?.dataset.ir || g.dataset.grupo);
+      else abreGrupo(g.dataset.grupo, !g.classList.contains('aberto'));
+    }
     else if (e.target.closest('[data-ajuda]')) { fechaGaveta(); if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; }
   });
   // menu do usuário no topo (computador): Minha conta e Sair
@@ -755,7 +809,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // ================= busca de páginas (topo no computador, gaveta no celular) =================
 // Procura nas telas do menu e em palavras que o cliente usa ("férias", "pdf", "senha", "renovar"...).
 const BUSCA_EXTRA = [
-  ['colaboradores/ausencias', 'Ausências e férias', 'ferias atestado falta afastamento licenca banco de horas folga extra'],
+  ['colaboradores/ausencias', 'Ausências e férias', 'ferias atestado falta afastamento licenca folga extra'],
+  ['colaboradores/banco', 'Banco de horas', 'banco de horas hora extra compensar compensacao saldo credito atraso'],
   ['escala', 'Trocar uma folga', 'trocar folga mudar folga ajustar escala dia'],
   ['escala/publicar', 'Publicar e compartilhar', 'imprimir pdf whatsapp imagem excel planilha csv link da equipe compartilhar baixar'],
   ['conta', 'Minha conta', 'senha email e-mail foto nome'],
@@ -826,23 +881,10 @@ function ligaBusca() {
     inp.addEventListener('blur', () => setTimeout(fecha, 120));
   });
 }
-// computador: o submenu abre ao lado do item, na altura dele (a barra rola, então a posição é calculada na hora)
-function posicionaFly(g) {
-  const sub = g.querySelector('.lat-sub'); if (!sub || celular.matches) return;
-  const r = g.getBoundingClientRect();
-  sub.style.setProperty('--fy', `${Math.round(r.top)}px`);
-  requestAnimationFrame(() => {
-    const h = sub.offsetHeight, max = innerHeight - h - 12;
-    if (r.top > max) sub.style.setProperty('--fy', `${Math.max(76, Math.round(max))}px`);
-  });
-}
 document.addEventListener('DOMContentLoaded', () => {
   const lat = $('#lateral');
   const tb = $('#topoBusca'); if (tb) { tb.innerHTML = htmlBusca('topo'); ligaBusca(); }
   const aj = $('#btnTopoAjuda'); if (aj) aj.onclick = () => { if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; };
-  lat.addEventListener('mouseover', e => { const g = e.target.closest('.lat-grupo'); if (g && !g.contains(e.relatedTarget)) posicionaFly(g); });
-  lat.addEventListener('focusin', e => { const g = e.target.closest('.lat-grupo'); if (g) posicionaFly(g); });
-  lat.addEventListener('scroll', () => { const g = lat.querySelector('.lat-grupo:hover, .lat-grupo:focus-within'); if (g) posicionaFly(g); }, { passive: true });
   // atalho: "/" leva para a busca (fora de campos de texto)
   document.addEventListener('keydown', e => {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || /input|textarea|select/i.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;

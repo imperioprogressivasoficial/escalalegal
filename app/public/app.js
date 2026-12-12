@@ -39,7 +39,11 @@ const hora = h => { const [a, b] = String(h || '').split(':'); return a ? `${+a}
 async function api(url, opts = {}) {
   const headers = {'Content-Type': 'application/json'};
   if (conta?.id) headers['x-conta'] = conta.id;
-  const r = await fetch(url, {method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined});
+  let r;
+  try { r = await fetch(url, {method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined}); }
+  catch (err) { window.Atualizando?.talvez(); throw new Error('Sem conexão com o servidor. Tente de novo em instantes.'); }
+  // servidor reiniciando (atualização): o proxy responde 502/503/504 ou 404 em texto; mostra o Zé Folga trabalhando
+  if ([502, 503, 504].includes(r.status) || (r.status === 404 && !/json/.test(r.headers.get('content-type') || ''))) window.Atualizando?.talvez();
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (j.trocar_conta) { gravar('conta', ''); location.hash = ''; location.reload(); }
@@ -307,7 +311,7 @@ function pintaGuia(vista, v) {
   if (!aqui) $$(`#v-${vista} .btn:not(.sec)`).forEach(b => { if (!b.closest('.guia') && !b.closest('.vazio') && !b.closest('.avaliador')) { b.dataset.guiaSec = b.classList.contains('azul') ? 'azul' : '-'; b.classList.add('sec'); b.classList.remove('azul'); } });
 }
 // rota -> seção da página
-const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
+const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : x === 'banco' ? 'banco' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento' };
 let rotaAtual = '';
 let mesTodas = ler('mes:todas') === '1'; // mês: quadro de todas as unidades juntas
 async function rota() {
@@ -351,6 +355,7 @@ async function rota() {
     else if (v === 'escala') { modoEsc = ['semana', 'agenda', 'pessoa', 'mes'].includes(extra) ? extra : 'dia'; await telaEscala(); if (extra === 'publicar') folhaExportar(); }
     else if (vista === 'pessoas') telaPessoas();
     else if (vista === 'ocorrencias') await telaOcorrencias();
+    else if (vista === 'banco') await telaBanco();
     else if (vista === 'fechamento') await telaFechamento();
     else if (vista === 'acessos') await telaAcessos();
     else if (v === 'aula') { if (extra === undefined || extra === '') telaAulas(); else { aulaI = extra === 'app' || isNaN(+extra) ? 0 : Math.max(0, +extra) + 1; telaAula(); } }
@@ -370,7 +375,7 @@ async function rota() {
 }
 // abas no topo de Colaboradores (colaboradores | ausências) e de Fechamento (competência | contabilidade)
 function pintaAbas(v, extra) {
-  const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias']],
+  const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/banco', 'Banco de horas']],
     fechamento: conta.papel === 'dono' && (!jor || fato('publicada') || fato('contador') || extra === 'contabilidade') ? [['fechamento', 'Fechar competência'], ['fechamento/contabilidade', 'Acesso da contabilidade']] : [] }[v];
   $$('[data-abas]').forEach(el => {
     const lista = el.dataset.abas === v ? abas || [] : [];
@@ -1236,17 +1241,18 @@ function folhaTipo(fid, nome, data) {
   folha(`<h2>O que aconteceu com ${esc(nomeCurto(nome))}?</h2><div class="tipos">${TIPOS.map(([k, n, d]) => `<button data-tipo="${k}">${n}<small>${d}</small></button>`).join('')}</div>`);
   $$('[data-tipo]').forEach(b => b.onclick = () => folhaDatas(fid, nome, b.dataset.tipo, data));
 }
-function folhaDatas(fid, nome, tipo, data) {
+function folhaDatas(fid, nome, tipo, data, compensa = false) {
   const banco = tipo === 'banco_horas', n1 = nomeCurto(nome);
   folha(`<h2>${ROTULO[tipo]} de ${esc(n1)}</h2>
     <div class="lado"><div><label for="odIni">${banco ? 'Dia' : 'De'}</label><input id="odIni" type="date" value="${data}"></div>
     ${banco ? '<div><label for="odHoras">Horas</label><input id="odHoras" inputmode="decimal" placeholder="2 ou -1,5"></div>' : `<div><label for="odFim">Até</label><input id="odFim" type="date" value="${data}"></div>`}</div>
     ${banco ? '<p class="dica" style="margin-top:6px">Positivo = fez hora extra. Negativo = saiu mais cedo.</p>' : ''}
+    ${tipo === 'folga_extra' ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="odCompensa" ${compensa ? 'checked' : ''}> Descontar do banco de horas</label><p class="dica" style="margin-top:4px">Tira do saldo as horas de um dia de trabalho de ${esc(n1)} para cada dia de folga.</p>` : ''}
     ${tipo === 'ferias' || tipo === 'afastamento' || tipo === 'atestado' ? '<p class="dica" style="margin-top:8px">A escala das próximas semanas se refaz sozinha para cobrir. Se algum dia desta semana ficar com menos gente, o app avisa quem está de folga.</p>' : ''}
     <p class="erro" id="odErro"></p>
     <button class="btn cheio" id="odSalvar">Salvar</button>`);
   if (!banco) $('#odIni').onchange = () => { if ($('#odFim').value < $('#odIni').value) $('#odFim').value = $('#odIni').value; };
-  $('#odSalvar').onclick = () => salvaOcorrencia({funcionario_id: fid, tipo, inicio: $('#odIni').value, fim: banco ? $('#odIni').value : $('#odFim').value, horas: banco ? $('#odHoras').value : undefined},
+  $('#odSalvar').onclick = () => salvaOcorrencia({funcionario_id: fid, tipo, inicio: $('#odIni').value, fim: banco ? $('#odIni').value : $('#odFim').value, horas: banco ? $('#odHoras').value : undefined, compensa_banco: tipo === 'folga_extra' && !!$('#odCompensa')?.checked},
     `${ROTULO[tipo]} de ${n1} lançad${['falta', 'ferias'].includes(tipo) ? 'a' : 'o'}.`, $('#odErro'));
 }
 // férias e afastamento mudam as próximas semanas: refaz (também ao desfazer)
@@ -1255,7 +1261,7 @@ async function refazPorOcorrencia(o) {
   const f = funcs.find(x => x.id === o.funcionario_id), eqId = o.equipe_id || f?.equipe_id || atual.id;
   return api(`/api/equipes/${eqId}/refazer`, {method: 'POST', body: {de: o.inicio, ate: o.fim}}).catch(() => ({}));
 }
-const recarregaOcorrencia = () => { semana = null; if (location.hash.startsWith('#colaboradores/ausencias')) telaOcorrencias(); else if (location.hash.startsWith('#escala') || !location.hash) telaEscala(); };
+const recarregaOcorrencia = () => { semana = null; if (location.hash.startsWith('#colaboradores/banco')) telaBanco(); else if (location.hash.startsWith('#colaboradores/ausencias')) telaOcorrencias(); else if (location.hash.startsWith('#escala') || !location.hash) telaEscala(); };
 // depois de lançar ausência: dias de hoje em diante que ficaram abaixo do mínimo, e quem está de folga para chamar
 async function avisoCobertura(o) {
   if (!['atestado', 'falta', 'ferias', 'afastamento'].includes(o.tipo) || !o.inicio) return '';
@@ -1288,6 +1294,74 @@ async function salvaOcorrencia(body, msg, elErro) {
     });
     recarregaOcorrencia();
   } catch (err) { if (elErro) elErro.textContent = err.message; else toast(err.message); }
+}
+
+// ================= banco de horas =================
+const hBR = n => { const v = Math.round(Math.abs(+n || 0) * 60), h = Math.floor(v / 60), m = v % 60; return `${+n < 0 ? '−' : +n > 0 ? '+' : ''}${h}h${m ? String(m).padStart(2, '0') : ''}`; };
+let bhDados = null;
+async function telaBanco() {
+  if (!atual) return ir('comecar');
+  const el = $('#bhCorpo'), ed = podeEditar(), dono = conta.papel === 'dono';
+  try { bhDados = await api(`/api/equipes/${atual.id}/banco`); } catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
+  const {prazo, pessoas} = bhDados;
+  const alerta = p => p.vencidas > 0 ? `<span class="bh-alerta venc">${hBR(p.vencidas).replace('+', '')} passaram do prazo</span>`
+    : p.vencendo > 0 ? `<span class="bh-alerta">${hBR(p.vencendo).replace('+', '')} vencem até ${br(p.vence_primeiro)}</span>` : '';
+  el.innerHTML = `<div class="bh-topo">${ed ? '<button class="btn cheio" id="bhLancar">Lançar horas</button>' : ''}
+      <p class="dica">Prazo para compensar: <b>${prazo} meses</b> (${prazo === 12 ? 'acordo ou convenção coletiva' : 'acordo individual por escrito'}).${dono ? ' <button type="button" class="link" id="bhPrazo">Mudar</button>' : ''}</p></div>
+    ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo</th><th scope="col">Situação</th></tr></thead><tbody>
+      ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome" data-bh="${p.id}">${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</button></td>
+        <td class="num">${p.creditos ? hBR(p.creditos) : '—'}</td><td class="num">${p.debitos ? hBR(-p.debitos) : '—'}</td>
+        <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
+        <td>${alerta(p) || (p.saldo < 0 ? '<span class="dica">Deve horas</span>' : p.saldo > 0 ? '<span class="dica">Em dia</span>' : '<span class="dica">Sem saldo</span>')}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="vazio"><p>Cadastre os colaboradores para usar o banco de horas.</p></div>'}
+    <details class="cartao" style="margin-top:16px"><summary><b>Como funciona o banco de horas</b></summary>
+      <p style="margin-top:10px">A hora extra pode virar folga em vez de ser paga, se houver acordo. Por acordo individual escrito, as horas precisam ser compensadas em até 6 meses; por acordo ou convenção coletiva, em até 1 ano (CLT, art. 59, §§ 2º e 5º). O que não for compensado no prazo é pago como hora extra, com o adicional.</p>
+      <p>Para dar folga com as horas do banco, lance uma <b>folga de compensação</b>: a escala mostra a folga e o saldo desconta sozinho.</p></details>`;
+  $$('#v-banco [data-bh]').forEach(b => b.onclick = () => folhaExtrato(+b.dataset.bh));
+  if ($('#bhLancar')) $('#bhLancar').onclick = () => folhaBancoQuem();
+  if ($('#bhPrazo')) $('#bhPrazo').onclick = () => {
+    folha(`<h2>Prazo para compensar</h2><div class="bh-tipos">
+      <button data-pz="6" class="${prazo === 6 ? 'on' : ''}">6 meses<small>Acordo individual por escrito com cada colaborador</small></button>
+      <button data-pz="12" class="${prazo === 12 ? 'on' : ''}">1 ano<small>Acordo coletivo ou convenção da categoria</small></button></div>`);
+    $$('[data-pz]').forEach(b => b.onclick = async () => { try { await api('/api/empresa/banco', {method: 'PUT', body: {prazo: +b.dataset.pz}}); fechaFolha(); toast('Prazo salvo.'); telaBanco(); } catch (e) { toast(e.message); } });
+  };
+}
+function folhaBancoQuem() {
+  folha(`<h2>Lançar horas</h2><p class="dica" style="margin-top:4px">Escolha o colaborador.</p><div class="opcoes-grandes">${funcs.map(f => `<button data-quem="${f.id}">${esc(f.nome)}${cargoVisivel(f) ? `<small>${esc(cargoVisivel(f))}</small>` : ''}</button>`).join('')}</div>`);
+  $$('[data-quem]').forEach(b => b.onclick = () => folhaBancoTipo(+b.dataset.quem));
+}
+function folhaBancoTipo(fid) {
+  const f = funcs.find(x => x.id === fid) || bhDados?.pessoas.find(x => x.id === fid), n1 = nomeCurto(f?.nome || '');
+  folha(`<h2>Banco de horas de ${esc(n1)}</h2><div class="bh-tipos">
+    <button data-bt="mais">Fez hora extra<small>Entra como crédito no banco</small></button>
+    <button data-bt="menos">Chegou atrasado ou saiu mais cedo<small>Desconta do banco</small></button>
+    <button data-bt="folga">Folga de compensação<small>Dá a folga na escala e desconta as horas do dia</small></button></div>`);
+  $$('[data-bt]').forEach(b => b.onclick = () => {
+    if (b.dataset.bt === 'folga') return folhaDatas(fid, f.nome, 'folga_extra', hojeIso(), true);
+    const menos = b.dataset.bt === 'menos';
+    folha(`<h2>${menos ? 'Horas a menos' : 'Hora extra'} de ${esc(n1)}</h2>
+      <div class="lado"><div><label for="bhDia">Dia</label><input id="bhDia" type="date" value="${hojeIso()}"></div>
+      <div><label for="bhH">Horas</label><input id="bhH" inputmode="decimal" placeholder="Ex.: 2 ou 1,5"></div></div>
+      <label for="bhObs">Motivo (opcional)</label><input id="bhObs" maxlength="200" placeholder="${menos ? 'Ex.: consulta médica' : 'Ex.: inventário'}">
+      <p class="erro" id="bhErro"></p><button class="btn cheio" id="bhSalvar">Salvar</button>`);
+    $('#bhSalvar').onclick = () => {
+      const h = Math.abs(parseFloat(String($('#bhH').value).replace(',', '.')));
+      if (!h) { $('#bhErro').textContent = 'Informe as horas.'; return; }
+      salvaOcorrencia({funcionario_id: fid, tipo: 'banco_horas', inicio: $('#bhDia').value, fim: $('#bhDia').value, horas: menos ? -h : h, obs: $('#bhObs').value}, `${menos ? 'Desconto' : 'Hora extra'} de ${n1} lançado.`, $('#bhErro'));
+    };
+  });
+}
+function folhaExtrato(fid) {
+  const p = bhDados?.pessoas.find(x => x.id === fid); if (!p) return;
+  const ed = podeEditar();
+  folha(`<h2>${esc(p.nome)}</h2><p class="dica" style="margin-top:4px">Saldo: <b class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</b>${p.vence_primeiro ? ` · horas mais antigas vencem em ${br(p.vence_primeiro)}` : ''}</p>
+    ${ed ? `<button class="btn cheio" style="margin-top:12px" id="exLancar">Lançar horas para ${esc(nomeCurto(p.nome))}</button>` : ''}
+    ${p.lancamentos.length ? `<ul class="bh-extrato">${p.lancamentos.map(l => `<li><span><b>${br(l.data)}</b> · ${esc(l.obs || (l.horas > 0 ? 'Hora extra' : 'Horas a menos'))}<small>${l.por ? 'Lançado por ' + esc(l.por) : ''}</small></span>
+      <b class="bh-saldo ${l.horas > 0 ? 'pos' : 'neg'}">${hBR(l.horas)}</b>${ed && !l.vinculo ? `<button type="button" class="btn-mini" data-apaga="${l.id}" aria-label="Apagar lançamento de ${br(l.data)}">Apagar</button>` : ''}</li>`).join('')}</ul>`
+      : '<p class="dica" style="margin-top:12px">Nenhum lançamento ainda.</p>'}
+    ${p.lancamentos.some(l => l.vinculo) ? '<p class="dica">Para desfazer um desconto de folga de compensação, apague a folga em Ausências e férias.</p>' : ''}`);
+  if ($('#exLancar')) $('#exLancar').onclick = () => folhaBancoTipo(fid);
+  $$('[data-apaga]').forEach(b => b.onclick = async () => { try { await api(`/api/ocorrencias/${b.dataset.apaga}`, {method: 'DELETE'}); fechaFolha(); toast('Lançamento apagado.'); telaBanco(); } catch (e) { toast(e.message); } });
 }
 
 // ================= equipe =================

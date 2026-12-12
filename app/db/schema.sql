@@ -365,3 +365,9 @@ create table if not exists blog_posts (
   status text not null default 'publicado',
   publicado timestamptz not null default now(), atualizado timestamptz not null default now(), criado_em timestamptz not null default now()
 );
+
+-- banco de horas: a folga de compensação leva junto o desconto das horas (apagar a folga apaga o desconto)
+alter table ocorrencias add column if not exists vinculo int references ocorrencias(id) on delete cascade;
+create index if not exists ocorrencias_vinculo_idx on ocorrencias (vinculo);
+-- prazo para compensar as horas: 6 meses (acordo individual) ou 12 (acordo/convenção coletiva) — CLT, art. 59, §§ 2º e 5º
+alter table empresa_config add column if not exists banco_prazo_meses int not null default 6;
