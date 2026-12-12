@@ -377,7 +377,7 @@ async function telaInicio() {
     ...lic.map((l, i) => cartaoImg({ ir: `aula/${i}`, img: capa('aula-' + String(i + 2).padStart(2, '0')), tit: `Aula ${i + 2}: ${l.tit.replace(/<[^>]+>/g, '')}`, sub: sub(i + 2) }))];
   // Seus materiais (liberado: baixar; não liberado: preço)
   const mats = (Array.isArray(extras) ? extras : []).filter(x => x.comprado || !window.APP_ANDROID).map(x => cartaoImg({
-    ...(x.comprado ? { ir: 'materiais' } : { href: x.checkout, alvo: true }),
+    ...(x.comprado ? { ir: 'materiais' } : { href: typeof comEmail === 'function' ? comEmail(x.checkout) : x.checkout, alvo: true }),
     img: capa(CAPA_MAT[x.extra] || 'mat-kit'), tit: x.nome, sub: x.comprado ? 'Liberado' : reais(x.preco) }));
   v.innerHTML = `<div class="nf">
     ${carrosselImg}

@@ -448,7 +448,7 @@
     }
     if (window.APP_ANDROID) return ''; // no app da Play Store não há compra
     return `<article class="mat-card">${cab}<div class="mat-oferta"><div class="mat-preco">${reais(x.preco)}<small>acesso na hora</small></div>
-      <a class="mat-comprar" href="${esc(x.checkout)}" target="_blank" rel="noopener">${esc(QUERO[x.extra] || 'Quero este material')}</a></div></article>`;
+      <a class="mat-comprar" href="${esc(typeof comEmail === 'function' ? comEmail(x.checkout) : x.checkout)}" target="_blank" rel="noopener">${esc(QUERO[x.extra] || 'Quero este material')}</a></div></article>`;
   }
 
   async function renderizarMateriais(container, so) {

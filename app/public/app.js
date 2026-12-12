@@ -145,7 +145,15 @@ async function telaSenha() {
 }
 
 // No app Android da Play Store não há compra (regra de pagamentos do Google): some com os links de checkout.
-function semCompraNoApp(u) { if (window.APP_ANDROID && u) u.checkouts = null; return u; }
+// checkout da Kiwify já abre com o e-mail da conta: a compra é ligada à conta pelo e-mail, então outro e-mail viraria outra conta
+function comEmail(url, u = eu) {
+  try { const x = new URL(url); if (/kiwify\.com/.test(x.hostname) && u?.email) { x.searchParams.set('email', u.email); if (u.nome) x.searchParams.set('name', u.nome); } return x.toString(); } catch { return url; }
+}
+function semCompraNoApp(u) {
+  if (window.APP_ANDROID && u) u.checkouts = null;
+  else if (u?.checkouts) for (const k of Object.keys(u.checkouts)) if (u.checkouts[k]) u.checkouts[k] = comEmail(u.checkouts[k], u);
+  return u;
+}
 
 // ================= início =================
 async function iniciar() {
@@ -823,7 +831,7 @@ async function telaFimQuiz() {
   const lista = mats.length ? `<h2 class="fim-tit">Para deixar tudo pronto na loja</h2><div class="fim-mats">${mats.map(x => `<article class="fim-mat">
       <img src="/img/capas/${CAPA_MAT_FIM[x.extra] || 'mat-kit'}.webp?v=1" alt="" width="960" height="540" loading="lazy">
       <div><b>${esc(x.nome)}</b><p>${esc(x.resumo)}</p>
-      <a class="btn pq" href="${esc(x.checkout)}" target="_blank" rel="noopener" data-mat="${esc(x.extra)}">${esc(QUERO_FIM[x.extra] || 'Quero')} · ${reaisX(x.preco)}</a></div></article>`).join('')}</div>
+      <a class="btn pq" href="${esc(comEmail(x.checkout))}" target="_blank" rel="noopener" data-mat="${esc(x.extra)}">${esc(QUERO_FIM[x.extra] || 'Quero')} · ${reaisX(x.preco)}</a></div></article>`).join('')}</div>
       <p class="dica" style="text-align:center">Pagamento único. Os arquivos aparecem em Menu → Seus materiais logo depois do pagamento.</p>` : '';
   $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card fim-quiz">
     <div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Sua escala está pronta, dentro da lei.</b><span>Falta só conferir e publicar para a equipe.</span></div></div>
@@ -934,7 +942,7 @@ async function telaPlano() {
   const ex = (Array.isArray(extras) ? extras : []).filter(x => x.comprado || (x.checkout && c));
   $('#plExtras').innerHTML = `<h3>Serviços adicionais</h3>${ex.length ? `<ul class="pl-extras">${ex.map(x => `<li><span><b>${esc(x.nome)}</b><small>${esc(x.resumo || '')}</small></span>
       ${x.comprado ? '<span class="pl-tag ok">Comprado</span><button type="button" class="btn sec pq" data-ir="materiais">Abrir</button>'
-        : `<span class="pl-preco">${reaisPlano(x.preco)}</span><a class="btn sec pq" href="${esc(x.checkout)}" target="_blank" rel="noopener">Comprar</a>`}</li>`).join('')}</ul>`
+        : `<span class="pl-preco">${reaisPlano(x.preco)}</span><a class="btn sec pq" href="${esc(comEmail(x.checkout))}" target="_blank" rel="noopener">Comprar</a>`}</li>`).join('')}</ul>`
     : '<p class="dica">Nenhum serviço adicional por aqui.</p>'}`;
   const ult = Array.isArray(pagos) && pagos.find(x => x.situacao === 'Pago');
   if (ult && $('#mpUlt')) $('#mpUlt').textContent = `Último pagamento: ${ult.valor ? reaisPlano(ult.valor) : ''} em ${br(String(new Date(ult.data).toISOString()).slice(0, 10))}`;
