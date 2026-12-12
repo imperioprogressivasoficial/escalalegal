@@ -122,10 +122,11 @@ Se o Google recusar algum título, por exemplo por pontuação ou maiúsculas, m
 - Valores: Lojas, Mercados, Farmácias, Restaurantes, Salões, Academias
 
 **Imagens:**
-- Eu vou deixar no computador a pasta `imagens` (arquivo `imagens-google-ads.zip`, já descompactado).
-- Em "Adicionar imagens" → "Fazer upload", suba as 21 imagens.
+- As 21 imagens estão nesta pasta do Google Drive: https://drive.google.com/drive/folders/1bd_mjQnOh87BrKVoe270TtktY8vUApFY
+- Abra a pasta numa aba nova e baixe tudo: selecione todas e escolha Fazer download. O Drive baixa um .zip; descompacte.
+- No Google Ads, vá em "Adicionar imagens" → "Fazer upload" e escolha as imagens baixadas.
 - Arquivos que terminam em `-1200x628` são paisagem; os que terminam em `-quadrada` são quadrados.
-- Se a janela de upload pedir para eu escolher os arquivos, me avise e espere.
+- Se a janela de escolher arquivos precisar de mim, me avise e espere.
 - Se o Google recusar alguma imagem, me diga qual e siga com as outras.
 
 **Logotipo da empresa:**
