@@ -380,7 +380,7 @@ ${inicio ? ultimas() + guiaLei() : `<section class="wrap recentes"><div class="c
       ...(inicio ? [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Blog Sua Escala 5x2', url: BLOG_URL + '/', inLanguage: 'pt-BR' }] : []),
     ];
     return pagina({ aba: inicio ? 'Escala 5x2 grátis: gerador e blog da nova lei' : 'Gerador de escala 5x2 grátis | Sua Escala 5x2', rota,
-      desc: 'Gere grátis a escala 5x2 da sua equipe: responda 3 perguntas e veja a semana com 2 folgas para cada um, domingo em rodízio e as horas da EC 141/2026.',
+      desc: inicio ? 'Notícias e guia da escala 5x2 (EC 141/2026, fim da 6x1) para pequenos negócios, com gerador grátis: a semana da sua equipe com 2 folgas em 1 minuto.' : 'Gere grátis a escala 5x2 da sua equipe: responda 3 perguntas e veja a semana com 2 folgas para cada um, domingo em rodízio e as horas da EC 141/2026.',
       og: '/img/blog/og-gerador.jpg', ogAlt: 'Gerador de escala 5x2 grátis', dados, corpo,
       scripts: `<script src="/scheduler.js?v=${v}" defer></script>\n<script src="/carregando.js?v=${v}" defer></script>\n<script src="/gerador.js?v=${v}" defer></script>\n` });
   }
