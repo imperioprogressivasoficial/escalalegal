@@ -198,7 +198,7 @@
     if (r.erro) { $('#gErro').textContent = r.erro; return; }
     ultimo = r;
     rastrear('GerouEscala', { pessoas: r.linhas.length, setor: r.setor });
-    if (jaCadastrou()) gerando(r); else abreLead(r);
+    if (vezes() >= MAX_TESTES) abreLimite(); else abreLead(r);
   });
 
   // animação do Zé Folga correndo enquanto a escala "sai do forno" (a conta é na hora; a espera é só para a pessoa ver o que está acontecendo)
@@ -271,8 +271,30 @@
     [].forEach.call(sec.querySelectorAll('.funil a[data-pago], .trancadas a[data-pago]'), function (a) { a.addEventListener('click', function () { rastrear('InitiateCheckout', { origem: 'blog-gerador' }); }); });
   }
 
-  // antes de ver a escala: nome, WhatsApp e e-mail (uma vez por aparelho)
-  function jaCadastrou() { try { return localStorage.getItem('se_teste_lead') === '1'; } catch (e) { return false; } }
+  // antes de ver a escala: nome, WhatsApp e e-mail, toda vez que gerar (quem já preencheu encontra os campos prontos)
+  var MAX_TESTES = 5;
+  function vezes() { try { return +localStorage.getItem('se_teste_vezes') || 0; } catch (e) { return 0; } }
+  function marcaVez(n) { try { localStorage.setItem('se_teste_vezes', String(n == null ? vezes() + 1 : n)); } catch (e) {} }
+  // acabaram os testes grátis: em vez do cadastro, o convite para o app completo
+  function abreLimite() {
+    var velho = $('#gLead'); if (velho) velho.remove();
+    var m = document.createElement('div'); m.className = 'g-modal'; m.id = 'gLead';
+    var link = window.linkPago ? linkPago(form.dataset.checkout.replace('utm_campaign=resultado', 'utm_campaign=limite')) : form.dataset.checkout;
+    m.innerHTML = '<div class="g-modal-caixa" role="dialog" aria-modal="true" aria-labelledby="gLimTit">'
+      + '<button type="button" class="g-fecha" aria-label="Fechar">×</button>'
+      + '<p class="etq">Teste grátis</p><h2 id="gLimTit">Você já usou os ' + MAX_TESTES + ' testes grátis</h2>'
+      + '<p class="g-modal-sub">No app completo você gera quantas vezes quiser: o mês inteiro, com o nome de cada pessoa, férias, faltas e o rodízio de domingo dentro da lei.</p>'
+      + '<a class="btn btn-gerar" data-pago href="' + esc(link) + '">Monte sua escala por R$ ' + esc(form.dataset.preco) + '</a>'
+      + '<p class="mini">1 mês, pagamento único, sem assinatura.</p></div>';
+    document.body.appendChild(m); document.body.classList.add('g-travado');
+    var fecha = function () { m.remove(); document.body.classList.remove('g-travado'); };
+    m.querySelector('.g-fecha').onclick = fecha;
+    m.addEventListener('click', function (e) { if (e.target === m) fecha(); });
+    m.querySelector('a[data-pago]').addEventListener('click', function () { rastrear('InitiateCheckout', { origem: 'blog-gerador-limite' }); });
+    setTimeout(function () { m.classList.add('on'); }, 20);
+    rastrear('LimiteTesteGratis');
+  }
+  function salvos() { try { return JSON.parse(localStorage.getItem('se_teste_dados') || '{}') || {}; } catch (e) { return {}; } }
   function fone(v) { var d = v.replace(/\D/g, '').slice(0, 11); return d.length > 6 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4) : d.length > 2 ? '(' + d.slice(0, 2) + ') ' + d.slice(2) : d; }
   function abreLead(r) {
     var velho = $('#gLead'); if (velho) velho.remove();
@@ -288,7 +310,10 @@
       + '<button class="btn btn-gerar" type="submit">Ver minha escala</button><p class="g-erro" id="gLeadErro" role="alert"></p>'
       + '<p class="mini">Seus dados ficam só com a Sua Escala 5x2. <a href="' + esc(form.dataset.app) + '/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</p></form>';
     document.body.appendChild(m); document.body.classList.add('g-travado');
-    var f = m.querySelector('form'), w = m.querySelector('#gWhats');
+    var f = m.querySelector('form'), w = m.querySelector('#gWhats'), sv = salvos();
+    if (sv.nome) m.querySelector('#gNome').value = sv.nome;
+    if (sv.whatsapp) w.value = fone(sv.whatsapp);
+    if (sv.email) m.querySelector('#gMail').value = sv.email;
     var fecha = function () { m.remove(); document.body.classList.remove('g-travado'); };
     m.querySelector('.g-fecha').onclick = fecha;
     m.addEventListener('click', function (e) { if (e.target === m) fecha(); });
@@ -311,12 +336,13 @@
     fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
       body: JSON.stringify({ origem: 'blog-gerador', nome: nome, whatsapp: zap, email: mail, consentimento: true, novidades: true, setor: r.setor, ref: g.ind || '', utm: utm,
         escala: { inicio: r.inicio, linhas: r.linhas.map(function (l) { return { nome: l.nome, dias: l.dias.join('') }; }) } }) })
-      .then(function (x) { return x.json().then(function (j) { if (!x.ok) throw new Error(j.erro || 'Não deu certo. Tente de novo.'); }); })
+      .then(function (x) { return x.json().then(function (j) { if (!x.ok) { var er = new Error(j.erro || 'Não deu certo. Tente de novo.'); er.limite = !!j.limite; throw er; } }); })
       .then(function () {
-        try { localStorage.setItem('se_teste_lead', '1'); } catch (e) {}
+        marcaVez();
+        try { localStorage.setItem('se_teste_dados', JSON.stringify({ nome: nome, whatsapp: zap, email: mail })); } catch (e) {}
         rastrear('Lead', { origem: 'blog-gerador' }); fecha(); gerando(r);
       })
-      .catch(function (err) { erro.textContent = err.message; b.disabled = false; b.textContent = 'Ver minha escala'; });
+      .catch(function (err) { if (err.limite) { marcaVez(MAX_TESTES); fecha(); return abreLimite(); } erro.textContent = err.message; b.disabled = false; b.textContent = 'Ver minha escala'; });
   }
 
 

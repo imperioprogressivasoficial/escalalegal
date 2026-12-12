@@ -501,7 +501,7 @@ ${LT.map(a => `- [${a.titulo}](${BLOG_URL}/blog/${a.slug}): ${a.resumo}`).join('
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${itens.map(([u, d, p, f]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority>${img(f)}</url>`).join('\n')}\n</urlset>\n`);
   });
   // o que o blog usa do app (imagens, motor da escala, rastreio, API) segue normal; o resto das páginas do app fica no domínio principal
-  const DO_APP = /^\/(api\/|img\/|video\/|rastreio\.js$|pixel\.js$|scheduler\.js$|carregando\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;
+  const DO_APP = /^\/(api\/|img\/|video\/|rastreio\.js$|sem-zoom\.js$|pixel\.js$|scheduler\.js$|carregando\.js$|suporte\.js$|suporte\/faq-vendas\.js$)/;
   r.use((req, res, next) => {
     if (DO_APP.test(req.path) || !['GET', 'HEAD'].includes(req.method)) return next();
     if (req.path.startsWith('/blog/')) return naoAchou(res);

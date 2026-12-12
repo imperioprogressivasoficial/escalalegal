@@ -565,6 +565,12 @@ async function leadDoGerador(req, res, b) {
     .map(l => ({ nome: limpa(l?.nome, 40).replace(/[^\p{L}\p{N} ()\/-]/gu, '').trim(), dias: limpa(l?.dias, 7).toUpperCase().replace(/[^TF-]/g, '') }))
     .filter(l => l.nome && l.dias.length === 7);
   const novidades = b.novidades === true;
+  // teste grátis: no máximo TESTES_GRATIS_MAX (5) escalas por pessoa (mesmo e-mail ou WhatsApp) e TESTES_GRATIS_MAX_IP (3x) por IP em 24h
+  const MAX = +process.env.TESTES_GRATIS_MAX || 5;
+  const { rows: [uso] } = await q(`select count(*) filter (where email=$1 or whatsapp=$2)::int pessoa,
+      count(*) filter (where ip=$3 and criado_em > now() - interval '24 hours')::int ip
+    from leads where origem='blog-gerador' and (email=$1 or whatsapp=$2 or ip=$3)`, [email, whatsapp, req.ip]);
+  if (uso.pessoa >= MAX || uso.ip >= (+process.env.TESTES_GRATIS_MAX_IP || MAX * 3)) return res.status(429).json({ limite: true, max: MAX, erro: `Você já usou os ${MAX} testes grátis.` });
   await q(`insert into leads (nome, empresa, whatsapp, email, setor, funcionarios, utm, ip, ref, origem, consentimento_em, novidades, escala)
     values ($1,'',$10,$2,$3,$4,$5,$6,$7,'blog-gerador',now(),$8,$9)`,
     [nome, email, limpa(b.setor, 40), linhas.length, utm, req.ip, codigoInd('ind_' + limpa(b.ref, 20)), novidades, { inicio, linhas }, whatsapp]);

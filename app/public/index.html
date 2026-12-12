@@ -757,6 +757,13 @@ function linkCheckout(bt) {
   const u = new URL(bt.href);
   for (const [k, v] of Object.entries(ORIGEM)) u.searchParams.set(k, v);
   if (IND) { u.searchParams.set('src', 'ind_' + IND); u.searchParams.set('sck', 'ind_' + IND); if (!ORIGEM.utm_campaign) u.searchParams.set('utm_campaign', 'ind_' + IND); }
+  // sem anúncio: a Kiwify ainda recebe de onde a pessoa veio (google, instagram... ou direto)
+  if (!u.searchParams.get('utm_source')) {
+    let de = 'direto';
+    try { const h = document.referrer && new URL(document.referrer).hostname.replace(/^(www|m|l|lm)\./, ''); if (h && h !== location.hostname.replace(/^www\./, '')) de = h.split('.').slice(-3).filter(x => !/^(com|br|net|org)$/.test(x)).pop() || h; } catch {}
+    u.searchParams.set('utm_source', de); u.searchParams.set('utm_medium', de === 'direto' ? 'direto' : 'organico');
+    if (!u.searchParams.get('utm_campaign')) u.searchParams.set('utm_campaign', 'site');
+  }
   return u.toString();
 }
 planosBt.forEach(bt => bt.addEventListener('click', e => {

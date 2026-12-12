@@ -9,6 +9,7 @@ const pular = !process.env.DATABASE_URL && 'defina DATABASE_URL para rodar';
 process.env.WEBHOOK_TOKEN ||= 'tk-teste';
 process.env.ADMIN_PASS ||= 'adm-teste';
 process.env.SESSION_SECRET ||= 'segredo-teste';
+process.env.TESTES_GRATIS_MAX_IP ||= '100000';
 
 test('planilha: texto que começa com = + - @ não vira fórmula', () => {
   assert.equal(E.textoPlanilha('=HYPERLINK("http://x","clique")'), '\'=HYPERLINK("http://x","clique")');
@@ -189,7 +190,8 @@ test('segurança: isolamento entre empresas, planilhas, links de senha, convites
 
   // ---------- gerador grátis do blog: o e-mail não leva link de terceiros e não vira disparo ----------
   const alvo = `alvo${sx}@t.com`;
-  const lead = () => chama('/api/leads', { method: 'POST', origin: base, body: { origem: 'blog-gerador', nome: 'Teste', whatsapp: '71999998888', email: alvo, consentimento: true,
+  const zapAlvo = '719' + String(Date.now()).slice(-8);
+  const lead = () => chama('/api/leads', { method: 'POST', origin: base, body: { origem: 'blog-gerador', nome: 'Teste', whatsapp: zapAlvo, email: alvo, consentimento: true,
     escala: { inicio: '2026-12-14', linhas: [{ nome: 'Ganhe em http://golpe.example: clique', dias: 'TTTTTFF' }, { nome: 'Caixa 1', dias: 'FTTTTTF' }] } } });
   assert.equal((await lead()).status, 200);
   const { rows: [m] } = await pool.query('select texto, html from emails where para=$1', [alvo]);
@@ -197,6 +199,9 @@ test('segurança: isolamento entre empresas, planilhas, links de senha, convites
   assert.ok(!/golpe\.example|http:\/\/golpe/.test(m.texto + m.html), 'o nome da linha não leva endereço');
   for (let i = 0; i < 4; i++) assert.equal((await lead()).status, 200);
   assert.equal((await pool.query('select 1 from emails where para=$1', [alvo])).rowCount, 3, 'no máximo 3 por dia para o mesmo e-mail');
+  // 6ª escala da mesma pessoa: acabou o teste grátis (5 por pessoa)
+  const sexta = await lead();
+  assert.equal(sexta.status, 429); assert.equal(sexta.json.limite, true);
   // de outro site, o formulário é recusado
   assert.equal((await chama('/api/leads', { method: 'POST', origin: 'https://copia.example', body: { nome: 'x', whatsapp: '71999990000' } })).status, 403);
 });
