@@ -1492,11 +1492,12 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 #telaApp .lateral .lat-txt{flex:1;min-width:0}
 #telaApp .lateral .lat-item:hover{background:rgba(255,255,255,.14);color:#fff}
 #telaApp .lateral .lat-item.on{background:#fff;color:#1351b4;font-weight:800}
-/* cabeçalho do grupo: seta para baixo; aberto, a faixa fica clara e a seta vira para cima */
+/* cabeçalho do grupo: seta para baixo; aberto, a seta vira para cima */
 #telaApp .lateral .lat-chev{flex:none;width:8px;height:8px;margin:0 4px 3px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.9;transition:transform .2s ease}
 #telaApp .lateral .lat-grupo.aberto .lat-chev{transform:rotate(-135deg);margin-bottom:-3px}
-#telaApp .lateral .lat-grupo.aberto>.lat-g{background:#e9f0fb;color:#0b2d6b;font-weight:800;border-radius:8px 8px 0 0}
-#telaApp .lateral .lat-grupo.aberto>.lat-g:hover{background:#fff}
+/* aberto: faixa translúcida (o branco é só da tela atual, para não ter dois itens brancos) */
+#telaApp .lateral .lat-grupo.aberto>.lat-g{background:rgba(255,255,255,.12);color:#fff;font-weight:800;border-radius:8px 8px 0 0}
+#telaApp .lateral .lat-grupo.aberto>.lat-g:hover{background:rgba(255,255,255,.18)}
 #telaApp .lateral .lat-grupo:not(.aberto)>.lat-g.dentro{background:rgba(255,255,255,.1)}
 #telaApp .lateral .lat-pe .lat-txt{display:block;color:inherit;word-break:normal}
 #telaApp .lateral .lat-grupo:not(.aberto)>.lat-g.dentro{font-weight:800}
