@@ -79,6 +79,7 @@ SaaS que gera a escala 5x2 (EC 141/2026, fim da 6x1) para empresas. Vendido com 
 ## Estilo
 - Português do Brasil em toda a interface e na copy.
 - Visual: branco, azul (#1351b4), verde (#168821), amarelo (#ffcd07), degradês no hero. Fontes Archivo (títulos) e Public Sans (texto). Mascote: Escalinha (`app/public/img/mascote.svg`); nunca chamar de Zé ou Zé Folga.
+- No celular, botões e campos ficam um embaixo do outro, nunca espremidos lado a lado (pedido do Bruno): `.lado` vira 1 coluna com o botão principal em cima, a faixa Próximo passo empilha, e as ações de Ausências (Ver atestado, Apagar) descem para baixo do nome (`.oc-acoes`). Tela nova segue a mesma regra.
 - O dono não quer nada com cara de IA: nada de ícones genéricos, copy curta e direta, fotos de pessoas reais quando houver.
 
 ## Rodar local

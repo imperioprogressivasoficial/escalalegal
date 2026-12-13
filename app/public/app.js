@@ -2030,8 +2030,8 @@ async function telaOcorrencias() {
   const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${String(+o.horas).replace('.', ',')}h` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
   $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li class="oc-item">${avc(o.funcionario)}<div class="oc-meio"><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span><br>
       <span class="dica">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)} · ${dias(o)}${equipes.length > 1 ? ' · ' + esc(o.equipe) : ''}</span></div>
-      ${o.anexo_tipo ? `<button class="link" data-ver-anx="${o.id}">Ver ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : COM_ANEXO.includes(o.tipo) && podeEditar() ? `<button class="link" data-add-anx="${o.id}">Guardar ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : ''}
-      ${podeEditar() ? `<button class="link perigo" data-del-oc="${o.id}">Apagar</button>` : ''}</li>`).join('')
+      <div class="oc-acoes">${o.anexo_tipo ? `<button class="link" data-ver-anx="${o.id}">Ver ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : COM_ANEXO.includes(o.tipo) && podeEditar() ? `<button class="link" data-add-anx="${o.id}">Guardar ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : ''}
+      ${podeEditar() ? `<button class="link perigo" data-del-oc="${o.id}">Apagar</button>` : ''}</div></li>`).join('')
     : `<li class="oc-vazio"><b>Nenhuma ausência em ${MES[+$('#ocMes').value.slice(5) - 1]}</b>${podeEditar() ? '<span class="dica">Falta, atestado ou férias: lance pelo botão acima.</span>' : ''}</li>`;
   $$('[data-ver-anx]').forEach(b => b.onclick = () => verAnexo(lista.find(x => String(x.id) === b.dataset.verAnx)));
   $$('[data-add-anx]').forEach(b => b.onclick = () => escolheAnexo(+b.dataset.addAnx, telaOcorrencias));

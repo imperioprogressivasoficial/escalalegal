@@ -2267,6 +2267,19 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
   main.quiz-pg .fim-quiz .q-fases{position:static;box-shadow:none}
   body.modo-foco #toast,body.modo-foco .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
 }
+
+/* celular: um embaixo do outro, nunca botões e campos espremidos lado a lado */
+.oc-acoes{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:620px){
+  .oc-lista li.oc-item{flex-wrap:wrap}
+  .oc-lista li.oc-item .oc-meio{flex:1 1 0;min-width:0}
+  .oc-acoes{flex:0 0 100%;flex-direction:column;align-items:stretch;gap:0;border-top:1px solid var(--linha);margin-top:6px;padding-top:2px}
+  .oc-acoes .link{justify-content:flex-start;width:100%}
+  .lado{grid-template-columns:1fr}
+  .lado>.btn:not(.sec){order:-1}
+  .guia{flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px}
+  .guia .btn.btn{width:100%}
+}
 </style>
 </head>
 <body>
@@ -2636,7 +2649,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/inicio.js?v=119"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=89"></script>
+<script src="/app.js?v=90"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=1"></script>
 <script src="/teste.js?v=1"></script>
