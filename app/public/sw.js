@@ -1,9 +1,9 @@
 // Service worker mínimo: deixa a Sua Escala 5x2 ser instalada na tela inicial.
 // Nada fica guardado no aparelho (a escala sempre vem do servidor). Sem internet, mostra um aviso simples;
-// com o servidor reiniciando (atualização), mostra o Zé Folga trabalhando e volta sozinho.
+// com o servidor reiniciando (atualização), mostra a Escalinha trabalhando e volta sozinho.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-importScripts('/atualizando.js?v=1');
+importScripts('/atualizando.js?v=2');
 const atualizando = () => new Response(self.Atualizando.pagina(), { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 self.addEventListener('fetch', e => {
   if (e.request.mode !== 'navigate') return;

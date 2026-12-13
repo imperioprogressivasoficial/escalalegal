@@ -1,10 +1,10 @@
-// "Estamos atualizando": o Zé Folga trabalhando no computador enquanto o servidor reinicia com a versão nova.
+// "Estamos atualizando": a Escalinha trabalhando no computador enquanto o servidor reinicia com a versão nova.
 // No app: Atualizando.talvez() confere /api/health; se o servidor não responde, cobre a tela e volta sozinho quando ele volta.
 // No service worker (importScripts): Atualizando.pagina() devolve uma página inteira, usada quando o servidor cai durante a atualização.
 (function (raiz) {
   var AZUL = '#1351b4', ESC = '#071d41', VERDE = '#168821', AMAR = '#ffcd07';
   function desenho() {
-    return '<svg class="at-ze" viewBox="0 0 300 270" role="img" aria-label="O Zé Folga trabalhando no computador">'
+    return '<svg class="at-ze" viewBox="0 0 300 270" role="img" aria-label="A Escalinha trabalhando no computador">'
       // engrenagem girando
       + '<g class="at-eng" style="transform-origin:258px 44px"><circle cx="258" cy="44" r="13" fill="none" stroke="' + AZUL + '" stroke-width="7" stroke-dasharray="6 4.2"/><circle cx="258" cy="44" r="6" fill="#fff" stroke="' + AZUL + '" stroke-width="4"/></g>'
       // dias da escala subindo do computador

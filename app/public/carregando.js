@@ -1,4 +1,4 @@
-// Carregando com o Zé Folga: abre o app dando tchau e corre enquanto o app busca dados.
+// Carregando com a Escalinha: abre o app dando tchau e corre enquanto o app busca dados.
 // Window.Carregando.svg('tchau'|'correndo') devolve o desenho; Carregando.inicio/fim controlam a tela de abertura.
 (function () {
   var AZUL = '#1351b4', ESC = '#071d41', VERDE = '#168821', AMAR = '#ffcd07';
@@ -59,7 +59,7 @@
     + '#zeAbertura.some{opacity:0;pointer-events:none}'
     + '[data-tema="escuro"] #zeAbertura{background:#0b1220}[data-tema="escuro"] #zeAbertura p{color:#e8eef8}'
     + '@media(prefers-color-scheme:dark){[data-tema="auto"] #zeAbertura{background:#0b1220}[data-tema="auto"] #zeAbertura p{color:#e8eef8}}'
-    // espera de dados: pílula com o Zé correndo
+    // espera de dados: pílula com a Escalinha correndo
     + '#zeEspera{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9998;display:flex;align-items:center;gap:10px;'
     + 'padding:8px 16px 8px 10px;border-radius:999px;background:#fff;box-shadow:0 6px 24px rgba(7,29,65,.18);border:1px solid #dfe3ea;'
     + 'font:600 14px "Public Sans",Arial,sans-serif;color:' + ESC + ';transform:translate(-50%,20px);opacity:0;transition:.25s;pointer-events:none}'
@@ -76,7 +76,7 @@
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var pendentes = 0;
-  // abertura: o Zé dá tchau enquanto o app carrega
+  // abertura: a Escalinha dá tchau enquanto o app carrega
   var abertura = document.getElementById('zeAbertura');
   var inicioAb = Date.now();
   function fim() {
@@ -96,7 +96,7 @@
     setTimeout(fim, 8000);
   }
 
-  // espera: se uma busca na API demora mais de 0,5 s, aparece o Zé correndo
+  // espera: se uma busca na API demora mais de 0,5 s, aparece a Escalinha correndo
   var timer = null, pilula = null;
   function mostra() {
     if (!pilula) { pilula = document.createElement('div'); pilula.id = 'zeEspera'; pilula.setAttribute('role', 'status'); pilula.innerHTML = '<div class="ze-giro">' + ze('correndo') + '</div><span>Só um instante…</span>'; document.body.appendChild(pilula); }

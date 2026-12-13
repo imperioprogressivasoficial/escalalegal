@@ -201,7 +201,7 @@
     if (vezes() >= MAX_TESTES) abreLimite(); else abreLead(r);
   });
 
-  // animação do Zé Folga correndo enquanto a escala "sai do forno" (a conta é na hora; a espera é só para a pessoa ver o que está acontecendo)
+  // animação da Escalinha correndo enquanto a escala "sai do forno" (a conta é na hora; a espera é só para a pessoa ver o que está acontecendo)
   function gerando(r) {
     var sec = $('#resultado'), n = r.linhas.length;
     sec.innerHTML = '<div class="g-gerando" role="status"><div class="ze-giro g-ze">' + (window.Carregando ? Carregando.svg('correndo') : '<img src="/img/mascote.svg" width="80" height="94" alt="">') + '</div>'

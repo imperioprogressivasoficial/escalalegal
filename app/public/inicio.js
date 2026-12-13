@@ -370,6 +370,34 @@ function proximoPasso() {
   const p = typeof jor !== 'undefined' && jor?.proximo;
   return p ? { ...p, capa: CAPA_PASSO[p.k] || 'gerar' } : null;
 }
+// banners de dica (20, arte em marketing/banners-dicas, `node gerar.js`): filtrados por papel, a ordem gira a cada dia
+function dicasBanner(p, dono, cont) {
+  const ed = !cont, and = !!window.APP_ANDROID;
+  const l = [
+    { k: 'dica-feriados', ir: 'feriados', alt: 'Feriado da sua cidade já entra na escala: nacionais, do estado e da cidade.' },
+    ed && { k: 'dica-ausencias', ir: 'colaboradores/ausencias', alt: 'Férias e atestado num toque. A escala se ajusta sozinha.' },
+    ed && { k: 'dica-trocar', ir: 'escala', alt: 'Trocou a folga? Na Escala, toque no nome da pessoa.' },
+    { k: 'dica-domingo', ir: 'escala/mes', alt: 'Rodízio de domingo no automático: comércio 1 a cada 3 semanas, mulheres a cada 15 dias.' },
+    ed && { k: 'dica-funcoes', ir: 'colaboradores/funcoes', alt: 'Função que não pode faltar: o app garante alguém dela todo dia.' },
+    ed && { k: 'dica-plantao', ir: 'colaboradores', alt: 'Plantão 12x36 também entra na escala.' },
+    p.unidades > 1 && { k: 'dica-todas', ir: 'escala/mes', alt: 'Todas as unidades num quadro só: escolha "Todas as unidades" no seletor do topo.' },
+    dono && { k: 'dica-cores', ir: 'empresa', alt: 'A escala com as cores da sua marca, no PDF, na imagem e na impressão.' },
+    ed && { k: 'dica-agenda', ir: 'escala/publicar', alt: 'Cada colaborador recebe a própria escala do mês no WhatsApp.' },
+    ed && { k: 'dica-planilha', ir: 'colaboradores/banco', alt: 'Banco de horas: cole a planilha do ponto e o app salva sozinho.' },
+    dono && { k: 'dica-sheets', ir: 'colaboradores/banco', alt: 'Banco de horas no Google Planilhas, atualizado sozinho.' },
+    ed && { k: 'dica-fechar', ir: 'fechamento', alt: 'Feche o mês: os números ficam guardados e a contabilidade é avisada.' },
+    ed && !and && { k: 'dica-calc', ir: 'materiais', alt: 'Calculadora: quanto custa a hora do colaborador e a hora extra.' },
+    ed && !and && { k: 'dica-placas', ir: 'materiais', alt: 'Plaquinhas de aviso prontas para imprimir.' },
+    { k: 'dica-noticias', ir: 'noticias', alt: 'Notícias da nova lei com resumo e link da fonte.' },
+    { k: 'dica-virada', ir: 'aula/virada', alt: 'Da 6x1 para a 5x2: até 15/12 é 6x1, de 16/12 em diante, 5x2.' },
+    { k: 'dica-ajuda', ir: 'ajuda', alt: 'Ficou com dúvida? Toque na Escalinha no canto da tela.' },
+    { k: 'dica-horas40', ir: 'aula', alt: 'A jornada desce para 40h a partir de 16/12/2027.' },
+    !and && { k: 'dica-celular', ir: 'instalar', alt: 'Sua escala no celular: baixe o app na Google Play.' },
+    { k: 'dica-domrel', ir: 'relatorios/domingos', alt: 'Relatório de quem trabalhou em cada domingo e feriado do mês.' },
+  ].filter(Boolean);
+  const g = l.length ? Math.floor(Date.now() / 864e5) % l.length : 0;
+  return [...l.slice(g), ...l.slice(0, g)];
+}
 async function telaInicio() {
   const v = $('#v-inicio'), dono = conta.papel === 'dono', cont = conta.papel === 'contador';
   const [p, extras] = await Promise.all([api('/api/inicio'), api('/api/extras').catch(() => []), carregaJornada()]);
@@ -390,6 +418,7 @@ async function telaInicio() {
     { k: 'kit', ir: 'materiais', alt: 'Kit RH, calculadora e plaquinhas: termo aditivo, folha de ponto e avisos prontos para imprimir.' },
     dono && { k: 'contador', ir: 'fechamento/contabilidade', alt: 'Acesso da contabilidade, sem custo: acompanha a escala e recebe o fechamento.' },
     ganhaIndicando() && { k: 'indique', ir: 'indique', alt: 'Indique e ganhe 10% de desconto no seu plano. Empreendedor ajuda empreendedor.' },
+    ...dicasBanner(p, dono, cont),
   ].filter(b => b && !(ps && b.ir === ps.ir) && !(b.k === 'contador' && (!p.escala_enviada || p.contador))
     // banner de passo já feito não aparece: quem já gerou não vê "Gerar escala", quem já publicou não vê "Publique"
     && !(b.k === 'escala' && p.unidades) && !(b.k === 'enviar' && p.escala_enviada));
@@ -824,7 +853,7 @@ const NOVIDADES = [
   ['feriados', 'Feriados e datas', 'Além dos feriados, as datas fortes do comércio: Dia das Mães, Black Friday, vésperas de Natal.'],
   ['fechamento', 'Fechamento', 'Uma lista do que conferir antes de fechar e o aviso de quando a contabilidade abriu ou baixou.'],
   ['materiais', 'Ferramentas no app', 'Calculadora e Plaquinhas abrem direto aqui. O que você tem fica com uma estrelinha.'],
-  ['ajuda', 'O Zé te ajuda', 'Ele fica no canto da tela. Travou em algo? Toque nele e pergunte.'],
+  ['ajuda', 'A Escalinha te ajuda', 'Ela fica no canto da tela. Travou em algo? Toque nela e pergunte.'],
 ];
 // visto = uma vez por conta (servidor, vale em qualquer aparelho) e também no aparelho (localStorage)
 const jaViu = k => !!(eu?.vistos?.[k] || ler(k));
@@ -884,7 +913,7 @@ function popIndicacao() {
   return true;
 }
 function tourInterface() {
-  // passo com "!" no começo procura na página inteira (fora do menu), ex.: o Zé da ajuda
+  // passo com "!" no começo procura na página inteira (fora do menu), ex.: a Escalinha da ajuda
   const passos = [
     ['[data-lat="inicio"]', 'Início', 'Seu painel: o próximo passo, quem trabalha hoje em cada unidade e os próximos feriados.'],
     ['[data-grupo="escala"]', 'Escala', 'Dia, Semana e Mês, com "Visualizar por" para escolher o jeito de ver. Aqui também ficam Feriados e o Enviar escala para a equipe.'],
@@ -896,7 +925,7 @@ function tourInterface() {
     ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos curtos.'],
     ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto a cada empresa indicada que comprar.'],
     ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento de cada unidade, Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],
-    ['!#spFab', 'O Zé te ajuda', 'Ficou com dúvida em qualquer tela? Toque no Zé aqui no canto e pergunte. Se precisar, ele chama o suporte no WhatsApp.'],
+    ['!#spFab', 'A Escalinha te ajuda', 'Ficou com dúvida em qualquer tela? Toque na Escalinha aqui no canto e pergunte. Se precisar, ela chama o suporte no WhatsApp.'],
   ].filter(([s]) => s[0] === '!' ? !celular.matches && document.querySelector(s.slice(1)) : $('#lateral ' + s));
   if (!passos.length) return;
   const cel = celular.matches;
@@ -923,7 +952,7 @@ function tourInterface() {
     $('#tourVai').focus({ preventScroll: true });
   };
   const tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(); } else if (e.key === 'ArrowRight') $('#tourVai').click(); else if (e.key === 'ArrowLeft' && i) $('#tourVolta').click(); };
-  $('#tourVai').onclick = () => { if (++i >= passos.length) { fim(); toast('Pronto! Qualquer dúvida, toque no Zé no canto da tela.'); } else mostra(); };
+  $('#tourVai').onclick = () => { if (++i >= passos.length) { fim(); toast('Pronto! Qualquer dúvida, toque na Escalinha no canto da tela.'); } else mostra(); };
   $('#tourVolta').onclick = () => { i = Math.max(0, i - 1); mostra(); };
   $('#tourSai').onclick = fim;
   document.addEventListener('keydown', tecla, true); addEventListener('resize', mostra);

@@ -47,7 +47,7 @@ async function api(url, opts = {}) {
   let r;
   try { r = await fetch(url, {method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined}); }
   catch (err) { window.Atualizando?.talvez(); throw new Error('Sem conexão com o servidor. Tente de novo em instantes.'); }
-  // servidor reiniciando (atualização): o proxy responde 502/503/504 ou 404 em texto; mostra o Zé Folga trabalhando
+  // servidor reiniciando (atualização): o proxy responde 502/503/504 ou 404 em texto; mostra a Escalinha trabalhando
   if ([502, 503, 504].includes(r.status) || (r.status === 404 && !/json/.test(r.headers.get('content-type') || ''))) window.Atualizando?.talvez();
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {

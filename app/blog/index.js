@@ -15,7 +15,7 @@ const slugDe = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const dataBr = d => `${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]} de ${d.slice(0, 4)}`;
 // atendimento (widget "Fale com a gente"): carrega depois da página, para não pesar no carregamento
-const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=5';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
+const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=9';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
 const palavras = h => String(h).replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 
 // Títulos do gerador que acompanham a palavra-chave do anúncio (?utm_term= ou ?kw=). Só textos fixos: nada do endereço vai para a página.
@@ -350,7 +350,7 @@ ${ATENDIMENTO}
     <h1>${esc(h1)}</h1>
     <p class="sub">Responda 3 perguntas e veja a semana da sua equipe com <b>2 folgas para cada pessoa</b><span class="so-pc">, domingo em rodízio e as horas dentro da nova lei (EC 141/2026)</span>.</p>
     <ul class="g-lim" aria-label="Limites da versão grátis"><li>1 semana</li><li>Até 10 pessoas</li><li>Sem nomes</li><li>Cópia no seu e-mail</li></ul>
-    <img class="g-masc" src="/img/mascote.svg" width="150" height="177" alt="Zé Folga, o mascote da Sua Escala 5x2">
+    <img class="g-masc" src="/img/mascote.svg" width="150" height="177" alt="Escalinha, a mascote da Sua Escala 5x2">
   </div>`}
   <form id="gerador" class="g-card passo-1" novalidate data-site="${esc(SITE)}" data-pago="${pago('gerador', 'resultado')}" data-checkout="${esc(PLANOS.checkout.mensal)}?utm_source=blog&amp;utm_medium=teste-gratis&amp;utm_campaign=resultado" data-preco="${Planos.reais(PLANOS.mensal)}" data-app="${esc(APP_URL)}">
     <ol class="g-passos" aria-label="Etapas"><li class="on">Dias</li><li>Equipe</li><li>Horas</li></ol>

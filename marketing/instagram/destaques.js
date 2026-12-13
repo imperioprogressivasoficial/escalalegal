@@ -22,7 +22,7 @@ h1,h2,.t{font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-1.5px}
 
 const marca = (n, tot, claro) => `<div class="marca"><img src="${IMG}icone-512.png" alt=""><span>Sua Escala 5x2</span></div><div class="num">${n} de ${tot}</div>`;
 
-// capa do destaque: título grande + o Zé
+// capa do destaque: título grande + a Escalinha
 function capa({ titulo, sub }, n, tot) {
   return `${base('#1351b4', '#fff')}<style>
 .w{position:absolute;left:80px;right:80px;top:420px}
