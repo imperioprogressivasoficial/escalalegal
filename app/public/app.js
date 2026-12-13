@@ -1703,7 +1703,7 @@ $('#formAdd').onsubmit = async e => {
   try {
     const [novo] = await api(`/api/equipes/${atual.id}/funcionarios`, {method: 'POST', body: [{nome, cargo: ''}]});
     $('#addNome').value = ''; funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
-    toast(`${nomeCurto(nome)} entrou na equipe. Aparece na escala a partir de ${br(soma(segundaDe(hojeIso()), 7))}. Para incluir já nesta semana, abra a escala e toque em "Refazer esta semana".`, async () => {
+    toast(`${nomeCurto(nome)} entrou na equipe. Aparece na escala a partir de ${br(soma(segundaDe(hojeIso()), 7))}. Para incluir já nesta semana, abra a escala: o aviso azul do topo tem o botão "Refazer semana".`, async () => {
       await api(`/api/funcionarios/${novo.id}`, {method: 'DELETE'}); funcs = funcs.filter(x => x.id !== novo.id); semana = null; telaPessoas();
     });
   } catch (err) { toast(err.message); }
@@ -1808,7 +1808,7 @@ function folhaFunc(f) {
         let ok = false;
         try { const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 42)}}); ok = !!r.refeito; } catch {}
         semana = null; semsMes = null;
-        avisos.push(`${ok ? 'A folga nova já está na escala a partir da semana que vem.' : 'A folga nova entra nas próximas semanas.'} Esta semana continua igual: para mudar ela também, abra a Escala e toque em Refazer semana.`);
+        avisos.push(`${ok ? 'A folga nova já está na escala a partir da semana que vem.' : 'A folga nova entra nas próximas semanas.'} Esta semana continua igual: para mudar ela também, abra a Escala, toque no nome da pessoa e troque a folga.`);
       }
       if (avisos.length) toast(avisos.join(' '), setorNovo !== setorAntes ? async () => {
         await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorAntes}}); await carregaSetores(); semana = null; funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();

@@ -309,6 +309,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
       'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    // folga fixa nova é a decisão mais recente do dono: as trocas à mão dessa pessoa nas semanas que vêm saem,
+    // senão o refazer reaplica a troca antiga (ex.: domingo de trabalho) por cima da folga fixa nova
+    if ('folga_fixa' in b && [...f.folga_fixa].sort().join() !== [...fixaAtual].sort().join()) {
+      const h = hojeBR(), prox = somaDias(h, 7 - ((new Date(h + 'T12:00:00Z').getUTCDay() + 6) % 7));
+      await q(`update escalas set overrides = coalesce((select jsonb_agg(o) from jsonb_array_elements(overrides) o
+          where not ((o->>'fid')::int = $1 and o->>'data' >= $2)), '[]'::jsonb)
+        where equipe_id = $3 and exists (select 1 from jsonb_array_elements(overrides) o where (o->>'fid')::int = $1 and o->>'data' >= $2)`,
+        [rows[0].id, prox, rows[0].equipe_id]);
+    }
     // por último / nome novo: a ordem das escalas já salvas acompanha (só troca a posição das linhas, as folgas não mudam)
     if (('por_ultimo' in b && !!b.por_ultimo !== porUltimoAntes) || f.nome !== nomeAntes) await reordenarEscalas(rows[0].equipe_id);
     auditar(req, `Editou o cadastro de ${f.nome}`);

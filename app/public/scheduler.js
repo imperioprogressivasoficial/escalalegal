@@ -303,6 +303,8 @@
           ajustes.push({ semana: s, funcionario: f, nome: funcionarios[f].nome, dia: 6, no_lugar_de: sai,
             texto: `Semana ${s + 1}: ${funcionarios[f].nome} folga no domingo (lei) no lugar de ${sai.map(d => DIAS[d]).join(' e ')}.` });
         }
+        // cabe menos folga que dias fixos (semana 6x1, ausência): o domingo fixo vem primeiro (repouso preferencialmente no domingo)
+        if (fixos.length > falta && fixos.includes(6)) fixos = [6, ...fixos.filter(d => d !== 6)];
         fixos.slice(0, falta).forEach(d => { folgaEm(f, d); falta--; });
         if (falta <= 0) continue;
         const pref = (funcionarios[f].pref || []).filter(d => abertos[d]);
