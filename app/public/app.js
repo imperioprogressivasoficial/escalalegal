@@ -59,11 +59,18 @@ const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" a
     pop.querySelector('a')?.addEventListener('click', () => fecha());
     pop.querySelector('[data-iicat]')?.addEventListener('click', ev => { const c = ev.currentTarget.dataset.iicat; fecha(); window.abrirSuporte ? window.abrirSuporte({categoria: c}) : (location.hash = 'ajuda/' + c); });
     document.body.appendChild(pop); dono = b; b.setAttribute('aria-expanded', 'true');
-    const r = b.getBoundingClientRect(), w = Math.min(300, innerWidth - 24);
+    // mini pop-up colado no i: à direita se couber, senão à esquerda, senão embaixo
+    const r = b.getBoundingClientRect(), w = Math.min(230, innerWidth - 16);
     pop.style.width = w + 'px';
-    const left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12));
-    const h = pop.offsetHeight, top = r.bottom + 8 + h > innerHeight - 8 ? r.top - h - 8 : r.bottom + 8;
-    pop.style.left = left + 'px'; pop.style.top = Math.max(8, top) + 'px';
+    const h = pop.offsetHeight, meio = r.top + r.height / 2;
+    let left, top, lado;
+    if (r.right + 8 + w <= innerWidth - 8) { lado = 'dir'; left = r.right + 8; top = meio - 18; }
+    else if (r.left - 8 - w >= 8) { lado = 'esq'; left = r.left - 8 - w; top = meio - 18; }
+    else { lado = 'baixo'; left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)); top = r.bottom + 8; }
+    if (top + h > innerHeight - 8) top = Math.max(8, innerHeight - 8 - h);
+    top = Math.max(8, top);
+    pop.dataset.lado = lado; pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    pop.style.setProperty('--seta', lado === 'baixo' ? (r.left + r.width / 2 - left) + 'px' : (meio - top) + 'px');
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop) { const b = dono; fecha(); b?.focus(); } });
   addEventListener('scroll', () => pop && fecha(), true); addEventListener('hashchange', fecha);
