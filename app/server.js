@@ -58,6 +58,9 @@ app.use(seg.confereOrigem);
 // blog + gerador grátis (só responde no Host do blog; o resto segue para o app)
 const blog = require('./blog')({ APP_URL, BLOG_URL, BLOG_HOST, PRODUCAO, seg, q });
 app.use(blog.rotas);
+// o mesmo gerador do blog, para o teste grátis da tela de entrada do app (public/teste.js)
+const JS_GERADOR = require('fs').readFileSync(require('path').join(__dirname, 'blog', 'gerador.js'), 'utf8');
+app.get('/gerador.js', (_req, res) => res.type('application/javascript').set('Cache-Control', PRODUCAO ? 'public, max-age=600' : 'no-store').send(JS_GERADOR));
 // endereço antigo (ou www): páginas vão para o domínio principal. API e webhook seguem funcionando onde chegarem.
 // O host do blog nunca é redirecionado.
 app.use((req, res, next) => {
@@ -560,7 +563,7 @@ app.post('/api/webhook/pagamento', express.urlencoded({ extended: true, limit: '
 // ---------- leads (formulário da página de vendas) ----------
 app.post('/api/leads', seg.soDaNossaPagina, limite(10), erro(async (req, res) => {
   const b = req.body || {};
-  if (b.origem === 'blog-gerador') return leadDoGerador(req, res, b);
+  if (b.origem === 'blog-gerador' || b.origem === 'app-teste') return leadDoGerador(req, res, b);
   const nome = limpa(b.nome), whatsapp = limpa(b.whatsapp, 20).replace(/\D/g, '');
   if (!nome || whatsapp.length < 10) return res.status(400).json({ erro: 'Informe nome e WhatsApp com DDD.' });
   const utm = b.utm && typeof b.utm === 'object' && !Array.isArray(b.utm)
@@ -571,8 +574,9 @@ app.post('/api/leads', seg.soDaNossaPagina, limite(10), erro(async (req, res) =>
   res.json({ ok: true });
 }));
 
-// teste grátis do blog: nome, WhatsApp e e-mail antes de ver a escala, com autorização expressa (LGPD); a escala da semana vai por e-mail
+// teste grátis (blog-gerador = blog; app-teste = tela de entrada do app, utm.fonte android|web): nome, WhatsApp e e-mail antes de ver a escala, com autorização expressa (LGPD); a escala da semana vai por e-mail
 async function leadDoGerador(req, res, b) {
+  const origem = b.origem === 'app-teste' ? 'app-teste' : 'blog-gerador';
   const email = limpa(b.email, 160).toLowerCase();
   if (!emailValido(email)) return res.status(400).json({ erro: 'Informe um e-mail válido.' });
   const nome = limpa(b.nome, 80).replace(/[<>@:/]/g, '').trim(), whatsapp = limpa(b.whatsapp, 20).replace(/\D/g, '');
@@ -592,29 +596,30 @@ async function leadDoGerador(req, res, b) {
   const MAX = +process.env.TESTES_GRATIS_MAX || 5;
   const { rows: [uso] } = await q(`select count(*) filter (where email=$1 or whatsapp=$2)::int pessoa,
       count(*) filter (where ip=$3 and criado_em > now() - interval '24 hours')::int ip
-    from leads where origem='blog-gerador' and (email=$1 or whatsapp=$2 or ip=$3)`, [email, whatsapp, req.ip]);
+    from leads where origem in ('blog-gerador','app-teste') and (email=$1 or whatsapp=$2 or ip=$3)`, [email, whatsapp, req.ip]);
   if (uso.pessoa >= MAX || uso.ip >= (+process.env.TESTES_GRATIS_MAX_IP || MAX * 3)) return res.status(429).json({ limite: true, max: MAX, erro: `Você já usou os ${MAX} testes grátis.` });
   await q(`insert into leads (nome, empresa, whatsapp, email, setor, funcionarios, utm, ip, ref, origem, consentimento_em, novidades, escala)
-    values ($1,'',$10,$2,$3,$4,$5,$6,$7,'blog-gerador',now(),$8,$9)`,
-    [nome, email, limpa(b.setor, 40), linhas.length, utm, req.ip, codigoInd('ind_' + limpa(b.ref, 20)), novidades, { inicio, linhas }, whatsapp]);
+    values ($1,'',$10,$2,$3,$4,$5,$6,$7,$11,now(),$8,$9)`,
+    [nome, email, limpa(b.setor, 40), linhas.length, utm, req.ip, codigoInd('ind_' + limpa(b.ref, 20)), novidades, { inicio, linhas }, whatsapp, origem]);
   // no máximo 3 escalas por dia para o mesmo e-mail (o formulário é aberto: não pode virar jeito de encher a caixa de alguém)
   const { rows: [ja] } = await q("select count(*)::int n from emails where para=$1 and criado_em > now() - interval '24 hours'", [email]);
   if (linhas.length && inicio && ja.n < 3) {
     const D = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], br = d => d.slice(8) + '/' + d.slice(5, 7);
     const fim = new Date(inicio + 'T12:00:00Z'); fim.setUTCDate(fim.getUTCDate() + 6);
-    const site = `${APP_URL}/?utm_source=blog&utm_medium=email&utm_campaign=gerador#preco`;
+    const doApp = origem === 'app-teste', android = doApp && utm.fonte === 'android';
+    const site = doApp ? `${APP_URL}/?utm_source=${android ? 'app-android' : 'app'}&utm_medium=email&utm_campaign=teste-app` : `${APP_URL}/?utm_source=blog&utm_medium=email&utm_campaign=gerador#preco`;
     await fila.enfileirar(email, `Sua escala 5x2 da semana de ${br(inicio)}`, modelo({
       titulo: `Escala 5x2 da semana de ${br(inicio)} a ${br(fim.toISOString().slice(0, 10))}`,
       paragrafos: [
         ...linhas.map(l => { const f = [...l.dias].map((c, i) => c === 'F' ? D[i] : '').filter(Boolean); return `${l.nome}: folga ${f.join(' e ') || '—'}`; }),
-        'Feita no gerador grátis do blog Sua Escala 5x2: 1 semana, sem nomes. Confira com o seu contador.',
+        `Feita no teste grátis ${doApp ? 'do app' : 'do blog'} Sua Escala 5x2: 1 semana, sem nomes. Confira com o seu contador.`,
         'Quer o mês inteiro, com os nomes, faltas, férias, envio pelo WhatsApp e acesso do contador? A Sua Escala 5x2 completa faz tudo isso.',
       ],
       botao: 'Conhecer a versão completa', link: site,
       rodape: 'Você recebeu este e-mail porque pediu a escala no gerador grátis.' + (novidades ? '' : ' Não vamos mandar outros e-mails sem a sua autorização.'),
     }));
   }
-  enviar(N8N_WEBHOOK_URL, { evento: 'lead', origem: 'blog-gerador', nome, whatsapp, email, novidades });
+  enviar(N8N_WEBHOOK_URL, { evento: 'lead', origem, fonte: utm.fonte || '', nome, whatsapp, email, novidades });
   res.json({ ok: true });
 }
 
@@ -729,10 +734,11 @@ app.get('/api/admin/resumo', admin, erro(async (_req, res) => {
 // leads: teste grátis do blog e formulário da página de vendas
 app.get('/api/admin/leads', admin, erro(async (_req, res) => {
   const { rows } = await q(`select l.id, l.criado_em, l.nome, l.empresa, l.whatsapp, l.email, l.setor, l.funcionarios, coalesce(l.origem,'pagina') origem,
+      case when l.origem='app-teste' then 'app-' || coalesce(nullif(l.utm->>'fonte',''),'web') else coalesce(l.origem,'pagina') end fonte,
       l.novidades, l.consentimento_em is not null consentiu, l.utm, l.escala,
       exists(select 1 from usuarios u where lower(u.email)=lower(l.email) and l.email<>'' and u.acesso_liberado) comprou
     from leads l order by l.id desc limit 500`);
-  const { rows: [t] } = await q(`select count(*)::int total, count(*) filter (where origem='blog-gerador')::int gerador,
+  const { rows: [t] } = await q(`select count(*)::int total, count(*) filter (where origem in ('blog-gerador','app-teste'))::int gerador,
       count(*) filter (where criado_em > now() - interval '24 hours')::int hoje, count(*) filter (where criado_em > now() - interval '7 days')::int semana from leads`);
   res.json({ ...t, leads: rows });
 }));

@@ -5,7 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!-- sem zoom com os dedos (pinça) nem com toque duplo: no Safari, no Chrome e no app da tela inicial -->
 <style>html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}body{touch-action:pan-x pan-y}
-@media(max-width:860px){input,select,textarea{font-size:16px!important}}</style>
+@media(max-width:860px){input,select,textarea{font-size:16px!important}}
+/* teste grátis na tela de entrada (teste.js) */
+.ent-teste{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin-top:22px;padding:14px;border:2px solid var(--azul);border-radius:14px;background:var(--sup);color:var(--azul-tx);font:inherit;cursor:pointer;min-height:44px}
+.ent-teste b{color:var(--texto);font-size:.92rem}.ent-teste span{font-weight:800}
+.ent-teste+.ent-comprar{margin-top:10px}
+.tg h2{margin:2px 0 4px}.tg-passo{font-size:.8rem;font-weight:700;color:var(--mut);margin:0}
+.tg-rot{font-weight:700;margin:16px 0 6px}
+.tg-dias{display:flex;gap:6px;flex-wrap:wrap}
+.tg-dia{min-width:44px;min-height:40px;border:1px solid var(--linha);border-radius:10px;background:var(--sup);color:var(--texto);font-weight:700;cursor:pointer}
+.tg-dia.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.tg-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--linha)}
+.tg-linha small{display:block;color:var(--mut);font-weight:400;font-size:.78rem}
+.tg-cont{display:flex;align-items:center;gap:10px}.tg-cont b{min-width:20px;text-align:center}
+.tg-cont button{width:40px;height:40px;border-radius:50%;border:1px solid var(--linha);background:var(--sup);color:var(--azul-tx);font-size:1.2rem;font-weight:800;cursor:pointer}
+.tg-total{margin:10px 0 0;font-weight:700;color:var(--mut);font-size:.9rem}
+.tg-pe{margin-top:18px}
+.tg-ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.88rem;margin-top:14px}.tg-ok input{width:20px;height:20px;flex:0 0 auto;margin-top:2px}
+.tg-certo,.tg-alerta{padding:10px 12px;border-radius:10px;font-weight:700;font-size:.9rem;margin:10px 0}
+.tg-certo{background:var(--verde-claro);color:var(--verde-esc-tx)}.tg-alerta{background:var(--amarelo-claro);color:var(--amarelo-tx)}
+.tg-tab{overflow-x:auto;margin:0 -4px}
+.tg-tab table{border-collapse:separate;border-spacing:3px;width:100%;font-size:.85rem}
+.tg-tab th{font-weight:700;text-align:left;white-space:nowrap;padding:2px 4px}.tg-tab thead th{text-align:center}.tg-tab thead small{display:block;font-weight:400;color:var(--mut);font-size:.72rem}
+.tg-tab td{text-align:center;border-radius:6px;padding:7px 0;font-weight:800;min-width:30px}
+.tg-tab td.t,.tg-leg .t{background:var(--azul);color:#fff}.tg-tab td.f,.tg-leg .f{background:var(--amarelo);color:#3d2f00}
+.tg-pres td{background:none;color:var(--mut);font-weight:700}
+.tg-leg{font-size:.82rem;color:var(--mut)}.tg-leg span{display:inline-block;width:20px;text-align:center;border-radius:5px;font-weight:800;margin:0 2px 0 8px}
+.tg-fim{margin:14px 0 12px;line-height:1.45}
+.tg-mini{text-align:center;color:var(--mut);font-size:.82rem;margin:6px 0 0}
+</style>
 <script src="/sem-zoom.js?v=1"></script>
 <meta name="theme-color" content="#071d41">
 <script>(function(){var a=false;try{if(/[?&]origem=android\b/.test(location.search)||document.referrer.indexOf('android-app://')===0)localStorage.setItem('appAndroid','1');a=localStorage.getItem('appAndroid')==='1'}catch(e){a=/[?&]origem=android\b/.test(location.search)}window.APP_ANDROID=a;if(a)document.documentElement.classList.add('app-android')})()</script>
@@ -2272,6 +2300,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
       <button class="btn cheio" style="margin-top:20px" id="btnEntrar">Entrar</button>
       <p class="erro" id="erroEntrada" role="alert"></p>
       <p class="so-login" style="text-align:center"><button type="button" class="link" id="btnEsqueci">Esqueci minha senha</button></p>
+      <button type="button" class="ent-teste so-login" id="btnTesteGratis"><b>Ainda não é cliente?</b><span>Monte uma semana de escala grátis ›</span></button>
       <div class="ent-comprar so-login"><span>Ainda não comprou?</span><a href="/">Conheça a Sua Escala 5x2 ›</a></div>
       <p class="so-login ent-pe"><button type="button" class="link" id="btnSouContador">Sou contador</button> · <a class="link" href="/ajuda">Ajuda e a nova lei</a></p>
       <p class="so-cad hide ent-pe"><button type="button" class="link" id="btnVoltaLogin">‹ Já tenho conta: entrar</button></p>
@@ -2610,6 +2639,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/app.js?v=89"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=1"></script>
+<script src="/teste.js?v=1"></script>
 <script src="/suporte.js?v=11" defer></script>
 </body>
 </html>
