@@ -16,6 +16,9 @@ const TIPOS = [
 const CURTO = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX'};
 // No Mês cada dia mostra a palavra inteira dentro da barrinha, nunca só a cor ou a letra.
 const PALAVRA_MES = {T: 'Trabalha', F: 'Folga', V: 'Férias', M: 'Atestado', X: 'Falta', L: 'Afastado', E: 'Folga extra'};
+// "Resumido": a sigla (T, F, FÉ...), para caber o mês inteiro numa tela só. Escolha salva no aparelho (mes:curto).
+const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX'};
+let mesSigla = false; // lido junto com esc:vista, depois que ler() existe
 const PAPEL = {dono: 'Dono', gestor: 'Gerente', contador: 'Contador'};
 const PORTES = {mei: ['MEI', 'até 1 funcionário'], me: ['Microempresa', 'ME'], epp: ['Pequena empresa', 'EPP'], media: ['Média ou grande', ''], nao_sei: ['Não sei', 'vejo depois']};
 const SEG_ORDEM = ['mercado', 'farmacia', 'varejo', 'restaurante', 'padaria', 'salao', 'clinica', 'academia', 'posto', 'escritorio', 'seguranca', 'outro'];
@@ -328,6 +331,7 @@ let rotaAtual = '';
 let mesTodas = ler('mes:todas') === '1'; // mês: quadro de todas as unidades juntas
 // modo de ver a escala dentro de Dia/Semana/Mês: quadro (padrão), por colaborador ou agenda
 let vistaEsc = ['quadro', 'pessoa', 'agenda'].includes(ler('esc:vista')) ? ler('esc:vista') : 'quadro';
+mesSigla = ler('mes:curto') === '1';
 async function rota() {
   if (!conta) return;
   let h = location.hash.slice(1) || '';
@@ -987,8 +991,10 @@ function htmlAvaliador() {
     <ul>${itens.map(i => `<li><b>${esc(i.titulo)}</b><span>${esc(i.texto)}</span></li>`).join('')}</ul>
     <div class="av-acoes"><button class="btn" data-ir="funcionamento" data-foco="cfDias">Ajustar mínimo por dia</button><button class="btn sec" data-ir="colaboradores" data-foco="addNome">Adicionar colaborador</button></div></div>`;
 }
-$('#semAnt').onclick = () => { recem = false; semData = soma(semData, modoEsc === 'mes' ? -28 : -7); diaSel = null; telaEscala(); };
-$('#semProx').onclick = () => { recem = false; semData = soma(semData, modoEsc === 'mes' ? 28 : 7); diaSel = null; telaEscala(); };
+// no Mês, anda um mês de calendário: vai para a semana do dia 1 do mês anterior/seguinte
+const outroMes = d => { const {ano, mes} = mesDoPeriodo(); return segundaDe(new Date(Date.UTC(ano, mes - 1 + d, 1)).toISOString().slice(0, 10)); };
+$('#semAnt').onclick = () => { recem = false; semData = modoEsc === 'mes' ? outroMes(-1) : soma(semData, -7); diaSel = null; telaEscala(); };
+$('#semProx').onclick = () => { recem = false; semData = modoEsc === 'mes' ? outroMes(1) : soma(semData, 7); diaSel = null; telaEscala(); };
 function tituloSemana(seg, dias = 6) {
   const fim = soma(seg, dias), a = new Date(seg + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
   return a.getMonth() === b.getMonth() ? `${a.getDate()} a ${b.getDate()} de ${MES[b.getMonth()]}` : `${a.getDate()} de ${MES[a.getMonth()].slice(0, 3)} a ${b.getDate()} de ${MES[b.getMonth()].slice(0, 3)}`;
@@ -1037,6 +1043,8 @@ async function telaEscala() {
     try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, atual: true}}); toast(x.refeito ? 'Semana refeita.' + (x.overrides ? ` ${plural(x.overrides, 'ajuste manual foi mantido', 'ajustes manuais foram mantidos')}.` : '') : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }
     catch (err) { toast(err.message); ev.target.disabled = false; }
   };
+  // no Mês, semana sem escala (já passou, antes da lei) não esconde o mês: o quadro mostra os dias que têm escala
+  if (!r.escala && modoEsc === 'mes' && !['sem_pessoas', 'nao_pago'].includes(r.motivo)) return desenhaMes();
   if (!r.escala) {
     const m = {
       sem_pessoas: `<div class="vazio"><img src="/img/mascote.svg" alt=""><h2>Cadastre os colaboradores</h2><p>Com os colaboradores cadastrados, a escala é gerada na hora.</p>${podeEditar() ? '<button class="btn" data-ir="colaboradores">Cadastrar colaboradores</button>' : ''}</div>`,
@@ -1069,9 +1077,8 @@ function gradeSemana(w, comToque = true) {
 // Mês: o mês com mais dias no período de 4 semanas a partir da semana aberta.
 // (Ex.: a semana de 30/11 cobre dezembro quase todo, então o quadro é dezembro.)
 function mesDoPeriodo() {
-  const cont = {};
-  for (let k = 0; k < 28; k++) { const c = soma(semData, k).slice(0, 7); cont[c] = (cont[c] || 0) + 1; }
-  const [ano, mes] = Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0].split('-').map(Number);
+  // o mês do domingo da semana aberta: a semana do dia 1 sempre cai no mês certo, para frente e para trás
+  const [ano, mes] = soma(semData, 6).slice(0, 7).split('-').map(Number);
   return {ano, mes};
 }
 // Semanas que cobrem o mês inteiro (até 6): da segunda da semana do dia 1 até o fim do mês.
@@ -1107,7 +1114,7 @@ function htmlQuadroMes(q, soCobertura) {
     <tbody>${q.funcs.map((f, fi) => `<tr><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}</span></td>${q.linhas[fi].map(c => {
       if (c === null) return '<td class="sem">–</td>';
       if (c === 'X') return '<td class="fc">–</td>';
-      return `<td class="${COD[c] ? 'A' : c}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${PALAVRA_MES[c] || ''}</span></td>`;
+      return `<td class="${COD[c] ? 'A' : c}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(mesSigla ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
     }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? '<td>–</td>' : d.ferFechado ? '<td title="Feriado: unidade fechada">–</td>'
       : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div>
@@ -1127,7 +1134,9 @@ async function desenhaMes() {
   // cores sólidas do quadro (as da empresa, se escolheu; senão azul e verde)
   const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
   const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
-  const LEG_MES = LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra');
+  const LEG_MES = mesSigla ? LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`)
+    : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra');
+  const jeito = `<div class="setor-chips mes-jeito" role="group" aria-label="Como mostrar cada dia"><span>Mostrar</span><button type="button" data-mes-curto="0" class="${mesSigla ? '' : 'on'}" aria-pressed="${!mesSigla}">Palavra inteira</button><button type="button" data-mes-curto="1" class="${mesSigla ? 'on' : ''}" aria-pressed="${mesSigla}">Resumido (T, F)</button></div>`;
   const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
   const ed = podeEditar();
   const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Enviar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
@@ -1139,11 +1148,11 @@ async function desenhaMes() {
       unidades.push({id: u.id, nome: u.nome, sems: ss, q: !ss.length ? null : u.id === atual.id ? q : quadroMes(ss, ano, mes, ctxU(u))});
     }
     mesTodasDados = unidades.filter(u => u.q);
-    corpo = unidades.map(u => `<div class="cartao tab-sem cores-mes" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
+    corpo = jeito + unidades.map(u => `<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
   } else if (!q) {
     corpo = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>' + (ed ? botoes : '');
   } else {
-    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `<div class="cartao tab-sem cores-mes" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
+    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `${jeito}<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
     corpo = `${chipsSetor()}${vistaMes}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   }
   $('#escCorpo').innerHTML = troca + corpo;
@@ -1151,6 +1160,7 @@ async function desenhaMes() {
     const r = t.closest('.rolagem'), alvo = t.querySelector('th.hoje') || t.querySelector('th.com');
     if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 4);
   });
+  $$('[data-mes-curto]').forEach(b => b.onclick = () => { mesSigla = b.dataset.mesCurto === '1'; gravar('mes:curto', mesSigla ? '1' : ''); desenhaMes(); });
   $$('[data-mes-todas]').forEach(b => b.onclick = () => { mesTodas = b.dataset.mesTodas === '1'; gravar('mes:todas', mesTodas ? '1' : ''); desenhaMes(); });
   const bx = $('#btnExportar');
   if (bx) bx.onclick = async () => {
