@@ -4,7 +4,7 @@
 // GET    /api/equipes/:id/setores          lista (com quantos colaboradores em cada)
 // POST   /api/equipes/:id/setores          { nome, minimo? } ou { setores: [{ nome, minimo?, cargo? }] }
 // (o quiz manda os setores junto no /api/onboarding: um por função, já com quem tem o cargo)
-// PUT    /api/setores/:sid                 { nome?, minimo?, ordem?, funcionamento?: [7] 1/0 (dias que o setor abre) }
+// PUT    /api/setores/:sid                 { nome?, minimo?, ordem?, funcionamento?: [7] 1/0 (dias que o setor abre), horas_dia?: 1..24 | null (= da unidade) }
 // DELETE /api/setores/:sid                 os colaboradores ficam sem setor
 // PUT    /api/funcionarios/:fid/setor      { setor_id | null }
 const fs = require('fs');
@@ -85,7 +85,9 @@ module.exports = function setores({ app, q, erro, L, LE, minhaEquipe, auditar })
     const ordem = Number.isInteger(b.ordem) ? b.ordem : s.ordem;
     const func = b.funcionamento === undefined ? s.funcionamento : funcionamentoValido(b.funcionamento);
     if (func && !func.some(x => x)) return res.status(400).json({ erro: 'O setor precisa abrir pelo menos um dia.' });
-    const { rows: [n] } = await q('update setores set nome=$1, minimo=$2, ordem=$3, funcionamento=$4 where id=$5 returning *', [nome, minimo && JSON.stringify(minimo), ordem, func && JSON.stringify(func), s.id]);
+    const horas = b.horas_dia === undefined ? s.horas_dia : (b.horas_dia === null || b.horas_dia === '' ? null : Math.round(Math.max(1, Math.min(24, +String(b.horas_dia).replace(',', '.') || 0)) * 100) / 100);
+    if (horas !== null && horas !== undefined && !Number.isFinite(+horas)) return res.status(400).json({ erro: 'Horas por dia inválidas.' });
+    const { rows: [n] } = await q('update setores set nome=$1, minimo=$2, ordem=$3, funcionamento=$4, horas_dia=$5 where id=$6 returning *', [nome, minimo && JSON.stringify(minimo), ordem, func && JSON.stringify(func), horas ?? null, s.id]);
     auditar(req, `Alterou o setor ${nome} (${s.equipe})`);
     res.json(n);
   }));

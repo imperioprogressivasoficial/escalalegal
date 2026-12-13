@@ -165,7 +165,7 @@ function resumoPeriodo(sems) {
   // análise da lei nas semanas seguidas com a mesma equipe
   const ids = w => w.funcionarios.map(f => f.id).join(',');
   const mesma = []; for (const w of sems) { if (mesma.length && ids(w) !== ids(mesma[0])) break; mesma.push(w); }
-  const a = mesma.length ? Escala.analisar({inicio: mesma[0].inicio, semanas: mesma.length, funcionarios: mesma[0].funcionarios, abertos: mesma[0].abertos, minimo: mesma[0].minimo, dados: mesma.map(w => w.linhas)}, opcoesAnalise(atual)) : null;
+  const a = mesma.length ? Escala.analisar({inicio: mesma[0].inicio, semanas: mesma.length, funcionarios: mesma[0].funcionarios, abertos: mesma[0].abertos, minimo: mesma[0].minimo, dados: mesma.map(w => w.linhas)}, opcoesAnalise(atual, mesma[0].funcionarios)) : null;
   const s = seg(atual.setor), ds = Escala.domingoSemanasDe(atual.setor), lim = Escala.limiteSemanal(sems[0].inicio);
   const h = +atual.horas_dia || 8;
   const regras = [

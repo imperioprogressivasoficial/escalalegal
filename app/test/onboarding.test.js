@@ -50,4 +50,11 @@ test('quiz: hospital com 12x36, feriado aberto e quem folga no feriado', { skip:
   const up = await chama(`/api/equipes/${r.json.equipe.id}`, { method: 'PUT', cookie: c, body: { ...eq, feriados_config: { ...eq.feriados_config, padrao: 'fecha' } } });
   assert.equal(up.status, 200, JSON.stringify(up.json));
   assert.equal(up.json.feriados_config.padrao, 'fecha');
+
+  // horas por setor: grava, aceita vírgula e volta para a da unidade com vazio
+  const st = (await chama(`/api/equipes/${r.json.equipe.id}/setores`, { method: 'POST', cookie: c, body: { nome: 'Recepção Hospital' } })).json;
+  const h1 = await chama(`/api/setores/${st.id}`, { method: 'PUT', cookie: c, body: { horas_dia: '8,4' } });
+  assert.equal(+h1.json.horas_dia, 8.4, JSON.stringify(h1.json));
+  const h2 = await chama(`/api/setores/${st.id}`, { method: 'PUT', cookie: c, body: { horas_dia: '' } });
+  assert.equal(h2.json.horas_dia, null);
 });

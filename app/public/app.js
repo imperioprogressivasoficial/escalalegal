@@ -30,7 +30,8 @@ const II_TEXTO = {
   folgaFixa: 'O dia que a pessoa sempre folga, se vocês combinaram. O app monta a outra folga em volta. Mudar aqui refaz a escala a partir da semana que vem.',
   ultimo: 'Coloca a pessoa no fim da lista da escala, por exemplo o gerente.',
   competencia: 'Competência é o mês de referência da folha. Fechar congela os números do mês e avisa a contabilidade. Só o dono reabre.',
-  horasDia: 'Quantas horas cada pessoa trabalha por dia nesta unidade. O app confere com o limite da semana: 42h a partir de 16/12/2026 (8h24 por dia em 5 dias). Quem faz plantão de 12h fica na jornada 12x36, no cadastro da pessoa.',
+  horasSetor: 'Quantas horas cada pessoa deste setor trabalha por dia. Serve quando um setor tem jornada diferente do resto da unidade (ex.: recepção 8h24 e o resto em plantão). Em branco, vale o que está em Funcionamento.',
+  horasDia: 'Quantas horas cada pessoa trabalha por dia nesta unidade. Se um setor tem outra jornada, mude no setor (Configurações → Setores). O app confere com o limite da semana: 42h a partir de 16/12/2026 (8h24 por dia em 5 dias). Quem faz plantão de 12h fica na jornada 12x36, no cadastro da pessoa.',
   minimoDia: 'Marque os dias em que a unidade abre e quantas pessoas precisam estar trabalhando em cada um. O app distribui as folgas sem deixar o dia abaixo desse número.',
   enviar: 'Manda a escala pronta para a equipe: imagem no WhatsApp, PDF, planilha ou o link da equipe, que cada um abre no celular sem login. A Escala individual manda só a agenda de uma pessoa.',
   ciencia: 'Cada colaborador abre o link da escala e toca em "Li e estou ciente". Se a escala dele mudar, ele precisa confirmar de novo. Os pedidos de troca de folga chegam aqui para você aprovar ou recusar.',
@@ -43,7 +44,7 @@ const II_TEXTO = {
 // para cada izinho: [aula (#aula/...), categoria da Central de ajuda]
 const II_LINK = { fx: ['folgas', 'colaboradores'], fb: ['folgas', 'banco'], minimo: [null, 'escala'], saldoAntes: ['banco', 'banco'], noMes: ['banco', 'banco'], saldo: ['banco', 'banco'],
   prazo: ['banco', 'banco'], feriadoAbre: ['4', 'escala'], descontar: ['folgas', 'banco'], jornada: [null, 'colaboradores'], folgaFixa: ['folgas', 'colaboradores'], ultimo: [null, 'colaboradores'],
-  competencia: [null, 'fechamento'], horasDia: ['virada', 'escala'], minimoDia: [null, 'escala'], enviar: [null, 'publicar'], ciencia: [null, 'publicar'], fds: ['folgas', 'colaboradores'],
+  competencia: [null, 'fechamento'], horasDia: ['virada', 'escala'], horasSetor: [null, 'escala'], minimoDia: [null, 'escala'], enviar: [null, 'publicar'], ciencia: [null, 'publicar'], fds: ['folgas', 'colaboradores'],
   preferencia: ['folgas', 'colaboradores'], contabilidade: [null, 'fechamento'], diasSemana: [null, 'colaboradores'], feriadoPessoa: ['4', 'escala'] };
 const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" aria-label="O que é isso?" aria-expanded="false">i</button>` : '';
 (function ligaII() {
@@ -280,7 +281,7 @@ function telaSetores() {
     <p class="sub">Divida ${esc(atual.nome)} em setores, como açougue ou frente de caixa. Cada setor tem o próprio mínimo por dia, e a escala garante esse número.</p>
     ${ed ? `<form class="add-pessoa" id="formSetor"><input id="setNome" placeholder="Nome do setor. Ex.: Açougue" maxlength="60" autocomplete="off"><button class="btn">Adicionar</button></form>
       ${sugest.length ? `<p class="setor-sug">Sugestões: ${sugest.map(n => `<button type="button" class="chip-sug" data-sug="${esc(n)}">+ ${esc(n)}</button>`).join('')}</p>` : ''}` : ''}
-    <ul class="lista-p">${setoresU.length ? setoresU.map(s => `<li data-sid="${s.id}"><div><b>${esc(s.nome)}</b><small>${plural(s.pessoas || 0, 'colaborador', 'colaboradores')} · ${minSetor(s) ? `pelo menos ${minSetor(s)} por dia` : 'sem mínimo'}${Array.isArray(s.funcionamento) && s.funcionamento.some((a, d) => !a && atual.abertos[d]) ? ' · fecha ' + DIAS.filter((_, d) => !s.funcionamento[d] && atual.abertos[d]).join(', ') : ''}</small></div>${ed ? '<span class="seta">›</span>' : ''}</li>`).join('')
+    <ul class="lista-p">${setoresU.length ? setoresU.map(s => `<li data-sid="${s.id}"><div><b>${esc(s.nome)}</b><small>${plural(s.pessoas || 0, 'colaborador', 'colaboradores')} · ${minSetor(s) ? `pelo menos ${minSetor(s)} por dia` : 'sem mínimo'}${s.horas_dia != null ? ' · ' + Escala.hm(+s.horas_dia) + ' por dia' : ''}${Array.isArray(s.funcionamento) && s.funcionamento.some((a, d) => !a && atual.abertos[d]) ? ' · fecha ' + DIAS.filter((_, d) => !s.funcionamento[d] && atual.abertos[d]).join(', ') : ''}</small></div>${ed ? '<span class="seta">›</span>' : ''}</li>`).join('')
       : '<li class="lista-vazia"><b>Nenhum setor ainda</b><span class="dica">Sem setor, a escala vale para a unidade toda, como já é hoje.</span></li>'}</ul>
     ${setoresU.length ? '<p class="dica" style="margin-top:12px">Para colocar alguém em um setor, toque no colaborador em Colaboradores.</p><button class="btn sec cheio" data-ir="colaboradores" style="margin-top:8px">Ir para Colaboradores</button>' : ''}`;
   if (!ed) return;
@@ -299,6 +300,8 @@ function folhaSetor(s) {
     <label for="stNome">Nome do setor</label><input id="stNome" value="${esc(s.nome)}" maxlength="60">
     <label>Dias que o setor abre</label><div class="dias-chip" id="stDias"></div>
     <p class="dica" style="margin-top:4px">Ex.: laboratório que só abre de segunda a sábado. Quem é do setor folga nos dias em que ele fecha.</p>
+    <label for="stHoras">Horas de cada um por dia ${ii('horasSetor')}</label><input id="stHoras" type="number" inputmode="decimal" min="1" max="24" step="0.1" value="${s.horas_dia != null ? +s.horas_dia : ''}" placeholder="${+atual.horas_dia || 8} (as da unidade)">
+    <p class="dica" style="margin-top:4px">Em branco, vale o que está em Funcionamento (${Escala.hm(+atual.horas_dia || 8)}). Para 42h na semana em 5 dias, 8,4. Quem faz plantão 12x36 não depende disso: a jornada fica no cadastro da pessoa.</p>
     <label>Pelo menos quantos trabalhando por dia?</label>
     <div class="jn-dias"><button type="button" id="stMenos" aria-label="Menos um">−</button><output id="stVal"><b>${n}</b></output><button type="button" id="stMais" aria-label="Mais um">+</button></div>
     <p class="dica" id="stDica"></p>
@@ -316,7 +319,7 @@ function folhaSetor(s) {
   mostra();
   $('#stSalvar').onclick = async () => {
     if (!dias.some(x => x)) { $('#stErro').textContent = 'Marque pelo menos um dia.'; return; }
-    try { await api(`/api/setores/${s.id}`, {method: 'PUT', body: {nome: $('#stNome').value, minimo: atual.abertos.map(a => a ? n : 0), funcionamento: atual.abertos.map((a, d) => a ? dias[d] : 1)}}); fechaFolha();
+    try { await api(`/api/setores/${s.id}`, {method: 'PUT', body: {nome: $('#stNome').value, minimo: atual.abertos.map(a => a ? n : 0), funcionamento: atual.abertos.map((a, d) => a ? dias[d] : 1), horas_dia: $('#stHoras').value.trim().replace(',', '.') || null}}); fechaFolha();
       const antes = atual.abertos.map((a, d) => a && (!Array.isArray(s.funcionamento) || s.funcionamento[d]) ? 1 : 0).join();
       let msg = 'Salvo. As próximas semanas já seguem o setor.';
       if (antes !== dias.join() && total) { try { const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 34), atual: true}}); semsMes = null; msg = r.refeito ? 'Salvo. A escala foi refeita a partir desta semana com os dias do setor.' : (r.aviso || msg); } catch (e) { msg = e.message; } }
@@ -1068,14 +1071,16 @@ async function telaPlano() {
 }
 
 // ================= escala (tela principal) =================
-const opcoesAnalise = (eq, e) => ({horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: eq.criticas || [], domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha});
+// horas de cada um: as do setor da pessoa (Configurações → Setores), senão as da unidade
+const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id); return {horasPessoa: (fs || []).map(f => +st(f.setor_id)?.horas_dia || null), setorPessoa: (fs || []).map(f => st(f.setor_id)?.nome || null)}; };
+const opcoesAnalise = (eq, fs) => ({horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: eq.criticas || [], domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
 // sexo vem do cadastro atual (escalas antigas não guardavam) e os domingos seguidos de antes da semana entram na conta
 const comSexo = fs => fs.map(f => ({...f, sexo: f.sexo || funcs.find(x => x.id === f.id)?.sexo || null}));
 function domingosAntes(e, s) {
   return e.funcionarios.map((_, i) => { let c = 0; for (let k = s - 1; k >= 0 && e.abertos[6] && e.dados[k]?.[i]?.[6] === 'T'; k--) c++; return c; });
 }
 const fatiaSemana = () => { const e = semana.escala; return {...e, funcionarios: comSexo(e.funcionarios), inicio: semData, semanas: 1, dados: [semanaDados()]}; };
-const analiseSemana = () => Escala.analisar(fatiaSemana(), {...opcoesAnalise(atual), domingosAntes: domingosAntes(semana.escala, semana.semana)});
+const analiseSemana = () => { const f = fatiaSemana(); return Escala.analisar(f, {...opcoesAnalise(atual, f.funcionarios), domingosAntes: domingosAntes(semana.escala, semana.semana)}); };
 // avaliador: quando a escala não fecha, a conta em palavras simples e onde corrigir
 function htmlAvaliador() {
   if (!podeEditar()) return '';

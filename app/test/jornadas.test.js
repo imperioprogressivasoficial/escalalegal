@@ -103,3 +103,19 @@ test('negócio hospital: enfermagem já vem em 12x36', () => {
   assert.equal(E.SETORES.hospital.regimes['Técnico(a) de enfermagem'], '12x36');
   for (const k of ['hospital', 'hotel', 'industria', 'escola', 'logistica', 'callcenter']) assert.ok(E.SETORES[k], `falta o negócio ${k}`);
 });
+
+test('horas por setor: unidade em 12h, recepção 5x2 em 8h24 e enfermagem 12x36 não ficam "fora da lei"', () => {
+  const funcionarios = [
+    ...[0, 1].map(k => ({ nome: `Téc ${k}`, regime: '12x36', plantao: plantaoDe('12x36', k), setor_id: 1 })),
+    ...['Mayara', 'Silvana'].map(nome => ({ nome, setor_id: 2 })),
+  ];
+  const abertos = [1, 1, 1, 1, 1, 1, 1], minimo = Array(7).fill(1);
+  const { escala } = E.gerarEscala({ funcionarios, abertos, minimo, semanas: 1, inicio: INI });
+  const e = { inicio: INI, semanas: 1, funcionarios, abertos, minimo, dados: escala };
+  const sem = E.analisar(e, { horasDia: 12, ctx: {} });
+  assert.ok(sem.foraDaLei.some(t => /12h por dia/.test(t)), 'sem as horas do setor, a recepção herda as 12h da unidade');
+  const com = E.analisar(e, { horasDia: 12, ctx: {}, horasPessoa: [null, null, 8.4, 8.4], setorPessoa: ['Enfermagem', 'Enfermagem', 'Recepção Hospital', 'Recepção Hospital'] });
+  assert.deepEqual(com.foraDaLei, [], 'com 8h24 no setor da recepção, nada fora da lei');
+  const outro = E.analisar(e, { horasDia: 8, ctx: {}, horasPessoa: [null, null, 12, null], setorPessoa: [null, null, 'Recepção Hospital', null] });
+  assert.ok(outro.foraDaLei.some(t => t.includes('(Recepção Hospital)')), 'o aviso diz qual setor passou');
+});
