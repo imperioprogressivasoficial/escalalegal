@@ -1566,7 +1566,7 @@ async function telaBancoMes(mes) {
   $('#bhVoltar').onclick = () => sai(() => { bhVista = 'resumo'; telaBanco(); });
   const outro = k => { const d = new Date(Date.UTC(a, m - 1 + k, 1)); telaBancoMes(d.toISOString().slice(0, 7)); };
   $('#bhmAnt').onclick = () => outro(-1); $('#bhmProx').onclick = () => outro(1);
-  $('#bhmImp').onclick = () => { document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); };
+  $('#bhmImp').onclick = imprimeBanco;
   $('#bhmXls').onclick = () => {
     const V = pinta(), tipo = dias.map(tipoDia);
     const cab = ['Colaborador', 'Saldo de antes', ...dias.map(d => `${+d.slice(8)} ${ds(d)}`), 'No mês', 'Saldo'];
@@ -1595,6 +1595,11 @@ async function telaBancoMes(mes) {
 let bhSalvar = null;
 let bhModo = 'mes', bhTodas = false, bhAno = null;
 // Mês ou Ano; esta unidade ou todas (só com 2+ unidades)
+// banco de horas impresso deitado (paisagem), com a tabela ocupando a folha inteira
+function imprimeBanco() {
+  const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:6mm}'; document.head.appendChild(pg);
+  document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); pg.remove();
+}
 function bhControles() {
   return `<div class="bhm-vis"><div class="bhm-seg" role="group" aria-label="Ver por">${[['mes', 'Mês'], ['ano', 'Ano inteiro']].map(([k, t]) => `<button type="button" data-bmodo="${k}" aria-pressed="${bhModo === k}">${t}</button>`).join('')}</div>
     ${(equipes || []).length > 1 ? `<div class="bhm-seg" role="group" aria-label="Unidades"><button type="button" data-btodas="" aria-pressed="${!bhTodas}">${esc(atual.nome)}</button><button type="button" data-btodas="1" aria-pressed="${bhTodas}">Todas as unidades</button></div>` : ''}</div>`;
@@ -1655,7 +1660,7 @@ async function telaBancoVisao() {
   $('#bhVoltar').onclick = () => { bhVista = 'resumo'; telaBanco(); };
   const anda = k => { if (bhModo === 'ano') bhMes = `${+ano + k}-${bhMes.slice(5)}`; else { const d = new Date(Date.UTC(a, m - 1 + k, 1)); bhMes = d.toISOString().slice(0, 7); } telaBancoVisao(); };
   $('#bhmAnt').onclick = () => anda(-1); $('#bhmProx').onclick = () => anda(1);
-  $('#bhmImp').onclick = () => { document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); };
+  $('#bhmImp').onclick = imprimeBanco;
   $('#bhmXls').onclick = () => {
     const cab = bhModo === 'ano' ? ['Unidade', 'Colaborador', 'Antes de ' + ano, ...MC, 'Saldo'] : ['Unidade', 'Colaborador', 'Saldo de antes', ...dias.map(d => String(+d.slice(8))), 'No mês', 'Saldo'];
     const tipos = bhModo === 'ano' ? [] : ['', '', '', ...dias.map(tipoDia), '', ''];
