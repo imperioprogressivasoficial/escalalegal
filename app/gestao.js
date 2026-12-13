@@ -658,6 +658,69 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     await Promise.all(pessoas.map(async p => { p.horas_dia = await horasDoDia(p.id); }));
     res.json({ prazo, pessoas });
   }));
+  // ---------- planilha do mês do banco de horas (como a planilha que o cliente faz com o ponto) ----------
+  // Cada célula é um lançamento 'banco_horas' com obs 'Do ponto'; o saldo de antes é um lançamento 'Saldo inicial' no último dia do mês anterior.
+  // Os outros lançamentos (à mão, folga de compensação) entram no saldo mas não são editados aqui.
+  const DO_PONTO = 'Do ponto', SALDO_INI = 'Saldo inicial';
+
+  const fimMes = m => { const [a, mm] = m.split('-').map(Number); return new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10); };
+  app.get('/api/equipes/:id/banco/mes', L, minhaEquipe, erro(async (req, res) => {
+    const mes = mesValido(req.query.mes) || hojeBR().slice(0, 7), de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1);
+    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [req.equipe.id]);
+    const ids = fs.map(f => f.id);
+    const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas, obs from ocorrencias
+      where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [ids, ate]);
+    const pessoas = fs.map(f => {
+      const meus = ls.filter(l => l.fid === f.id), r4 = n => Math.round(n * 10000) / 10000;
+      const dias = {};
+      meus.filter(l => l.obs === DO_PONTO && l.data >= de).forEach(l => { dias[l.data] = r4((dias[l.data] || 0) + l.horas); });
+      const ini = meus.find(l => l.obs === SALDO_INI && l.data === antes);
+      return { id: f.id, nome: f.nome, cargo: f.cargo, dias,
+        anterior: r4(meus.filter(l => l.data < de).reduce((t, l) => t + l.horas, 0)),
+        // saldo inicial só se pode editar enquanto não há nada antes do mês além dele
+        inicial_editavel: !meus.some(l => l.data < de && !(l.obs === SALDO_INI && l.data === antes)), inicial: ini ? ini.horas : 0,
+        outros: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO).reduce((t, l) => t + l.horas, 0)) };
+    });
+    const { rows: [fx] } = await q('select 1 from fechamentos where conta_id=$1 and mes=$2', [req.conta.id, mes]);
+    res.json({ mes, de, ate, fechado: !!fx, pessoas });
+  }));
+  app.put('/api/equipes/:id/banco/mes', LE, minhaEquipe, limite(30), erro(async (req, res) => {
+    const b = req.body || {}, mes = mesValido(b.mes);
+    if (!mes) return res.status(400).json({ erro: 'Mês inválido.' });
+    const de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1);
+    if (await mesFechadoEntre(req.conta.id, de, ate)) return res.status(409).json({ erro: erroFechado(mes) });
+    const { rows: fs } = await q('select id, nome from funcionarios where equipe_id=$1 and ativo', [req.equipe.id]);
+    const ok = new Set(fs.map(f => f.id)), linhas = b.linhas && typeof b.linhas === 'object' ? b.linhas : {}, iniciais = b.iniciais && typeof b.iniciais === 'object' ? b.iniciais : {};
+    const num = v => { const n = Math.round(parseFloat(v) * 10000) / 10000; return Number.isFinite(n) && Math.abs(n) <= 999 ? n : null; };
+    const ins = [];
+    for (const [fid, dias] of Object.entries(linhas)) {
+      if (!ok.has(+fid) || !dias || typeof dias !== 'object') continue;
+      for (const [data, h] of Object.entries(dias)) {
+        if (!dataValida(data) || data < de || data > ate) continue;
+        const n = num(h); if (n === null) return res.status(400).json({ erro: `Horas inválidas em ${data.split('-').reverse().join('/')}.` });
+        if (n) ins.push([+fid, data, n, DO_PONTO]);
+      }
+    }
+    const fids = Object.keys(linhas).map(Number).filter(f => ok.has(f));
+    const iniFids = Object.keys(iniciais).map(Number).filter(f => ok.has(f));
+    // saldo inicial: só para quem não tem outro lançamento antes do mês
+    const { rows: comAntes } = await q(`select distinct funcionario_id fid from ocorrencias where funcionario_id = any($1) and tipo='banco_horas' and inicio < $2
+      and not (obs=$3 and inicio=$4::date)`, [iniFids, de, SALDO_INI, antes]);
+    const bloqueados = new Set(comAntes.map(r => r.fid));
+    for (const f of iniFids) { if (bloqueados.has(f)) continue; const n = num(iniciais[f]); if (n === null) return res.status(400).json({ erro: 'Saldo de antes inválido.' }); if (n) ins.push([f, antes, n, SALDO_INI]); }
+    const iniOk = iniFids.filter(f => !bloqueados.has(f));
+    if (iniOk.length && await mesFechadoEntre(req.conta.id, antes, antes)) return res.status(409).json({ erro: erroFechado(antes.slice(0, 7)) });
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      if (fids.length) await c.query(`delete from ocorrencias where funcionario_id = any($1) and tipo='banco_horas' and obs=$2 and inicio between $3 and $4`, [fids, DO_PONTO, de, ate]);
+      if (iniOk.length) await c.query(`delete from ocorrencias where funcionario_id = any($1) and tipo='banco_horas' and obs=$2 and inicio=$3`, [iniOk, SALDO_INI, antes]);
+      for (const [fid, data, h, obs] of ins) await c.query(`insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por) values ($1,'banco_horas',$2,$2,$3,$4,$5)`, [fid, data, h, obs, req.u.id]);
+      await c.query('commit');
+    } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+    auditar(req, `Salvou a planilha do banco de horas de ${mesBR(mes)} (${fids.length} colaboradores)`);
+    res.json({ ok: true, lancamentos: ins.length });
+  }));
   app.put('/api/empresa/banco', L, erro(async (req, res) => {
     if (req.conta.papel !== 'dono') return res.status(403).json({ erro: 'Só o dono da empresa muda o prazo do banco de horas.' });
     const prazo = +req.body?.prazo === 12 ? 12 : 6;

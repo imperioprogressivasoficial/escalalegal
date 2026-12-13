@@ -1441,6 +1441,61 @@ async function salvaOcorrencia(body, msg, elErro) {
 // ================= banco de horas =================
 const hBR = n => { const v = Math.round(Math.abs(+n || 0) * 60), h = Math.floor(v / 60), m = v % 60; return `${+n < 0 ? '−' : +n > 0 ? '+' : ''}${h}h${m ? String(m).padStart(2, '0') : ''}`; };
 let bhDados = null;
+// Planilha do mês: como a planilha que o cliente faz com o programa de ponto (uma linha por colaborador, um dia por coluna,
+// horas a mais ou a menos em HH:MM). Aceita colar do Excel/Planilhas (Ctrl+V espalha a linha e as linhas de baixo).
+let bhVista = 'resumo', bhMes = null;
+const hmBH = n => { if (!n) return ''; const v = Math.round(Math.abs(n) * 60); return `${n < 0 ? '-' : ''}${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+const leHora = t => { t = String(t || '').trim().replace('−', '-').replace(/\s/g, ''); if (!t) return 0;
+  let m = t.match(/^([+-]?)(\d{1,3}):(\d{1,2})$/); if (m && +m[3] < 60) return (m[1] === '-' ? -1 : 1) * (+m[2] + m[3] / 60);
+  m = t.match(/^([+-]?)(\d{1,3})(?:[.,](\d+))?h?$/); if (m) return (m[1] === '-' ? -1 : 1) * parseFloat(m[2] + '.' + (m[3] || 0));
+  return NaN; };
+async function telaBancoMes(mes) {
+  const el = $('#bhCorpo'), ed = podeEditar();
+  bhMes = mes || bhMes || hojeIso().slice(0, 7);
+  let r; try { r = await api(`/api/equipes/${atual.id}/banco/mes?mes=${bhMes}`); } catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
+  const [a, m] = bhMes.split('-').map(Number), n = new Date(a, m, 0).getDate(), dias = Array.from({length: n}, (_, i) => `${bhMes}-${String(i + 1).padStart(2, '0')}`);
+  const pode = ed && !r.fechado, nomeMes = MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1);
+  const ds = d => DIA_LONGO[(new Date(d + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
+  const tipoDia = d => Escala.feriado(d, ctxU()) ? 'fer' : new Date(d + 'T12:00:00').getDay() === 0 ? 'dom' : '';
+  el.innerHTML = `<div class="bh-topo"><button class="btn sec" id="bhVoltar">‹ Saldos</button>
+      <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Mês anterior">‹</button><b>${nomeMes} de ${a}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo mês">›</button></div>
+      ${pode ? '<button class="btn cheio" id="bhmSalvar">Salvar planilha</button>' : ''}</div>
+    <p class="dica" style="margin:0 0 10px">${r.fechado ? 'Mês fechado: só leitura.' : 'Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas.'}</p>
+    <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>
+      ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">Saldo</th></tr></thead>
+    <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
+      <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-ant">${hmBH(p.anterior) || '00:00'}</span>`}</td>
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span>${hmBH(p.dias[d])}</span>`}</td>`).join('')}
+      <td class="num"><b class="bh-saldo bhm-tot"></b>${p.outros ? `<small class="dica" style="display:block">inclui ${hmBH(p.outros)} lançadas à parte</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Folga de compensação e horas lançadas à parte também entram no saldo.</p>`;
+  const soma1 = tr => { const p = r.pessoas.find(x => x.id === +tr.dataset.p); let t = (p.inicial_editavel ? 0 : p.anterior) + p.outros, ruim = false;
+    tr.querySelectorAll('input.bhm-c').forEach(i => { const v = leHora(i.value); i.classList.toggle('ruim', isNaN(v)); i.classList.toggle('neg', v < 0); i.classList.toggle('pos', v > 0); if (isNaN(v)) ruim = true; else t += v; });
+    if (!pode) t = (p.anterior || 0) + p.outros + Object.values(p.dias).reduce((x, y) => x + y, 0);
+    const b = tr.querySelector('.bhm-tot'); b.textContent = ruim ? 'confira' : (hmBH(t) || '00:00'); b.className = `bh-saldo bhm-tot ${t > 0 ? 'pos' : t < 0 ? 'neg' : ''}`; };
+  $$('.bhm tbody tr').forEach(soma1);
+  $('#bhVoltar').onclick = () => { bhVista = 'resumo'; telaBanco(); };
+  const outro = k => { const d = new Date(Date.UTC(a, m - 1 + k, 1)); telaBancoMes(d.toISOString().slice(0, 7)); };
+  $('#bhmAnt').onclick = () => outro(-1); $('#bhmProx').onclick = () => outro(1);
+  const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
+  $$('.bhm input.bhm-c').forEach(i => {
+    i.oninput = () => soma1(i.closest('tr'));
+    i.onblur = () => { const v = leHora(i.value); if (!isNaN(v)) i.value = hmBH(v); };
+    i.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); const nx = cel(+i.dataset.r + 1, i.dataset.c); if (nx) nx.focus(); } };
+    i.onpaste = ev => { const t = ev.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(t.trim())) return; ev.preventDefault();
+      t.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((lin, dr) => lin.split('\t').forEach((v, dc) => { const c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (c) { c.value = v.trim(); } }));
+      $$('.bhm tbody tr').forEach(soma1); };
+  });
+  if ($('#bhmSalvar')) $('#bhmSalvar').onclick = async () => {
+    if ($('.bhm input.ruim')) { toast('Tem hora escrita de um jeito que não deu para ler (em vermelho). Use 01:20 ou -00:48.'); $('.bhm input.ruim').focus(); return; }
+    const linhas = {}, iniciais = {};
+    $$('.bhm tbody tr').forEach(tr => { const id = tr.dataset.p; linhas[id] = {};
+      tr.querySelectorAll('input[data-d]').forEach(i => { const v = leHora(i.value); if (v) linhas[id][i.dataset.d] = Math.round(v * 10000) / 10000; });
+      const ini = tr.querySelector('input[data-ini]'); if (ini) iniciais[id] = Math.round(leHora(ini.value) * 10000) / 10000 || 0; });
+    const b = $('#bhmSalvar'); b.disabled = true; b.textContent = 'Salvando…';
+    try { await api(`/api/equipes/${atual.id}/banco/mes`, {method: 'PUT', body: {mes: bhMes, linhas, iniciais}}); toast('Planilha salva. O saldo de cada um já está atualizado.'); telaBancoMes(); }
+    catch (e) { toast(e.message); b.disabled = false; b.textContent = 'Salvar planilha'; }
+  };
+}
 async function telaBanco() {
   if (!atual) return ir('comecar');
   const el = $('#bhCorpo'), ed = podeEditar(), dono = conta.papel === 'dono';
@@ -1448,7 +1503,8 @@ async function telaBanco() {
   const {prazo, pessoas} = bhDados;
   const alerta = p => p.vencidas > 0 ? `<span class="bh-alerta venc">${hBR(p.vencidas).replace('+', '')} passaram do prazo</span>`
     : p.vencendo > 0 ? `<span class="bh-alerta">${hBR(p.vencendo).replace('+', '')} vencem até ${br(p.vence_primeiro)}</span>` : '';
-  el.innerHTML = `<div class="bh-topo">${ed ? '<button class="btn cheio" id="bhLancar">Lançar horas</button>' : ''}
+  if (bhVista === 'mes') return telaBancoMes();
+  el.innerHTML = `<div class="bh-topo">${ed ? '<button class="btn cheio" id="bhLancar">Lançar horas</button>' : ''}<button class="btn sec" id="bhPlan">Planilha do mês</button>
       <p class="dica">Prazo para compensar: <b>${prazo} meses</b> (${prazo === 12 ? 'acordo ou convenção coletiva' : 'acordo individual por escrito'}).${dono ? ' <button type="button" class="link" id="bhPrazo">Mudar</button>' : ''}</p></div>
     ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo</th><th scope="col">Situação</th></tr></thead><tbody>
       ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome nm-av" data-bh="${p.id}">${avc(p.nome, 'pq')}<span>${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</span></button></td>
@@ -1461,6 +1517,7 @@ async function telaBanco() {
       <p>Para dar folga com as horas do banco, lance uma <b>folga de compensação</b>: a escala mostra a folga e o saldo desconta sozinho.</p></details>`;
   $$('#v-banco [data-bh]').forEach(b => b.onclick = () => folhaExtrato(+b.dataset.bh));
   if ($('#bhLancar')) $('#bhLancar').onclick = () => folhaBancoQuem();
+  $('#bhPlan').onclick = () => { bhVista = 'mes'; telaBancoMes(); };
   if ($('#bhPrazo')) $('#bhPrazo').onclick = () => {
     folha(`<h2>Prazo para compensar</h2><div class="bh-tipos">
       <button data-pz="6" class="${prazo === 6 ? 'on' : ''}">6 meses<small>Acordo individual por escrito com cada colaborador</small></button>
@@ -1613,7 +1670,6 @@ function folhaFunc(f) {
       if (setorNovo !== setorAntes) { await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorNovo}}); await carregaSetores(); semana = null; }
       fechaFolha(); funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
       // M4: setor e folga podem mudar no mesmo salvar — os dois avisos aparecem, num só toast.
-      // E o refazer das próximas semanas só acontece quando cada semana for aberta, não na hora.
       const avisos = [];
       if (setorNovo !== setorAntes) avisos.push(`${nomeCurto(body.nome)} mudou de setor.`);
       // 12x36: o plantão é dia sim, dia não a partir da data do cadastro. Mudou a jornada ou o dia do plantão?
@@ -1628,8 +1684,11 @@ function folhaFunc(f) {
         } catch (e) { avisos.push(e.message); }
       }
       if ([...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join() || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana) {
-        semana = null;
-        avisos.push('As próximas semanas vão ser refeitas com a folga nova quando você abrir cada uma. A semana em curso continua igual — use "Refazer esta semana" na tela da escala se quiser mudar ela também.');
+        // refaz já as semanas que vêm (a semana em curso fica como está: a equipe pode já estar seguindo ela)
+        let ok = false;
+        try { const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 42)}}); ok = !!r.refeito; } catch {}
+        semana = null; semsMes = null;
+        avisos.push(`${ok ? 'A folga nova já está na escala a partir da semana que vem.' : 'A folga nova entra nas próximas semanas.'} Esta semana continua igual: para mudar ela também, abra a Escala e toque em Refazer semana.`);
       }
       if (avisos.length) toast(avisos.join(' '), setorNovo !== setorAntes ? async () => {
         await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorAntes}}); await carregaSetores(); semana = null; funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();

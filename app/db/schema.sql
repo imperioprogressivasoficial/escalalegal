@@ -371,6 +371,12 @@ alter table ocorrencias add column if not exists vinculo int references ocorrenc
 create index if not exists ocorrencias_vinculo_idx on ocorrencias (vinculo);
 -- prazo para compensar as horas: 6 meses (acordo individual) ou 12 (acordo/convenção coletiva) — CLT, art. 59, §§ 2º e 5º
 alter table empresa_config add column if not exists banco_prazo_meses int not null default 6;
+-- planilha do banco de horas (lançada do ponto, em minutos): horas com 4 casas para 0:13 não virar 0:12 ou 0:14 na soma
+do $$ begin
+  if (select numeric_scale from information_schema.columns where table_name='ocorrencias' and column_name='horas') < 4 then
+    alter table ocorrencias alter column horas type numeric(8,4);
+  end if;
+end $$;
 
 -- ---------- v12: logomarca de cada unidade (Funcionamento) ----------
 create table if not exists equipe_logo (

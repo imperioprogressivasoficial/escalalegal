@@ -1625,6 +1625,18 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 #v-banco .bh-nome small{display:block;color:var(--mut);font-weight:500;font-size:.8rem}
 .bh-saldo{font-weight:800}.bh-saldo.pos{color:var(--verde-tx)}.bh-saldo.neg{color:var(--vermelho-tx)}
 .bh-alerta{display:inline-block;margin-top:2px;font-size:.78rem;font-weight:700;color:var(--amarelo-tx);background:var(--amarelo-claro);border-radius:99px;padding:2px 8px}
+.bhm-nav{display:flex;align-items:center;gap:8px;flex:1 1 auto;justify-content:center}.bhm-nav b{min-width:150px;text-align:center}
+#v-banco .bh-topo .btn{width:auto;flex:0 0 auto}.bhm-nav .btn{min-width:40px;padding-left:12px;padding-right:12px}
+@media (max-width:640px){#v-banco .bh-topo #bhmSalvar{flex:1 1 100%;order:3}#v-banco .bhm th.bhm-nome{min-width:120px;max-width:130px;padding-left:8px}}
+#v-banco table.bhm{min-width:0;width:max-content;font-size:.82rem}
+#v-banco .bhm th,#v-banco .bhm td{padding:4px 3px;border-bottom:1px solid var(--linha2);text-align:center}
+#v-banco .bhm th.bhm-nome{position:sticky;left:0;z-index:2;background:var(--sup);text-align:left;min-width:190px;max-width:230px;padding-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.82rem;color:var(--tinta)}
+#v-banco .bhm thead th{font-size:.75rem}#v-banco .bhm th small{display:block;font-weight:500}
+#v-banco .bhm .dom{background:#e4e7ec}#v-banco .bhm .fer{background:#e3f1e5}
+.bhm input.bhm-c{width:58px;min-height:0;height:32px;margin:0;border:1px solid transparent;border-radius:6px;background:transparent;padding:5px 2px;text-align:center;font:600 .8rem "Public Sans";font-variant-numeric:tabular-nums;color:var(--tinta)}
+.bhm input.bhm-c:hover{border-color:var(--linha)}.bhm input.bhm-c:focus{outline:2px solid var(--azul);background:var(--sup)}
+.bhm input.bhm-ini{width:66px;min-height:0;height:32px;border-color:var(--linha);background:var(--sup)}
+.bhm input.neg{color:var(--vermelho-tx)}.bhm input.pos{color:var(--verde-tx)}.bhm input.ruim{background:#fdecec;border-color:#c4161c}
 .bh-alerta.venc{color:var(--vermelho-tx);background:var(--vermelho-claro)}
 .bh-extrato{list-style:none;margin:12px 0 0;padding:0}
 .bh-extrato li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--linha2)}
