@@ -1323,10 +1323,52 @@ const AUS_ICO = {
 };
 const ausIco = k => `<svg class="au-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AUS_ICO[k] || ''}</svg>`;
 const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5) + 1;
+// atestado (foto ou PDF) guardado na ausência: foto é reduzida no aparelho (até 1800px, JPEG) antes de subir
+const COM_ANEXO = ['atestado', 'afastamento', 'falta'];
+async function preparaAnexo(arq) {
+  if (!arq) return null;
+  if (arq.type === 'application/pdf') { if (arq.size > 6e6) throw new Error('O PDF passa de 6 MB. Mande uma foto do atestado.'); return arq; }
+  if (!/^image\//.test(arq.type)) throw new Error('Envie uma foto ou um PDF.');
+  const img = await createImageBitmap(arq).catch(() => null);
+  if (!img) { if (arq.size > 6e6) throw new Error('A foto passa de 6 MB.'); return arq; }
+  const k = Math.min(1, 1800 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+  const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
+  return new File([b], (arq.name || 'atestado').replace(/\.[^.]+$/, '') + '.jpg', {type: 'image/jpeg'});
+}
+async function enviaAnexo(oid, arq) {
+  const f = await preparaAnexo(arq), headers = {'Content-Type': f.type, 'x-nome': encodeURIComponent(f.name || '')};
+  if (conta?.id) headers['x-conta'] = conta.id;
+  const r = await fetch(`/api/ocorrencias/${oid}/anexo`, {method: 'PUT', headers, body: f});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 413 ? 'O arquivo é grande demais (máximo 6 MB).' : j.erro || 'Não deu para guardar o arquivo.');
+  return j;
+}
+async function verAnexo(o) {
+  const headers = conta?.id ? {'x-conta': conta.id} : {};
+  try {
+    const r = await fetch(`/api/ocorrencias/${o.id}/anexo`, {headers});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Não deu para abrir o arquivo.');
+    const blob = await r.blob(), url = URL.createObjectURL(blob), pdf = blob.type === 'application/pdf', nome = esc(o.anexo_nome || 'atestado');
+    folha(`<h2>${esc(ROTULO[o.tipo])} de ${esc(nomeCurto(o.funcionario))}</h2><p class="dica" style="margin-top:4px">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)}</p>
+      ${pdf ? `<p style="margin-top:14px">${nome}</p>` : `<img src="${url}" alt="Comprovante" style="display:block;width:100%;max-height:60vh;object-fit:contain;margin-top:14px;border-radius:12px;background:var(--cinza)">`}
+      <a class="btn cheio" style="margin-top:14px" href="${url}" download="${nome}">${pdf ? 'Abrir o PDF' : 'Baixar a foto'}</a>
+      ${podeEditar() ? '<button class="btn-link cheio perigo" id="anxTirar" style="margin-top:8px">Tirar o arquivo</button>' : ''}`);
+    const t = $('#anxTirar'); if (t) t.onclick = async () => { try { await api(`/api/ocorrencias/${o.id}/anexo`, {method: 'DELETE'}); fechaFolha(); toast('Arquivo tirado.'); recarregaOcorrencia(); } catch (err) { toast(err.message); } };
+  } catch (err) { toast(err.message); }
+}
+// escolher arquivo (câmera ou galeria) e guardar direto numa ausência já lançada
+function escolheAnexo(oid, depois) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,application/pdf';
+  i.onchange = async () => { const f = i.files[0]; if (!f) return; toast('Guardando o arquivo…'); try { await enviaAnexo(oid, f); toast('Atestado guardado.'); depois?.(); } catch (err) { toast(err.message); } };
+  i.click();
+}
+
 function folhaAusencia({fid = null, tipo = null, data = null, compensa = false} = {}) {
   if (!podeEditar()) return;
   if (!funcs.length) return toast('Coloque sua equipe primeiro.');
-  const st = {fid, tipo, ini: data || (diaSel !== null && semData ? soma(semData, diaSel) : hojeIso()), fim: null, horas: '', sinal: 1, compensa, busca: ''};
+  const st = {fid, tipo, ini: data || (diaSel !== null && semData ? soma(semData, diaSel) : hojeIso()), fim: null, horas: '', sinal: 1, compensa, busca: '', arq: null};
   st.fim = tipo === 'ferias' ? soma(st.ini, 29) : st.ini;
   const pessoa = () => funcs.find(x => x.id === st.fid);
   const atalhos = () => {
@@ -1367,6 +1409,8 @@ function folhaAusencia({fid = null, tipo = null, data = null, compensa = false} 
         ${banco ? `<div class="au-sinal"><button data-ausinal="1" class="${st.sinal > 0 ? 'on' : ''}">Fez hora extra</button><button data-ausinal="-1" class="${st.sinal < 0 ? 'on' : ''}">Saiu mais cedo</button></div>` : ''}
         ${st.tipo === 'folga_extra' ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="odCompensa" ${st.compensa ? 'checked' : ''}> Descontar do banco de horas</label><p class="dica" style="margin-top:4px">Tira do saldo as horas de um dia de trabalho de ${esc(nomeCurto(p.nome))} para cada dia de folga.</p>` : ''}
         ${['ferias', 'afastamento', 'atestado'].includes(st.tipo) ? '<p class="dica" style="margin-top:8px">A escala das próximas semanas se refaz sozinha para cobrir. Se algum dia desta semana ficar com menos gente, o app avisa quem está de folga.</p>' : ''}
+        ${COM_ANEXO.includes(st.tipo) ? `<div class="au-anexo"><label class="btn sec" for="odArq">${st.arq ? 'Trocar o arquivo' : st.tipo === 'falta' ? 'Guardar justificativa (foto ou PDF)' : 'Guardar o atestado (foto ou PDF)'}</label>
+          <input id="odArq" type="file" accept="image/*,application/pdf" hidden><span class="dica">${st.arq ? `Vai junto: ${esc(st.arq.name)}` : 'Opcional. Tire a foto na hora ou escolha da galeria.'}</span></div>` : ''}
       </section>
       <p class="au-resumo" id="auResumo">${resumo()}</p>` : ''}
       <p class="erro" id="odErro"></p>
@@ -1389,12 +1433,13 @@ function folhaAusencia({fid = null, tipo = null, data = null, compensa = false} 
     if (fim) fim.onchange = () => { st.fim = fim.value < st.ini ? st.ini : fim.value; fim.value = st.fim; mostra(); };
     if (hr) hr.oninput = () => { st.horas = hr.value; mostra(); };
     if (ck) ck.onchange = () => { st.compensa = ck.checked; };
+    const ar = $('#odArq'); if (ar) ar.onchange = () => { st.arq = ar.files[0] || null; pinta(); };
     $('#odSalvar').onclick = () => {
       const p = pessoa(); if (!p || !st.tipo) return;
       const banco = st.tipo === 'banco_horas', v = Math.abs(parseFloat(String(st.horas).replace(',', '.')));
       if (banco && !(v > 0)) { $('#odErro').textContent = 'Diga quantas horas.'; return; }
       salvaOcorrencia({funcionario_id: p.id, tipo: st.tipo, inicio: st.ini, fim: banco ? st.ini : st.fim, horas: banco ? String(v * st.sinal) : undefined, compensa_banco: st.tipo === 'folga_extra' && st.compensa},
-        `${ROTULO[st.tipo]} de ${nomeCurto(p.nome)} lançad${['falta', 'ferias'].includes(st.tipo) ? 'a' : 'o'}.`, $('#odErro'));
+        `${ROTULO[st.tipo]} de ${nomeCurto(p.nome)} lançad${['falta', 'ferias'].includes(st.tipo) ? 'a' : 'o'}${st.arq && COM_ANEXO.includes(st.tipo) ? ', com o arquivo guardado' : ''}.`, $('#odErro'), COM_ANEXO.includes(st.tipo) ? st.arq : null);
     };
   };
   pinta();
@@ -1430,9 +1475,10 @@ async function avisoCobertura(o) {
   } catch { return ''; }
   return out.length ? ` Atenção: ${out.slice(0, 3).join('; ')}. Na Escala, toque no nome de quem está de folga para chamar.` : '';
 }
-async function salvaOcorrencia(body, msg, elErro) {
+async function salvaOcorrencia(body, msg, elErro, arquivo) {
   try {
     const oc = await api('/api/ocorrencias', {method: 'POST', body});
+    if (arquivo) { try { await enviaAnexo(oc.id, arquivo); } catch (err) { msg = msg.replace(', com o arquivo guardado', '') + ' O arquivo não foi: ' + err.message; } }
     const r = await refazPorOcorrencia(body);
     const cob = await avisoCobertura(body);
     fechaFolha(); toast(msg + (r.refeito ? ' A escala das próximas semanas foi refeita.' : '') + cob, async () => {
@@ -1984,8 +2030,11 @@ async function telaOcorrencias() {
   const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${String(+o.horas).replace('.', ',')}h` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
   $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li class="oc-item">${avc(o.funcionario)}<div class="oc-meio"><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span><br>
       <span class="dica">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)} · ${dias(o)}${equipes.length > 1 ? ' · ' + esc(o.equipe) : ''}</span></div>
+      ${o.anexo_tipo ? `<button class="link" data-ver-anx="${o.id}">Ver ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : COM_ANEXO.includes(o.tipo) && podeEditar() ? `<button class="link" data-add-anx="${o.id}">Guardar ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : ''}
       ${podeEditar() ? `<button class="link perigo" data-del-oc="${o.id}">Apagar</button>` : ''}</li>`).join('')
     : `<li class="oc-vazio"><b>Nenhuma ausência em ${MES[+$('#ocMes').value.slice(5) - 1]}</b>${podeEditar() ? '<span class="dica">Falta, atestado ou férias: lance pelo botão acima.</span>' : ''}</li>`;
+  $$('[data-ver-anx]').forEach(b => b.onclick = () => verAnexo(lista.find(x => String(x.id) === b.dataset.verAnx)));
+  $$('[data-add-anx]').forEach(b => b.onclick = () => escolheAnexo(+b.dataset.addAnx, telaOcorrencias));
   $$('[data-del-oc]').forEach(b => b.onclick = async () => {
     const o = lista.find(x => String(x.id) === b.dataset.delOc);
     try {

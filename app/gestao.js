@@ -1,3 +1,4 @@
+const express = require('express');
 // Gestão da empresa: equipes, funcionários, escalas, ocorrências (férias, atestado, falta...),
 // acesso de gestor e contador, visão geral, fechamento do mês e histórico.
 //
@@ -551,7 +552,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // ---------- ocorrências ----------
   app.get('/api/ocorrencias', L, erro(async (req, res) => {
     const de = dataValida(req.query.de) || somaDias(hojeBR(), -60), ate = dataValida(req.query.ate) || somaDias(hojeBR(), 120);
-    const { rows } = await q(`select o.*, f.nome funcionario, f.cargo, e.id equipe_id, e.nome equipe, u.nome criado_por_nome
+    const { rows } = await q(`select o.*, f.nome funcionario, f.cargo, e.id equipe_id, e.nome equipe, u.nome criado_por_nome,
+        (select a.nome from ocorrencia_anexos a where a.ocorrencia_id=o.id) anexo_nome,
+        (select a.tipo from ocorrencia_anexos a where a.ocorrencia_id=o.id) anexo_tipo
       from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
       left join usuarios u on u.id=o.criado_por
       where e.usuario_id=$1 and o.inicio <= $3 and o.fim >= $2 and ($4::int is null or e.id=$4) and ($5::int is null or f.id=$5)
@@ -620,6 +623,40 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       }
     }
     res.json({ ok: true, refeito, aviso });
+  }));
+
+  // ---------- atestado (foto ou PDF) guardado na ausência ----------
+  // O arquivo vai no corpo da requisição, cru (até 6 MB). Confere o tipo pelos primeiros bytes, não só pelo cabeçalho.
+  const TIPOS_ANEXO = { 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/webp': [0x52, 0x49, 0x46, 0x46], 'application/pdf': [0x25, 0x50, 0x44, 0x46] };
+  const anexoDaConta = async (oid, contaId) => (await q(`select o.id, o.tipo, o.inicio, o.fim, f.nome from ocorrencias o join funcionarios f on f.id=o.funcionario_id join equipes e on e.id=f.equipe_id
+      where o.id=$1 and e.usuario_id=$2`, [+oid || 0, contaId])).rows[0];
+  app.put('/api/ocorrencias/:oid/anexo', LE, limite(30), express.raw({ type: Object.keys(TIPOS_ANEXO), limit: '6mb' }), erro(async (req, res) => {
+    const o = await anexoDaConta(req.params.oid, req.conta.id);
+    if (!o) return res.status(404).json({ erro: 'Ausência não encontrada.' });
+    const tipo = String(req.headers['content-type'] || '').split(';')[0].trim(), buf = req.body, magia = TIPOS_ANEXO[tipo];
+    if (!magia || !Buffer.isBuffer(buf) || !buf.length) return res.status(400).json({ erro: 'Envie uma foto (JPG, PNG) ou um PDF.' });
+    if (!magia.every((b, i) => buf[i] === b)) return res.status(400).json({ erro: 'O arquivo não parece ser uma foto ou um PDF.' });
+    let nome = ''; try { nome = decodeURIComponent(String(req.headers['x-nome'] || '')); } catch {}
+    nome = limpa(nome, 120) || (tipo === 'application/pdf' ? 'atestado.pdf' : 'atestado.jpg');
+    await q(`insert into ocorrencia_anexos (ocorrencia_id, nome, tipo, tamanho, dados, criado_por) values ($1,$2,$3,$4,$5,$6)
+      on conflict (ocorrencia_id) do update set nome=$2, tipo=$3, tamanho=$4, dados=$5, criado_por=$6, criado_em=now()`, [o.id, nome, tipo, buf.length, buf, req.u.id]);
+    auditar(req, `Guardou o comprovante (${OCORRENCIAS[o.tipo]?.nome.toLowerCase()}) de ${o.nome}`);
+    res.json({ ok: true, nome, tipo });
+  }));
+  app.get('/api/ocorrencias/:oid/anexo', L, erro(async (req, res) => {
+    const o = await anexoDaConta(req.params.oid, req.conta.id);
+    const { rows: [a] } = o ? await q('select nome, tipo, dados from ocorrencia_anexos where ocorrencia_id=$1', [o.id]) : { rows: [] };
+    if (!a) return res.status(404).json({ erro: 'Nenhum arquivo guardado nesta ausência.' });
+    res.set({ 'Content-Type': a.tipo, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(a.nome || 'atestado')}` });
+    res.send(a.dados);
+  }));
+  app.delete('/api/ocorrencias/:oid/anexo', LE, erro(async (req, res) => {
+    const o = await anexoDaConta(req.params.oid, req.conta.id);
+    if (!o) return res.status(404).json({ erro: 'Ausência não encontrada.' });
+    await q('delete from ocorrencia_anexos where ocorrencia_id=$1', [o.id]);
+    auditar(req, `Tirou o comprovante (${OCORRENCIAS[o.tipo]?.nome.toLowerCase()}) de ${o.nome}`);
+    res.json({ ok: true });
   }));
 
   // ---------- banco de horas ----------

@@ -431,3 +431,14 @@ create table if not exists push_inscricoes (
   criado_em timestamptz not null default now()
 );
 create index if not exists push_inscricoes_usuario_idx on push_inscricoes (usuario_id);
+
+-- atestado (ou outro comprovante) guardado junto da ausência: foto ou PDF, um por ocorrência
+create table if not exists ocorrencia_anexos (
+  ocorrencia_id int primary key references ocorrencias(id) on delete cascade,
+  nome text,
+  tipo text not null,
+  tamanho int not null,
+  dados bytea not null,
+  criado_por int,
+  criado_em timestamptz not null default now()
+);
