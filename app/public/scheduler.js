@@ -79,7 +79,8 @@
     folga_extra: { cod: 'E', nome: 'Folga extra', dia: true },
     banco_horas: { cod: '',  nome: 'Banco de horas', dia: false },
   };
-  const COD_NOME = Object.fromEntries(Object.values(OCORRENCIAS).filter(o => o.cod).map(o => [o.cod, o.nome]));
+  // B = folga extra que desconta do banco de horas ("folga banco"): mesma ocorrência, sigla própria na escala
+  const COD_NOME = { ...Object.fromEntries(Object.values(OCORRENCIAS).filter(o => o.cod).map(o => [o.cod, o.nome])), B: 'Folga banco' };
 
   // Feriados nacionais (lei 662/1949, 6.802/1980 e 14.759/2023) + Sexta-feira Santa
   function pascoa(ano) {

@@ -13,11 +13,11 @@ const TIPOS = [
   ['falta', 'Faltou', 'sem avisar ou sem atestado'], ['atestado', 'Atestado', 'trouxe atestado médico'],
   ['ferias', 'Férias', 'a escala se refaz sozinha'], ['afastamento', 'Afastamento', 'INSS, licença'],
   ['folga_extra', 'Folga extra', 'compensação, banco'], ['banco_horas', 'Banco de horas', 'hora extra ou a menos']];
-const CURTO = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX'};
+const CURTO = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
 // No Mês cada dia mostra a palavra inteira dentro da barrinha, nunca só a cor ou a letra.
-const PALAVRA_MES = {T: 'Trabalha', F: 'Folga', V: 'Férias', M: 'Atestado', X: 'Falta', L: 'Afastado', E: 'Folga extra'};
+const PALAVRA_MES = {T: 'Trabalha', F: 'Folga', V: 'Férias', M: 'Atestado', X: 'Falta', L: 'Afastado', E: 'Folga extra', B: 'Folga banco'};
 // "Resumido": a sigla (T, F, FÉ...), para caber o mês inteiro numa tela só. Escolha salva no aparelho (mes:curto).
-const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX'};
+const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
 let mesSigla = false; // lido junto com esc:vista, depois que ler() existe
 const PAPEL = {dono: 'Dono', gestor: 'Gerente', contador: 'Contador'};
 const PORTES = {mei: ['MEI', 'até 1 funcionário'], me: ['Microempresa', 'ME'], epp: ['Pequena empresa', 'EPP'], media: ['Média ou grande', ''], nao_sei: ['Não sei', 'vejo depois']};
@@ -1066,7 +1066,7 @@ async function telaEscala() {
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
 // no celular a célula mostra o código curto (T, F, AT...) e a legenda aparece embaixo
-const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span></p>';
+const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span><span><i class="c-B"></i>FB folga banco</span></p>';
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}</tr></thead>
@@ -1136,7 +1136,7 @@ async function desenhaMes() {
   const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
   const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
   const LEG_MES = mesSigla ? LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`)
-    : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra');
+    : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra').replace('FB folga banco', 'Folga banco');
   const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
   const ed = podeEditar();
   const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Enviar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
@@ -1449,53 +1449,97 @@ const leHora = t => { t = String(t || '').trim().replace('−', '-').replace(/\s
   let m = t.match(/^([+-]?)(\d{1,3}):(\d{1,2})$/); if (m && +m[3] < 60) return (m[1] === '-' ? -1 : 1) * (+m[2] + m[3] / 60);
   m = t.match(/^([+-]?)(\d{1,3})(?:[.,](\d+))?h?$/); if (m) return (m[1] === '-' ? -1 : 1) * parseFloat(m[2] + '.' + (m[3] || 0));
   return NaN; };
+let bhSalvando = null, bhPendente = false, bhTimer = null;
 async function telaBancoMes(mes) {
   const el = $('#bhCorpo'), ed = podeEditar();
+  if (bhTimer) { clearTimeout(bhTimer); bhTimer = null; if (bhPendente && bhSalvar) await bhSalvar(); }
   bhMes = mes || bhMes || hojeIso().slice(0, 7);
   let r; try { r = await api(`/api/equipes/${atual.id}/banco/mes?mes=${bhMes}`); } catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
   const [a, m] = bhMes.split('-').map(Number), n = new Date(a, m, 0).getDate(), dias = Array.from({length: n}, (_, i) => `${bhMes}-${String(i + 1).padStart(2, '0')}`);
   const pode = ed && !r.fechado, nomeMes = MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1);
   const ds = d => DIA_LONGO[(new Date(d + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
   const tipoDia = d => Escala.feriado(d, ctxU()) ? 'fer' : new Date(d + 'T12:00:00').getDay() === 0 ? 'dom' : '';
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
   el.innerHTML = `<div class="bh-topo"><button class="btn sec" id="bhVoltar">‹ Saldos</button>
       <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Mês anterior">‹</button><b>${nomeMes} de ${a}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo mês">›</button></div>
-      ${pode ? '<button class="btn cheio" id="bhmSalvar">Salvar planilha</button>' : ''}</div>
-    <p class="dica" style="margin:0 0 10px">${r.fechado ? 'Mês fechado: só leitura.' : 'Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas.'}</p>
+      <div class="bhm-acoes"><span class="bhm-status" id="bhmStatus" role="status" aria-live="polite">${r.fechado ? 'Mês fechado: só leitura' : pode ? 'Salva sozinho' : ''}</span>
+      <button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button></div></div>
+    ${pode ? '<p class="dica" style="margin:0 0 10px">Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas. Tudo fica salvo aqui, sem precisar de outra planilha.</p>' : ''}
+    <h2 class="bhm-titulo-imp">Banco de horas · ${esc(atual.nome)} · ${nomeMes} de ${a}</h2>
     <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>
-      ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">Saldo</th></tr></thead>
+      ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês</th><th class="num">Saldo</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
-      <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-ant">${hmBH(p.anterior) || '00:00'}</span>`}</td>
-      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span>${hmBH(p.dias[d])}</span>`}</td>`).join('')}
-      <td class="num"><b class="bh-saldo bhm-tot"></b>${p.outros ? `<small class="dica" style="display:block">inclui ${hmBH(p.outros)} lançadas à parte</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
-    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Folga de compensação e horas lançadas à parte também entram no saldo.</p>`;
-  const soma1 = tr => { const p = r.pessoas.find(x => x.id === +tr.dataset.p); let t = (p.inicial_editavel ? 0 : p.anterior) + p.outros, ruim = false;
-    tr.querySelectorAll('input.bhm-c').forEach(i => { const v = leHora(i.value); i.classList.toggle('ruim', isNaN(v)); i.classList.toggle('neg', v < 0); i.classList.toggle('pos', v > 0); if (isNaN(v)) ruim = true; else t += v; });
-    if (!pode) t = (p.anterior || 0) + p.outros + Object.values(p.dias).reduce((x, y) => x + y, 0);
-    const b = tr.querySelector('.bhm-tot'); b.textContent = ruim ? 'confira' : (hmBH(t) || '00:00'); b.className = `bh-saldo bhm-tot ${t > 0 ? 'pos' : t < 0 ? 'neg' : ''}`; };
-  $$('.bhm tbody tr').forEach(soma1);
-  $('#bhVoltar').onclick = () => { bhVista = 'resumo'; telaBanco(); };
+      <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
+      <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">inclui ${hmBH(p.outros)} à parte</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
+    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Folga banco (FB) e horas lançadas à parte também entram no saldo, e o saldo final vai para o fechamento.</p>`;
+  // valores atuais da tabela (lidos dos campos, ou do servidor quando é só leitura)
+  const valores = () => r.pessoas.map(p => {
+    const tr = $(`.bhm tbody tr[data-p="${p.id}"]`), ini = tr.querySelector('input[data-ini]');
+    const dv = dias.map(d => { const i = tr.querySelector(`input[data-d="${d}"]`); return i ? leHora(i.value) : (p.dias[d] || 0); });
+    const inicial = ini ? leHora(ini.value) : 0, antes = (p.inicial_editavel ? (ini ? inicial : p.anterior) : p.anterior);
+    const mesT = dv.reduce((x, y) => x + (isNaN(y) ? 0 : y), 0) + p.outros;
+    return {p, tr, dv, inicial, antes, mesT, saldo: (isNaN(antes) ? 0 : antes) + mesT, ruim: dv.some(isNaN) || isNaN(antes)};
+  });
+  const pinta = () => {
+    const V = valores(); let tIni = 0, tMes = 0, tSal = 0; const col = dias.map(() => 0);
+    V.forEach(v => {
+      v.tr.querySelectorAll('input.bhm-c').forEach(i => { const x = leHora(i.value); i.classList.toggle('ruim', isNaN(x)); i.classList.toggle('neg', x < 0); i.classList.toggle('pos', x > 0); });
+      v.tr.querySelector('.bhm-mes').textContent = hmBH(v.mesT) || '00:00'; v.tr.querySelector('.bhm-mes').className = `bhm-mes ${cls(v.mesT)}`;
+      const b = v.tr.querySelector('.bhm-tot'); b.textContent = v.ruim ? 'confira' : (hmBH(v.saldo) || '00:00'); b.className = `bh-saldo bhm-tot ${cls(v.saldo)}`;
+      v.dv.forEach((x, i) => { if (!isNaN(x)) col[i] += x; }); tIni += isNaN(v.antes) ? 0 : v.antes; tMes += v.mesT; tSal += v.saldo;
+    });
+    $$('.bhm-td').forEach(b => { const x = col[+b.dataset.col - 1]; b.textContent = hmBH(x); b.className = `bhm-td ${cls(x)}`; });
+    [['#bhmTotIni', tIni], ['#bhmTotMes', tMes], ['#bhmTotSaldo', tSal]].forEach(([k, x]) => { $(k).textContent = hmBH(x) || '00:00'; $(k).className = cls(x); });
+    return V;
+  };
+  pinta();
+  const status = t => { const s = $('#bhmStatus'); if (s) s.textContent = t; };
+  // salva sozinho: 1 segundo depois de parar de digitar (e ao trocar de mês ou sair)
+  bhSalvar = async () => {
+    bhPendente = false; clearTimeout(bhTimer); bhTimer = null;
+    const V = valores(); if (V.some(v => v.ruim)) { status('Confira as horas em vermelho (use 01:20 ou -00:48)'); return; }
+    const linhas = {}, iniciais = {};
+    V.forEach(v => { linhas[v.p.id] = {}; v.dv.forEach((x, i) => { if (x) linhas[v.p.id][dias[i]] = Math.round(x * 10000) / 10000; }); if (v.tr.querySelector('input[data-ini]')) iniciais[v.p.id] = Math.round((v.inicial || 0) * 10000) / 10000; });
+    status('Salvando…');
+    const vez = (bhSalvando || Promise.resolve()).then(() => api(`/api/equipes/${atual.id}/banco/mes`, {method: 'PUT', body: {mes: bhMes, linhas, iniciais}}));
+    bhSalvando = vez.catch(() => {});
+    try { await vez; const h = new Date(); status(`Salvo às ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`); bhDados = null; }
+    catch (e) { status('Não salvou: ' + e.message); bhPendente = true; }
+  };
+  const agenda = () => { bhPendente = true; status('Salvando…'); clearTimeout(bhTimer); bhTimer = setTimeout(bhSalvar, 1000); };
+  const sai = async fn => { if (bhPendente) await bhSalvar(); fn(); };
+  $('#bhVoltar').onclick = () => sai(() => { bhVista = 'resumo'; telaBanco(); });
   const outro = k => { const d = new Date(Date.UTC(a, m - 1 + k, 1)); telaBancoMes(d.toISOString().slice(0, 7)); };
   $('#bhmAnt').onclick = () => outro(-1); $('#bhmProx').onclick = () => outro(1);
-  const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
-  $$('.bhm input.bhm-c').forEach(i => {
-    i.oninput = () => soma1(i.closest('tr'));
-    i.onblur = () => { const v = leHora(i.value); if (!isNaN(v)) i.value = hmBH(v); };
-    i.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); const nx = cel(+i.dataset.r + 1, i.dataset.c); if (nx) nx.focus(); } };
-    i.onpaste = ev => { const t = ev.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(t.trim())) return; ev.preventDefault();
-      t.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((lin, dr) => lin.split('\t').forEach((v, dc) => { const c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (c) { c.value = v.trim(); } }));
-      $$('.bhm tbody tr').forEach(soma1); };
-  });
-  if ($('#bhmSalvar')) $('#bhmSalvar').onclick = async () => {
-    if ($('.bhm input.ruim')) { toast('Tem hora escrita de um jeito que não deu para ler (em vermelho). Use 01:20 ou -00:48.'); $('.bhm input.ruim').focus(); return; }
-    const linhas = {}, iniciais = {};
-    $$('.bhm tbody tr').forEach(tr => { const id = tr.dataset.p; linhas[id] = {};
-      tr.querySelectorAll('input[data-d]').forEach(i => { const v = leHora(i.value); if (v) linhas[id][i.dataset.d] = Math.round(v * 10000) / 10000; });
-      const ini = tr.querySelector('input[data-ini]'); if (ini) iniciais[id] = Math.round(leHora(ini.value) * 10000) / 10000 || 0; });
-    const b = $('#bhmSalvar'); b.disabled = true; b.textContent = 'Salvando…';
-    try { await api(`/api/equipes/${atual.id}/banco/mes`, {method: 'PUT', body: {mes: bhMes, linhas, iniciais}}); toast('Planilha salva. O saldo de cada um já está atualizado.'); telaBancoMes(); }
-    catch (e) { toast(e.message); b.disabled = false; b.textContent = 'Salvar planilha'; }
+  $('#bhmImp').onclick = () => { document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); };
+  $('#bhmXls').onclick = () => {
+    const V = pinta(), tipo = dias.map(tipoDia);
+    const cab = ['Colaborador', 'Saldo de antes', ...dias.map(d => `${+d.slice(8)} ${ds(d)}`), 'No mês', 'Saldo'];
+    const corpo = V.map(v => [v.p.nome, hmBH(v.antes) || '00:00', ...v.dv.map(x => isNaN(x) ? '' : hmBH(x)), hmBH(v.mesT) || '00:00', hmBH(v.saldo) || '00:00']);
+    baixar(xlsxTabela(`Banco de horas · ${atual.nome} · ${nomeMes} de ${a}`, cab, corpo, ['', '', ...tipo, '', '']), `banco-de-horas-${bhMes}.xlsx`);
   };
+  const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
+  const vai = (i, dr, dc) => { let c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (!c && dc === -1 && +i.dataset.c === 1) c = cel(+i.dataset.r, 0); if (c) { c.focus(); c.select(); return true; } return false; };
+  $$('.bhm input.bhm-c').forEach(i => {
+    i.oninput = () => { pinta(); agenda(); };
+    i.onfocus = () => i.select();
+    i.onblur = () => { const v = leHora(i.value); if (!isNaN(v)) i.value = hmBH(v); };
+    i.onkeydown = ev => {
+      const ini = i.selectionStart === 0 && i.selectionEnd === 0, fim = i.selectionStart === i.value.length, tudo = i.selectionStart === 0 && i.selectionEnd === i.value.length;
+      if (ev.key === 'Enter' || ev.key === 'ArrowDown') { if (vai(i, 1, 0)) ev.preventDefault(); }
+      else if (ev.key === 'ArrowUp') { if (vai(i, -1, 0)) ev.preventDefault(); }
+      else if (ev.key === 'ArrowRight' && (fim || tudo)) { if (vai(i, 0, 1)) ev.preventDefault(); }
+      else if (ev.key === 'ArrowLeft' && (ini || tudo)) { if (vai(i, 0, -1)) ev.preventDefault(); }
+    };
+    i.onpaste = ev => { const t = ev.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(t.trim())) return; ev.preventDefault();
+      t.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((lin, dr) => lin.split('\t').forEach((v, dc) => { const c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (c) c.value = v.trim(); }));
+      pinta(); agenda(); };
+  });
 }
+let bhSalvar = null;
+addEventListener('beforeunload', ev => { if (bhPendente) { bhSalvar && bhSalvar(); ev.preventDefault(); } });
 async function telaBanco() {
   if (!atual) return ir('comecar');
   const el = $('#bhCorpo'), ed = podeEditar(), dono = conta.papel === 'dono';

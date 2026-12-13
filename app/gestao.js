@@ -10,7 +10,7 @@ const INICIO = process.env.ESCALA_INICIO ?? INICIO_5X2;
 
 const Cadastro = require('./public/cadastro.js');
 const TIPOS = Object.keys(OCORRENCIAS);
-const COD_AUSENCIA = new Set(Object.values(OCORRENCIAS).map(o => o.cod).filter(Boolean));
+const COD_AUSENCIA = new Set([...Object.values(OCORRENCIAS).map(o => o.cod).filter(Boolean), 'B']);
 const dataValida = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v)) ? String(v) : null;
 const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // horário de Brasília
@@ -86,15 +86,16 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // ocorrências de dia inteiro dos funcionários no período [de, ate]
   async function ocorrenciasDe(ids, de, ate) {
     if (!ids.length) return [];
-    const { rows } = await q(`select id, funcionario_id, tipo, inicio, fim from ocorrencias
-      where funcionario_id = any($1) and tipo <> 'banco_horas' and inicio <= $3 and fim >= $2`, [ids, de, ate]);
+    const { rows } = await q(`select o.id, o.funcionario_id, o.tipo, o.inicio, o.fim,
+        exists(select 1 from ocorrencias b where b.vinculo = o.id and b.tipo = 'banco_horas') as banco from ocorrencias o
+      where o.funcionario_id = any($1) and o.tipo <> 'banco_horas' and o.inicio <= $3 and o.fim >= $2`, [ids, de, ate]);
     return rows;
   }
   // mapa "funcionarioId|data" -> código
   function mapaOcorrencias(ocs) {
     const m = new Map();
     for (const o of ocs) {
-      const cod = OCORRENCIAS[o.tipo]?.cod;
+      const cod = o.tipo === 'folga_extra' && o.banco ? 'B' : OCORRENCIAS[o.tipo]?.cod;
       if (!cod) continue;
       for (let d = o.inicio; d <= o.fim; d = somaDias(d, 1)) m.set(o.funcionario_id + '|' + d, cod);
     }
@@ -820,7 +821,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         else if (v === 'M') c.atestado++;
         else if (v === 'V') c.ferias++;
         else if (v === 'L') c.afastamento++;
-        else if (v === 'E') c.folga_extra++;
+        else if (v === 'E' || v === 'B') c.folga_extra++;
         else c.sem_escala++;
         return v;
       });
@@ -853,7 +854,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const celCsv = v => { const s = textoPlanilha(v); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
   function csvCompleto(f) {
-    const leg = { T: 'T', F: 'F', X: 'FALTA', M: 'ATEST', V: 'FÉRIAS', L: 'AFAST', E: 'F.EXTRA', '': '' };
+    const leg = { T: 'T', F: 'F', X: 'FALTA', M: 'ATEST', V: 'FÉRIAS', L: 'AFAST', E: 'F.EXTRA', B: 'F.BANCO', '': '' };
     const cab = ['Equipe', 'Matrícula', 'Funcionário', 'Cargo', 'Dias trabalhados', 'Folgas', 'Domingos trabalhados', 'Feriados trabalhados',
       'Faltas', 'Atestado (dias)', 'Férias (dias)', 'Afastamento (dias)', 'Folgas extras', 'Horas extras (banco)', 'Horas a descontar (banco)',
       'Banco de horas no mês', 'Saldo banco de horas', 'Dias sem escala', ...f.dias.map(d => d.data.slice(8) + '/' + d.data.slice(5, 7))];

@@ -187,7 +187,7 @@ main.larga{max-width:1180px}
 .pp .sem span{border-radius:8px;text-align:center;font-size:.72rem;font-weight:700;padding:6px 0;line-height:1.1}
 .c-T{background:var(--azul-claro);color:var(--azul-tx)}.c-F{background:var(--amarelo);color:#4a3a00}
 .c-V{background:#e3f0ff;color:var(--azul-tx)}.c-M{background:var(--roxo-claro);color:var(--roxo-tx)}
-.c-X{background:var(--vermelho-claro);color:var(--vermelho-tx)}.c-L{background:#eceef2}.c-E{background:var(--amarelo-claro);color:var(--amarelo-tx)}
+.c-X{background:var(--vermelho-claro);color:var(--vermelho-tx)}.c-L{background:#eceef2}.c-E{background:var(--amarelo-claro);color:var(--amarelo-tx)}.c-B{background:#e1f3ec;color:#0b6b4a}
 .c-0{background:var(--sup2);color:#b0b8c5}
 
 /* folha (bottom sheet) */
@@ -861,6 +861,18 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   body.print-rel #v-relatorios{display:block!important}
   body.print-rel #v-relatorios .abas,body.print-rel #relAcoes,body.print-rel .fech-filtros select,body.print-rel .mes-nav .seta{display:none!important}
   body.print-rel .rel-caixa{box-shadow:none;border:0;overflow:visible}
+  body.print-bh main>*:not(#v-banco){display:none!important}
+  body.print-bh #v-banco{display:block!important}
+  body.print-bh #v-banco .abas,body.print-bh #v-banco .bh-topo,body.print-bh #v-banco .dica,body.print-bh #v-banco>h1,body.print-bh #v-banco>p,body.print-bh .sp-fab{display:none!important}
+  body.print-bh .bhm-titulo-imp{display:block!important;font-size:1rem;margin:0 0 8px}
+  body.print-bh .bhm-wrap{overflow:visible!important;border:0!important}
+  body.print-bh table.bhm{font-size:7pt!important;width:100%!important}
+  body.print-bh .bhm input.bhm-c{width:auto;max-width:44px;border:0;font-size:7pt;height:auto;padding:0}
+  body.print-bh .bhm th,body.print-bh .bhm td{padding:2px 1px!important;border:1px solid #bbb!important}
+  body.print-bh #v-banco .bhm th.bhm-nome{min-width:0!important;max-width:none!important;padding-left:3px!important;font-size:7pt!important;position:static!important}
+  body.print-bh .bhm .av{display:none!important}body.print-bh .bhm input.bhm-c{max-width:30px!important;font-size:6.5pt!important}
+  body.print-bh .bhm-v,body.print-bh .bhm-td,body.print-bh .bhm b{font-size:6.5pt!important}body.print-bh .bhm small{font-size:5.5pt!important}
+  body.print-bh .bhm .dom,body.print-bh .bhm .fer{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 
 /* banners da área de membros */
@@ -1625,9 +1637,14 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 #v-banco .bh-nome small{display:block;color:var(--mut);font-weight:500;font-size:.8rem}
 .bh-saldo{font-weight:800}.bh-saldo.pos{color:var(--verde-tx)}.bh-saldo.neg{color:var(--vermelho-tx)}
 .bh-alerta{display:inline-block;margin-top:2px;font-size:.78rem;font-weight:700;color:var(--amarelo-tx);background:var(--amarelo-claro);border-radius:99px;padding:2px 8px}
+.bhm-titulo-imp{display:none}
+.bhm-acoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bhm-status{font-size:.82rem;color:var(--mut);min-width:120px;text-align:right}
+#v-banco .bhm tfoot th,#v-banco .bhm tfoot td{border-top:2px solid var(--linha);font-size:.78rem}
+#v-banco .bhm tfoot th.bhm-nome{font-weight:800}
+.bhm .bhm-v,.bhm .bhm-td{font-variant-numeric:tabular-nums;font-size:.8rem}.bhm .pos{color:var(--verde-tx)}.bhm .neg{color:var(--vermelho-tx)}
 .bhm-nav{display:flex;align-items:center;gap:8px;flex:1 1 auto;justify-content:center}.bhm-nav b{min-width:150px;text-align:center}
 #v-banco .bh-topo .btn{width:auto;flex:0 0 auto}.bhm-nav .btn{min-width:40px;padding-left:12px;padding-right:12px}
-@media (max-width:640px){#v-banco .bh-topo #bhmSalvar{flex:1 1 100%;order:3}#v-banco .bhm th.bhm-nome{min-width:120px;max-width:130px;padding-left:8px}}
+@media (max-width:640px){#v-banco .bhm-acoes{flex:1 1 100%;order:3}.bhm-status{text-align:left;flex:1 1 100%}#v-banco .bhm th.bhm-nome{min-width:120px;max-width:130px;padding-left:8px}}
 #v-banco table.bhm{min-width:0;width:max-content;font-size:.82rem}
 #v-banco .bhm th,#v-banco .bhm td{padding:4px 3px;border-bottom:1px solid var(--linha2);text-align:center}
 #v-banco .bhm th.bhm-nome{position:sticky;left:0;z-index:2;background:var(--sup);text-align:left;min-width:190px;max-width:230px;padding-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.82rem;color:var(--tinta)}
@@ -2382,7 +2399,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
       <div class="acoes" style="margin:0 0 14px"><button class="btn azul" id="btnCsv">Baixar planilha</button><button class="btn sec" id="btnImpFech">Imprimir</button></div>
       <div class="cartao rolagem" id="fechResumo" style="margin-bottom:12px" tabindex="0" role="region" aria-label="Resumo da competência"></div>
       <div class="cartao"><h3 style="margin-bottom:10px">Dia a dia</h3><div class="rolagem" id="fechEspelho" tabindex="0" role="region" aria-label="Dia a dia da competência"></div>
-        <div class="legenda"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span></div>
+        <div class="legenda"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span><span><i class="c-B"></i>FB folga banco</span></div>
       </div>
     </section>
 

@@ -58,7 +58,7 @@ const REL = {
     };
   },
   cobertura: (f, L) => {
-    const dias = f.dias.map((d, i) => { const n = { T: 0, F: 0, A: 0 }; L.forEach(l => { const c = l.codigos[i]; if (c === 'T') n.T++; else if (c === 'F' || c === 'E') n.F++; else if (c) n.A++; }); return { ...d, ...n }; });
+    const dias = f.dias.map((d, i) => { const n = { T: 0, F: 0, A: 0 }; L.forEach(l => { const c = l.codigos[i]; if (c === 'T') n.T++; else if (c === 'F' || c === 'E' || c === 'B') n.F++; else if (c) n.A++; }); return { ...d, ...n }; });
     const abertos = dias.filter(d => d.T), max = Math.max(1, ...dias.map(d => d.T)), min = abertos.length ? Math.min(...abertos.map(d => d.T)) : 0;
     const DIA = { Seg: 'segunda', Ter: 'terça', Qua: 'quarta', Qui: 'quinta', Sex: 'sexta', 'Sáb': 'sábado', Dom: 'domingo' };
     return {

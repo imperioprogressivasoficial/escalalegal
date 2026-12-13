@@ -609,6 +609,34 @@ function xlsxDaEscala(sems) {
     {nome: 'xl/worksheets/sheet1.xml', texto: sheet},
   ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
+// planilha simples (uma tabela) com cabeçalho; tipos por coluna: 'dom' cinza, 'fer' verde (ex.: banco de horas do mês)
+function xlsxTabela(titulo, cab, linhas, tipos = []) {
+  const col = i => { let t = ''; i++; while (i) { const r = (i - 1) % 26; t = String.fromCharCode(65 + r) + t; i = Math.floor((i - 1) / 26); } return t; };
+  let n = 0; const L = [], fill = {dom: 2, fer: 3};
+  const linha = (cels, st) => { n++; L.push(`<row r="${n}">${cels.map((v, i) => `<c r="${col(i)}${n}" t="inlineStr" s="${typeof st === 'function' ? st(i) : st}"><is><t xml:space="preserve">${xmlEsc(Escala.textoPlanilha(v))}</t></is></c>`).join('')}</row>`); };
+  linha([titulo], 1); linha([], 0);
+  linha(cab, i => tipos[i] === 'dom' ? 4 : tipos[i] === 'fer' ? 5 : 3);
+  linhas.forEach(l => linha(l, i => i === 0 ? 6 : tipos[i] === 'dom' ? 4 : tipos[i] === 'fer' ? 5 : 3));
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="${cab.length}" width="9" customWidth="1"/></cols><sheetData>${L.join('')}</sheetData><pageSetup orientation="landscape" fitToWidth="1"/></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9DDE3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDF1E0"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFDFE3EA"/></left><right style="thin"><color rgb="FFDFE3EA"/></right><top style="thin"><color rgb="FFDFE3EA"/></top><bottom style="thin"><color rgb="FFDFE3EA"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf/><xf fontId="1" applyFont="1"/><xf/>
+<xf borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf fillId="2" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf fillId="3" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf fontId="1" borderId="1" applyFont="1" applyBorder="1"/></cellXfs></styleSheet>`;
+  const ns = 'http://schemas.openxmlformats.org';
+  return zipar([
+    {nome: '[Content_Types].xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {nome: '_rels/.rels', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {nome: 'xl/workbook.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="Banco de horas" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+    {nome: 'xl/_rels/workbook.xml.rels', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {nome: 'xl/styles.xml', texto: styles},
+    {nome: 'xl/worksheets/sheet1.xml', texto: sheet},
+  ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
 const TAB_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = TAB_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
 function zipar(arquivos, tipo) {
