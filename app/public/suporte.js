@@ -17,7 +17,7 @@
     zapTexto: 'Uma pessoa da nossa equipe responde pelo WhatsApp. A mensagem já vai pronta com a sua dúvida.', zapBotao: 'Falar com uma pessoa no WhatsApp',
     mensagem: '/api/atendimento/mensagem', chamado: '/api/atendimento/chamado', max: 800,
   } : {
-    chave: 'sp-', faq: '/suporte/faq.js?v=2', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
+    chave: 'sp-', faq: '/suporte/faq.js?v=3', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
     tit: 'Escalinha', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Escalinha', busca: 'Busque: trocar folga, férias, contador…',
     conversar: 'Conversar com a Escalinha', ola: 'Oi! Sou a Escalinha. Escreva sua dúvida ou toque numa pergunta aqui embaixo.',
     zapTexto: 'Uma pessoa do suporte continua o atendimento pelo WhatsApp. A mensagem já vai pronta com o seu nome, a empresa e a dúvida.', zapBotao: 'Falar com o suporte no WhatsApp',

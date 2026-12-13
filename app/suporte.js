@@ -114,6 +114,8 @@ module.exports = function suporte({ app, q, erro, limpa, logado, limite, admin, 
     let r = await perguntaN8n({
       modo: 'suporte', conversa_id: `u${req.u.id}-${conversa_id}`, mensagem,
       contexto: { nome: req.u.nome || '', empresa: req.sup.empresa, papel: req.sup.papel, tela: TELA(b.tela) || 'inicio', acesso: req.sup.liberado ? 'pago e liberado' : req.u.vencido ? 'plano vencido, precisa renovar' : 'pagamento pendente', plano: !req.u.plano || req.u.plano === 'vitalicio' ? (req.u.acesso_liberado ? 'sem vencimento' : '') : req.u.plano, plano_vence_em: req.u.acesso_ate ? new Date(req.u.acesso_ate).toISOString().slice(0, 10) : '',
+        // respostas da base mais parecidas com a pergunta: o agente recebe a versão atual mesmo se o prompt do n8n estiver antigo
+        faq_relacionadas: FAQ.buscar(mensagem, 4).map(x => ({ pergunta: x.p, resposta: x.r, tela: '#' + x.ir })),
         ...(jor && { etapa: jor.etapa, proximo_passo: jor.proximo ? { titulo: jor.proximo.tit, botao: jor.proximo.btn, tela: jor.proximo.ir } : null, jornada: resumoJornada(jor) }) },
     });
     if (!r) r = { resposta: 'O assistente não está disponível agora. Fale com o suporte no WhatsApp: uma pessoa responde por lá.', resolvido: false, escalar: true, resumo: '', indisponivel: true };
