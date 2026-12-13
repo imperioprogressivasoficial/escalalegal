@@ -41,13 +41,17 @@ function escolheESegue(botoes, aoEscolher, seguir) {
 // ---------- cartões dos segmentos (foto real só se existir em /img/segmentos, com crédito) ----------
 const SEG_CURTO = { mercado: 'Mercado', farmacia: 'Farmácia', varejo: 'Loja', restaurante: 'Restaurante e bar', padaria: 'Padaria e confeitaria',
   salao: 'Salão e barbearia', clinica: 'Clínica e consultório', academia: 'Academia e estúdio', posto: 'Posto de combustível',
-  escritorio: 'Escritório e serviços', seguranca: 'Portaria e limpeza', outro: 'Outro negócio' };
+  escritorio: 'Escritório e serviços', seguranca: 'Portaria e limpeza', hospital: 'Hospital e veterinária', hotel: 'Hotel e pousada',
+  industria: 'Indústria e fábrica', escola: 'Escola e creche', logistica: 'Transporte e entregas', callcenter: 'Call center', outro: 'Outro negócio' };
 const SEG_DESC = { mercado: 'Caixa e reposição todo dia', farmacia: 'Farmacêutico garantido, por lei', varejo: 'Roupas, calçados, shopping',
   restaurante: 'Cozinha garantida no pico', padaria: 'Padeiro todo dia, abre cedo', salao: 'Sexta e sábado mais cheios',
   clinica: 'Recepção garantida', academia: 'Instrutor o dia todo', posto: 'Frentista na pista o tempo todo',
-  escritorio: 'Segunda a sexta, 5x2 pronta', seguranca: 'Posto coberto todo dia', outro: 'Você ajusta dias e horários' };
+  escritorio: 'Segunda a sexta, 5x2 pronta', seguranca: 'Posto coberto todo dia', hospital: 'Plantão 12x36 e enfermagem garantida',
+  hotel: 'Recepção garantida todo dia', industria: 'Turnos, 6x2 e 4x2', escola: 'Professor em todas as turmas', logistica: 'Motoristas e entregas',
+  callcenter: 'Jornada de 6h20 do teleatendimento', outro: 'Você ajusta dias e horários' };
 const SEG_COR = { mercado: 'azul', farmacia: 'verde', varejo: 'noite', restaurante: 'sol', padaria: 'sol', salao: 'azul', clinica: 'verde',
-  academia: 'noite', posto: 'sol', escritorio: 'azul', seguranca: 'noite', outro: 'cinza' };
+  academia: 'noite', posto: 'sol', escritorio: 'azul', seguranca: 'noite', hospital: 'verde', hotel: 'azul', industria: 'noite', escola: 'sol',
+  logistica: 'azul', callcenter: 'verde', outro: 'cinza' };
 const SEG_FOTO = { varejo: 'loja', seguranca: 'portaria' }; // nome do arquivo da foto quando difere da chave
 let creditosFotos = null; // só carrega fotos se /img/segmentos/creditos.json existir
 function carregaCreditos() {

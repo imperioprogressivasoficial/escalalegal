@@ -49,6 +49,28 @@
     seguranca: { nome: 'Portaria / segurança / limpeza', local: 'posto de trabalho', comercio: false, abertos: [1,1,1,1,1,1,1], minimo: [2,2,2,2,2,2,2], abre: '07:00', fecha: '23:00',
       funcoes: ['Porteiro(a)', 'Vigilante', 'Auxiliar de limpeza', 'Supervisor(a)'], criticas: [],
       dicas: ['Quem faz 12x36: no cadastro da pessoa, escolha a jornada 12x36.'], aviso12x36: true },
+    hospital: { nome: 'Hospital / UPA / clínica veterinária 24h', local: 'hospital', comercio: false, abertos: [1,1,1,1,1,1,1], minimo: [3,3,3,3,3,3,3], abre: '07:00', fecha: '19:00',
+      funcoes: ['Enfermeiro(a)', 'Técnico(a) de enfermagem', 'Médico(a) / veterinário(a)', 'Recepção', 'Auxiliar', 'Limpeza'],
+      criticas: [{ nome: 'Técnico(a) de enfermagem', chave: 'enferm', minimo: [1,1,1,1,1,1,1], explica: 'Paciente não fica sem cuidado: a escala garante gente da enfermagem todo dia.' }],
+      regimes: { 'Enfermeiro(a)': '12x36', 'Técnico(a) de enfermagem': '12x36', 'Médico(a) / veterinário(a)': '12x36' },
+      dicas: ['Enfermagem costuma fazer 12x36: o app já sugere e alterna os plantões para nenhum dia ficar descoberto.', 'Quem faz 5x2 e não deve trabalhar no feriado: desmarque "Trabalha nos feriados" no cadastro da pessoa.'], aviso12x36: true },
+    hotel: { nome: 'Hotel / pousada / motel', local: 'hotel', comercio: false, abertos: [1,1,1,1,1,1,1], minimo: [3,3,3,3,4,4,3], abre: '07:00', fecha: '23:00',
+      funcoes: ['Recepção', 'Camareiro(a)', 'Cozinha', 'Manutenção', 'Gerente'],
+      criticas: [{ nome: 'Recepção', chave: 'recep', minimo: [1,1,1,1,1,1,1], explica: 'A recepção não pode ficar vazia: a escala garante alguém todo dia.' }],
+      dicas: ['Recepção da noite costuma fazer 12x36: escolha a jornada no cadastro da pessoa.'], aviso12x36: true },
+    industria: { nome: 'Indústria / fábrica', local: 'fábrica', comercio: false, abertos: [1,1,1,1,1,1,0], minimo: [4,4,4,4,4,2,0], abre: '06:00', fecha: '22:00',
+      funcoes: ['Operador(a) de produção', 'Auxiliar de produção', 'Manutenção', 'Supervisor(a)'], criticas: [],
+      dicas: ['Turno de revezamento: até 6h por dia, salvo acordo ou convenção coletiva (Constituição, art. 7º, XIV).', 'Quem faz 6x2, 4x2 ou 12x36: escolha a jornada no cadastro da pessoa.'] },
+    escola: { nome: 'Escola / creche / curso', local: 'escola', comercio: false, abertos: [1,1,1,1,1,0,0], minimo: [3,3,3,3,3,0,0], abre: '07:00', fecha: '18:00',
+      funcoes: ['Professor(a)', 'Auxiliar de sala', 'Secretaria', 'Limpeza', 'Cozinha'],
+      criticas: [{ nome: 'Professor(a)', chave: 'profess', minimo: [1,1,1,1,1,0,0], explica: 'Turma não fica sem professor: a escala garante pelo menos um por dia.' }],
+      dicas: ['Escola de segunda a sexta já folga sábado e domingo: a 5x2 vem pronta.'] },
+    logistica: { nome: 'Transporte / logística / entregas', local: 'empresa', comercio: false, abertos: [1,1,1,1,1,1,0], minimo: [3,3,3,3,3,2,0], abre: '06:00', fecha: '20:00',
+      funcoes: ['Motorista', 'Ajudante', 'Conferente', 'Entregador(a)', 'Supervisor(a)'], criticas: [],
+      dicas: ['Motorista precisa de 11h de descanso entre um dia e outro (Lei 13.103/2015).'] },
+    callcenter: { nome: 'Call center / telemarketing', local: 'central', comercio: false, abertos: [1,1,1,1,1,1,0], minimo: [4,4,4,4,4,2,0], abre: '08:00', fecha: '20:00',
+      funcoes: ['Operador(a) de atendimento', 'Supervisor(a)', 'Monitor(a) de qualidade'], criticas: [],
+      dicas: ['Teleatendimento: até 6h20 por dia e 36h por semana (NR-17, Anexo II).'] },
     outro: { nome: 'Outro tipo de negócio', local: 'local', comercio: true, abertos: [1,1,1,1,1,1,0], minimo: [2,2,2,2,2,2,0], abre: '08:00', fecha: '18:00',
       funcoes: [], criticas: [], dicas: [] },
   };
@@ -161,8 +183,8 @@
     if ((c.fecha || []).includes(dataIso)) return false;
     if ((c.abre || []).includes(dataIso)) return true;
     return !!c.padraoAbre; };
-  // config da unidade com o padrão do feriado (abre no domingo = abre no feriado)
-  const configFeriados = (fc, abertos) => ({ ...(fc || {}), padraoAbre: !!(abertos && abertos[6]) });
+  // config da unidade com o padrão do feriado: o que a unidade escolheu (padrao 'abre' | 'fecha'), senão abre no domingo = abre no feriado
+  const configFeriados = (fc, abertos) => ({ ...(fc || {}), padraoAbre: fc?.padrao === 'abre' ? true : fc?.padrao === 'fecha' ? false : !!(abertos && abertos[6]) });
   const feriadoFechado = (dataIso, ctx) => !!feriado(dataIso, ctx) && !feriadoAberto(dataIso, ctx);
   // feriados entre duas datas, com o tipo e a escolha da unidade (inclui os removidos, para poder voltar atrás)
   function feriadosEntre(de, ate, ctx) {
@@ -220,10 +242,20 @@
   // Ficam fora do rodízio de folgas e do domingo e contam na cobertura do dia.
   const CICLOS = {
     '12x36': { ciclo: 2, trab: 1, nome: '12x36 (plantão: um dia sim, um dia não)', curto: '12x36', horasDia: 12 },
+    '12x60': { ciclo: 3, trab: 1, nome: '12x60 (plantão de 12h, 2 dias e meio de descanso)', curto: '12x60', horasDia: 12 },
     '24x48': { ciclo: 3, trab: 1, nome: '24x48 (24h de plantão, 2 dias de folga)', curto: '24x48', horasDia: 24 },
     '24x72': { ciclo: 4, trab: 1, nome: '24x72 (24h de plantão, 3 dias de folga)', curto: '24x72', horasDia: 24 },
+    '24x96': { ciclo: 5, trab: 1, nome: '24x96 (24h de plantão, 4 dias de folga)', curto: '24x96', horasDia: 24 },
+    '2x2': { ciclo: 4, trab: 2, nome: '2x2 (2 dias de 12h, 2 de folga)', curto: '2x2', horasDia: 12 },
+    '3x3': { ciclo: 6, trab: 3, nome: '3x3 (3 dias de 12h, 3 de folga)', curto: '3x3', horasDia: 12 },
     '4x2': { ciclo: 6, trab: 4, nome: '4x2 (4 dias de trabalho, 2 de folga)', curto: '4x2' },
+    '6x2': { ciclo: 8, trab: 6, nome: '6x2 (6 dias de trabalho, 2 de folga)', curto: '6x2' },
+    '5x1': { ciclo: 6, trab: 5, nome: '5x1 (5 dias de trabalho, 1 de folga)', curto: '5x1' },
   };
+  // plantão: um dia de serviço por ciclo (12x36, 24x48...); os outros são dias corridos de trabalho (4x2, 6x2, 2x2...)
+  const ehPlantao = r => CICLOS[r]?.trab === 1;
+  // horas por semana, na média do ciclo (h = horas por dia de trabalho)
+  const mediaSemanal = (r, h) => { const c = CICLOS[r]; return c ? Math.round(c.trab / c.ciclo * 7 * (c.horasDia || h) * 10) / 10 : null; };
   const ehCiclo = r => !!CICLOS[r];
   function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], feriadosAbertos = [], anteriores, inicio, aPartirDe, semRodizio }) {
     const n = funcionarios.length;
@@ -406,7 +438,13 @@
     const diasAbertos = e.abertos.filter(Boolean).length;
     // 1. gente suficiente
     const pess = k => `${k} ${k === 1 ? 'pessoa' : 'pessoas'}`, pl = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
-    if (n >= necessarios) itens.push({ ok: true, titulo: 'Gente suficiente', texto: `Com ${pess(n)} trabalhando 5 dias, dá para cobrir o mínimo que você definiu (precisa de ${necessarios}).` });
+    // com plantão (12x36, 24x48...) ou ciclo, a conta é em dias de trabalho por semana, não em pessoas de 5 dias
+    const comCiclo = e.funcionarios.some(f => ehCiclo(f.regime));
+    const diasEquipe = e.funcionarios.reduce((a, f) => a + (CICLOS[f.regime] ? CICLOS[f.regime].trab / CICLOS[f.regime].ciclo * 7 : Math.min(5, diasAbertos)), 0);
+    if (comCiclo) itens.push(diasEquipe + 1e-9 >= totalMin
+      ? { ok: true, titulo: 'Gente suficiente', texto: `Somando os plantões e os dias de cada um, a equipe tem ${Math.round(diasEquipe)} dias de trabalho por semana para os ${totalMin} que o mínimo pede.` }
+      : { ok: false, titulo: 'Gente de menos para o mínimo', texto: `Somando os plantões e os dias de cada um, a equipe tem ${Math.round(diasEquipe)} dias de trabalho por semana, mas o mínimo pede ${totalMin}. Reduza o mínimo de algum dia ou contrate.` });
+    else if (n >= necessarios) itens.push({ ok: true, titulo: 'Gente suficiente', texto: `Com ${pess(n)} trabalhando 5 dias, dá para cobrir o mínimo que você definiu (precisa de ${necessarios}).` });
     else itens.push({ ok: false, titulo: `Falta${necessarios - n > 1 ? 'm' : ''} ${necessarios - n} pessoa${necessarios - n > 1 ? 's' : ''}`, texto: `Para cobrir o mínimo de todos os dias com folgas de 2 dias, são precisas ${necessarios} pessoas. Você tem ${n}. Reduza o mínimo de algum dia ou contrate.` });
     // 2. cobertura dia a dia
     const furos = [];
@@ -426,6 +464,10 @@
     if (e.abertos[6]) {
       const seguidos = e.funcionarios.map((f, i) => { let c = +opts.domingosAntes?.[i] || 0, max = c; e.dados.forEach(sem => { if (sem[i]?.[6] === 'T') { c++; max = Math.max(max, c); } else c = 0; });
         return { nome: f.nome, max, ds: domingoSemanasPessoa(f, ds), mulher: f.sexo === 'F' }; });
+      // jornada em ciclo (12x36, 6x2, 4x2...) fica fora do rodízio do domingo: o ciclo e a convenção cuidam do descanso
+      const ciclo = seguidos.filter((x, i) => ehCiclo(e.funcionarios[i].regime) && x.max >= x.ds);
+      seguidos.splice(0, seguidos.length, ...seguidos.filter((x, i) => !ehCiclo(e.funcionarios[i].regime)));
+      if (ciclo.length && e.funcionarios.some(f => ehCiclo(f.regime) && !ehPlantao(f.regime))) itens.push({ ok: null, titulo: 'Domingo de quem faz ciclo', texto: `${ciclo.map(x => x.nome).join(', ')} ${ciclo.length === 1 ? 'pega' : 'pegam'} ${ds} ou mais domingos seguidos pelo ciclo. Confira na convenção coletiva como fica o domingo de folga dessa jornada.` });
       const ruimM = seguidos.filter(x => x.mulher && x.ds < ds && x.max >= x.ds), ruim = seguidos.filter(x => !ruimM.includes(x) && x.max >= x.ds);
       const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTE 2.041/2026).`;
       const regraM = seguidos.some(x => x.mulher && x.ds < ds) ? ' Mulheres: folga no domingo a cada 15 dias (CLT, art. 386).' : '';
@@ -450,7 +492,16 @@
     // transição (42h): até 8h24 por dia em 5 dias, sem hora extra (liminar do STF de 12/11/2026, ADIs 8.041 e 8.042)
     // 12x36 (CLT, art. 59-A): 12h por plantão é a regra dessa jornada; a conta de horas por dia vale só para quem é 5x2
     const plantonistas = e.funcionarios.filter(f => ehCiclo(f.regime)).length, todosPlantao = n > 0 && plantonistas === n;
-    if (todosPlantao) itens.push({ ok: true, titulo: 'Jornada 12x36', texto: '12h de trabalho e 36h de descanso, um dia sim, um dia não (CLT, art. 59-A, com acordo escrito ou convenção coletiva).' });
+    // jornadas em ciclo: a média de horas por semana de cada uma
+    [...new Set(e.funcionarios.map(f => f.regime).filter(ehCiclo))].forEach(r => {
+      const c = CICLOS[r], med = mediaSemanal(r, horasDia), quem = e.funcionarios.filter(f => f.regime === r).length;
+      const base = r === '12x36' ? '12h de trabalho e 36h de descanso (CLT, art. 59-A, com acordo escrito ou convenção coletiva).'
+        : `${c.nome}. Precisa estar no acordo ou na convenção coletiva da categoria.`;
+      itens.push(med > limMin + 1e-9
+        ? { ok: null, titulo: `${c.curto}: ${hm(med)} por semana na média`, texto: `${pess(quem)} em ${c.curto}. Passa do limite de ${limMin}h por semana: só vale se a convenção coletiva da categoria autorizar. ${base}` }
+        : { ok: true, titulo: `Jornada ${c.curto}`, texto: `${pess(quem)} em ${c.curto}, ${hm(med)} por semana na média. ${base}` });
+    });
+    if (todosPlantao) {}
     else if (horasDia > 8 && limMin === 42 && horasDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(horasDia)} por dia: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
     else if (horasDia > 8) itens.push({ ok: false, lei: true, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.${horasDia >= 11 ? ' Se essas pessoas fazem plantão, marque a jornada 12x36 no cadastro de cada uma (Colaboradores).' : ''}${plantonistas ? ` Vale para quem é 5x2 nesta unidade; ${pl(plantonistas, 'pessoa é', 'pessoas são')} 12x36.` : ''}` });
     else if (semanais > limMin) itens.push({ ok: false, lei: true, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
@@ -551,7 +602,7 @@
   const semanaAbs = segunda => Math.floor(diasEntreIso('2024-01-01', segunda) / 7);
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
-  const api = { iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, diasFeriadoAberto, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

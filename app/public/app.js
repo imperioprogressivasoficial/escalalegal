@@ -26,7 +26,7 @@ const II_TEXTO = {
   prazo: 'Tempo para compensar as horas do banco: 6 meses com acordo individual por escrito, 12 meses só com acordo ou convenção coletiva (CLT, art. 59). Hora não compensada no prazo é paga como hora extra.',
   feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
   descontar: 'Marcado: vira FB (folga banco) e as horas do dia saem do banco de horas. Desmarcado: fica FX (folga extra), uma folga a mais sem desconto.',
-  jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. 12x36: plantão de 12 horas, dia sim, dia não. Quem faz plantão de 12 horas precisa estar em 12x36; na 5x2 a escala acusa fora da lei.',
+  jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. Plantão (12x36, 12x60, 24x48, 24x72, 24x96): um plantão e depois os dias de descanso. Ciclos (2x2, 3x3, 4x2, 6x2, 5x1): dias seguidos de trabalho e de folga, contados do primeiro dia. Quem faz plantão de 12 horas precisa estar numa jornada de plantão; na 5x2 a escala acusa fora da lei.',
   folgaFixa: 'O dia que a pessoa sempre folga, se vocês combinaram. O app monta a outra folga em volta. Mudar aqui refaz a escala a partir da semana que vem.',
   ultimo: 'Coloca a pessoa no fim da lista da escala, por exemplo o gerente.',
   competencia: 'Competência é o mês de referência da folha. Fechar congela os números do mês e avisa a contabilidade. Só o dono reabre.',
@@ -83,7 +83,7 @@ const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX',
 let mesSigla = false; // lido junto com esc:vista, depois que ler() existe
 const PAPEL = {dono: 'Dono', gestor: 'Gerente', contador: 'Contador'};
 const PORTES = {mei: ['MEI', 'até 1 funcionário'], me: ['Microempresa', 'ME'], epp: ['Pequena empresa', 'EPP'], media: ['Média ou grande', ''], nao_sei: ['Não sei', 'vejo depois']};
-const SEG_ORDEM = ['mercado', 'farmacia', 'varejo', 'restaurante', 'padaria', 'salao', 'clinica', 'academia', 'posto', 'escritorio', 'seguranca', 'outro'];
+const SEG_ORDEM = ['mercado', 'farmacia', 'varejo', 'restaurante', 'padaria', 'salao', 'clinica', 'academia', 'posto', 'escritorio', 'seguranca', 'hospital', 'hotel', 'industria', 'escola', 'logistica', 'callcenter', 'outro'];
 const seg = k => SETORES[k] || SETORES.outro;
 
 let eu = null, conta = null, equipes = [], atual = null, funcs = [], semana = null, semData = null, diaSel = null, modoEsc = 'dia', recem = false, modo = 'login', tipoCadastro = '';
@@ -496,14 +496,14 @@ const cargoVisivel = f => f?.cargo && !semAcentoWz(f.nome).startsWith(semAcentoW
 const totalWz = () => wz.funcoes.reduce((a, f) => a + f.n, 0);
 // "Repositor(a)" vira "Repositor 1", "Garçom/Garçonete" vira "Garçom 1"; o cargo fica com o nome inteiro da função
 const rotuloFuncao = f => f.replace(/\(a\)/gi, '').split('/')[0].replace(/\s+/g, ' ').trim() || 'Pessoa';
-const artigo = s => ['farmácia', 'clínica', 'academia', 'padaria', 'loja'].includes(s.local) ? 'a' : 'o';
+const artigo = s => ['farmácia', 'clínica', 'academia', 'padaria', 'loja', 'fábrica', 'escola', 'empresa', 'central'].includes(s.local) ? 'a' : 'o';
 const comPessoas = () => wz.funcoes.map((f, i) => [f, i]).filter(([f]) => f.n > 0);
 // a lista de perguntas muda conforme as respostas: cada função com gente tem a jornada e as folgas
 function perguntas() {
   const q = [];
   if (wz.soUnidade || !wz.temSegmento) q.push('negocio');
   if (wz.soUnidade || (conta.unidades_qtd || 1) > 1) q.push('nome');
-  q.push('dias', 'funcoes', 'nomes');
+  q.push('dias', 'feriados', 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
   q.push('regimes');
   if (wz.ajustar) comPessoas().forEach(([, i]) => q.push('jornada:' + i, 'folgas:' + i));
@@ -549,6 +549,16 @@ function sugereFuncao(f) {
   f.folga = {modo: 'rodizio', dias: []}; f.minMudou = false; f.minimo = minimoSugerido(f);
 }
 const abertosN = () => wz.un.abertos.filter(Boolean).length || 1;
+// a unidade abre nos feriados? o que a pessoa respondeu no quiz, senão o padrão: abre no domingo = abre no feriado
+const feriadoAbreWz = () => wz.un.feriados ? wz.un.feriados === 'abre' : !!wz.un.abertos[6];
+// jornada sugerida pelo segmento (ex.: enfermagem em 12x36), só para quem ainda não escolheu
+function regimesSugeridos() {
+  wz.regimes ||= {};
+  const sug = seg(wz.setor || 'outro').regimes || {};
+  comPessoas().forEach(([x, fi2]) => { for (let k = 0; k < x.n; k++) { const ch = fi2 + ':' + k; if (!(ch in wz.regimes) && sug[x.nome]) wz.regimes[ch] = sug[x.nome]; } });
+}
+// dias de trabalho por semana de cada pessoa (5x2 = dias da função; ciclo = média do ciclo)
+const diasSemanaWz = (x, ch) => { const c = Escala.CICLOS[wz.regimes?.[ch]]; return c ? c.trab / c.ciclo * 7 : (x.dias || 5); };
 const minimoMax = f => Math.floor(f.n * f.dias / abertosN());
 function minimoSugerido(f) {
   // deixa folga para o rodízio do domingo e as preferências: não sugere o máximo apertado
@@ -607,6 +617,11 @@ function wizDesenha() {
     corpo = `<h1>Que <mark>dias</mark> ${local} abre?</h1><p class="sub">${comum ? `${esc(SEG_CURTO[wz.setor] || 'Seu negócio')} costuma abrir ${comum}.` : 'Escolha os dias de funcionamento.'}</p>
       <div class="q-ops">${DIAS_OP.map(([k, n, d]) => opcao('data-dias', k, n, d, pad === k)).join('')}${opcao('id', 'qOutros', 'Outros dias', 'Escolher um por um', !igual)}</div>
       <div id="qDiasBox" class="${igual ? 'hide' : ''}" style="margin-top:14px"><div class="dias-conf">${DIAS.map((d, i) => `<div><button type="button" class="tg ${u.abertos[i] ? 'on' : ''}" data-ab="${i}">${d}</button></div>`).join('')}</div></div>`;
+  } else if (id === 'feriados') {
+    etapa = 'Funcionamento';
+    const abre = feriadoAbreWz();
+    corpo = `<h1>Nos <mark>feriados</mark>, ${local} abre?</h1><p class="sub">Natal, Ano Novo, Carnaval... Dá para mudar um feriado de cada vez depois, em Configurações.</p>
+      <div class="q-ops">${opcao('data-fer', 'abre', 'Abre nos feriados', 'Quem trabalha recebe em dobro ou ganha outra folga', abre)}${opcao('data-fer', 'fecha', 'Fecha nos feriados', 'Todo mundo folga, fora as 2 folgas da semana', !abre)}</div>`;
   } else if (id === 'funcoes') {
     etapa = 'Colaboradores';
     corpo = `<h1>Quais <mark>funções</mark> existem e quantos colaboradores em cada?</h1><p class="sub">Inclua todos os turnos. Os nomes você coloca na próxima tela.</p>
@@ -635,13 +650,16 @@ function wizDesenha() {
     botao = ultima ? 'Gerar escala' : 'Continuar';
   } else if (id === 'regimes') {
     etapa = 'Jornada';
-    wz.regimes ||= {};
-    const fdsOk = wz.un.abertos[5] && wz.un.abertos[6];
-    const ops = [['', '5x2 (2 folgas)'], ...Object.entries(Escala.CICLOS).map(([k, c]) => [k, c.curto + (c.ciclo <= 4 ? ' (plantão)' : '')]), ...(fdsOk ? [['fds', 'Reveza sáb/dom']] : [])];
-    corpo = `<h1>Alguém trabalha num <mark>esquema diferente</mark>?</h1>
-      <p class="sub">Plantão (12x36, 24x48, 24x72), 4x2 ou revezando sábado e domingo (folga num, trabalha no outro). Se todo mundo é 5x2, é só continuar.</p>
-      <div class="q-reg">${comPessoas().flatMap(([x, fi2]) => Array.from({length: x.n}, (_, k) => { const ch = fi2 + ':' + k, nm = (x.nomes?.[k] || '').trim() || `${rotuloFuncao(x.nome)} ${k + 1}`;
-        return `<label class="q-reg-l"><span>${esc(nm)}<small>${esc(rotuloFuncao(x.nome))}</small></span><select data-reg="${ch}" aria-label="Jornada de ${esc(nm)}">${ops.map(([v, t]) => `<option value="${v}" ${(wz.regimes[ch] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`; })).join('')}</div>
+    regimesSugeridos();
+    const fdsOk = wz.un.abertos[5] && wz.un.abertos[6], ferAbre = feriadoAbreWz();
+    const ops = [['', '5x2 (2 folgas na semana)'], ...Object.entries(Escala.CICLOS).map(([k, c]) => [k, c.nome]), ...(fdsOk ? [['fds', 'Reveza sábado e domingo']] : [])];
+    const sel = (attr, v, rot, lista = ops) => `<select ${attr} aria-label="${esc(rot)}">${lista.map(([k, t]) => `<option value="${k}" ${(v || '') === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    corpo = `<h1>Qual a <mark>escala</mark> de cada um?</h1>
+      <p class="sub">5x2, 12x36, 24x48, 2x2, 6x2... Escolha para a função inteira ou pessoa por pessoa.${ferAbre ? ' Desmarque quem não trabalha nos feriados.' : ''}</p>
+      ${comPessoas().map(([x, fi2]) => { const tit = rotuloFuncao(x.nome), chs = Array.from({length: x.n}, (_, k) => fi2 + ':' + k), mesma = chs.every(c => (wz.regimes[c] || '') === (wz.regimes[chs[0]] || ''));
+        return `<div class="q-reg-fn"><div class="q-reg-tit"><b>${esc(tit)}</b>${x.n > 1 ? `<label class="q-reg-todos">Todos: ${sel(`data-regfn="${fi2}"`, mesma ? wz.regimes[chs[0]] : '-', 'Escala de todos de ' + tit, mesma ? ops : [['-', 'Cada um a sua'], ...ops])}</label>` : ''}</div>
+        <div class="q-reg">${chs.map((ch, k) => { const nm = (x.nomes?.[k] || '').trim() || `${tit} ${k + 1}`;
+          return `<div class="q-reg-l"><span>${esc(nm)}${ferAbre ? `<label class="q-reg-fer"><input type="checkbox" data-regfer="${ch}" ${wz.semFeriado?.[ch] ? '' : 'checked'}> Trabalha nos feriados</label>` : ''}</span>${sel(`data-reg="${ch}"`, wz.regimes[ch], 'Escala de ' + nm)}</div>`; }).join('')}</div></div>`; }).join('')}
       <p class="dica">O app alterna os plantões e os fins de semana entre as pessoas para não deixar dia descoberto. Dá para mudar depois em Colaboradores.</p>`;
     botao = ultima ? 'Gerar escala' : 'Continuar';
   } else if (id === 'jornada') {
@@ -701,6 +719,10 @@ function wizDesenha() {
     if (!v) return erro('Dê um nome. Ex.: Loja Centro.');
     wz.nomeUn = v; prox();
   });
+  if (id === 'feriados') {
+    escolheESegue($$('[data-fer]'), b => { u.feriados = b.dataset.fer; }, prox);
+    ok(() => { u.feriados ||= feriadoAbreWz() ? 'abre' : 'fecha'; prox(); });
+  }
   if (id === 'dias') {
     const aplica = pad => { u.abertos = pad.split('').map(Number); u.minimo = u.minimo.map((m, i) => u.abertos[i] ? (m || Math.max(...u.minimo, 1)) : 0); u.criticas.forEach(c => c.minimo = c.minimo.map((m, i) => u.abertos[i] ? (m || Math.max(...c.minimo, 1)) : 0)); };
     escolheESegue($$('[data-dias]'), b => { aplica(b.dataset.dias); $('#qDiasBox').classList.add('hide'); $('#qOutros').classList.remove('on'); }, prox);
@@ -776,7 +798,9 @@ function wizDesenha() {
     ok(() => { if (wz.setores.sim && comPessoas().every(([x]) => wz.setores.fora.includes(x.nome))) return erro('Deixe pelo menos um setor ou escolha "Não".'); prox(); });
   }
   if (id === 'regimes') {
-    $$('[data-reg]').forEach(sl => sl.onchange = () => { if (sl.value) wz.regimes[sl.dataset.reg] = sl.value; else wz.regimes[sl.dataset.reg] = ''; });
+    $$('[data-reg]').forEach(sl => sl.onchange = () => { wz.regimes[sl.dataset.reg] = sl.value; });
+    $$('[data-regfn]').forEach(sl => sl.onchange = () => { if (sl.value === '-') return; $$(`[data-reg^="${sl.dataset.regfn}:"]`).forEach(x => { x.value = sl.value; wz.regimes[x.dataset.reg] = sl.value; }); });
+    $$('[data-regfer]').forEach(c => c.onchange = () => { (wz.semFeriado ||= {})[c.dataset.regfer] = !c.checked; });
     ok(() => prox());
   }
   if (id === 'jornada') {
@@ -845,32 +869,39 @@ function contaJornada(j) {
 // monta o que vai para o servidor: unidade (com o mínimo por função) e as pessoas "Caixa 1", "Caixa 2"...
 function dadosDoQuiz() {
   const u = wz.un, s = seg(wz.setor || 'outro'), fs = comPessoas().map(([f]) => { sugereFuncao(f); return f; });
-  const mins = fs.map(f => f.minimo).reduce((a, m) => a + m, 0);
+  // mínimo que cabe: quem é de plantão não está todo dia (4 em 12x36 = 2 por dia)
+  const capDe = f => { const fi2 = wz.funcoes.indexOf(f); let t = 0; for (let k = 0; k < f.n; k++) t += diasSemanaWz(f, fi2 + ':' + k); return Math.floor(t / abertosN() + 1e-9); };
+  const minF = new Map(fs.map(f => [f, Math.max(f.minimo > 0 ? 1 : 0, Math.min(f.minimo, capDe(f)))]));
+  const mins = fs.map(f => minF.get(f)).reduce((a, m) => a + m, 0);
   const minimo = u.abertos.map(a => a ? Math.max(1, mins) : 0);
-  const criticas = fs.filter(f => f.minimo > 0).map(f => {
+  const criticas = fs.filter(f => minF.get(f) > 0).map(f => {
     const base = s.criticas.find(c => c.nome === f.nome);
-    return {nome: f.nome, chave: semAcentoWz(rotuloFuncao(f.nome)).slice(0, 20), cargo: f.nome, minimo: u.abertos.map(a => a ? f.minimo : 0), explica: base?.explica || ''};
+    return {nome: f.nome, chave: semAcentoWz(rotuloFuncao(f.nome)).slice(0, 20), cargo: f.nome, minimo: u.abertos.map(a => a ? minF.get(f) : 0), explica: base?.explica || ''};
   });
-  const semanaMax = Math.max(...fs.map(f => jornadaDe(f).semana));
+  const so5x2 = fs.filter(f => { const fi2 = wz.funcoes.indexOf(f); return Array.from({length: f.n}, (_, k) => fi2 + ':' + k).some(ch => !Escala.ehCiclo(wz.regimes?.[ch])); });
+  const semanaMax = Math.max(...(so5x2.length ? so5x2 : fs).map(f => jornadaDe(f).semana));
   const entradas = fs.map(f => minDe(f.entrada)), saidas = fs.map(f => { const e = minDe(f.entrada); let x = minDe(f.saida); if (x <= e) x += 1440; return x; });
   // Funcionamento: o horário do segmento (o quiz não pergunta), alargado se alguma jornada começa antes ou termina depois.
   // Só com a entrada e a saída da equipe, um mercado 7h–21h ficava "7h às 16h" e a análise perdia o aviso dos turnos.
   const abreSeg = minDe(u.abre || s.abre), fechaSeg = Math.max(minDe(u.fecha || s.fecha), abreSeg);
-  const funcoes = fs.map(f => ({nome: f.nome, n: f.n, dias: f.dias, entrada: f.entrada, saida: f.saida, intervalo: f.intervalo, folga: {modo: f.folga.modo, dias: f.folga.dias}, minimo: f.minimo, critica: !!f.critica}));
+  const funcoes = fs.map(f => ({nome: f.nome, n: f.n, dias: f.dias, entrada: f.entrada, saida: f.saida, intervalo: f.intervalo, folga: {modo: f.folga.modo, dias: f.folga.dias}, minimo: minF.get(f), critica: !!f.critica}));
   // 12x36 e fim de semana revezado: alterna entre as pessoas (plantão um dia sim, outro não; sábado/domingo)
   const ini = semanaInicial(), cont = {f: 0}, fiDe = f => wz.funcoes.indexOf(f);
   const regDe = (f, i) => {
     const r = wz.regimes?.[fiDe(f) + ':' + i];
     // cada esquema reveza o próprio grupo: 12x36 um em cada dia, 24x72 um em cada um dos 4 dias, 4x2 começa 2 dias depois...
-    if (Escala.ehCiclo(r)) { const c = Escala.CICLOS[r], k = (cont[r] = (cont[r] ?? -1) + 1); return {regime: r, plantao_inicio: soma(ini, (k * (c.ciclo - c.trab || 1)) % c.ciclo)}; }
+    if (Escala.ehCiclo(r)) { const c = Escala.CICLOS[r], k = (cont[r] = (cont[r] ?? -1) + 1);
+      // plantão de 12h: 07:00–19:00; de 24h: sem horário (o dia inteiro); 4x2, 6x2, 5x1: o horário da função
+      const hor = c.horasDia === 12 ? {entrada: '07:00', saida: '19:00', intervalo_min: 60} : c.horasDia === 24 ? {entrada: null, saida: null, intervalo_min: null} : {};
+      return {regime: r, plantao_inicio: soma(ini, (k * (c.ciclo - c.trab || 1)) % c.ciclo), ...hor}; }
     if (r === 'fds' && u.abertos[5] && u.abertos[6]) return {fds_alterna: Escala.fdsPara(ini, cont.f++ % 2 ? 6 : 5)};
     return {};
   };
-  const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({...regDe(f, i), nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
+  const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({sem_feriado: !!wz.semFeriado?.[fiDe(f) + ':' + i], nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
     entrada: f.entrada, saida: f.saida, intervalo_min: f.intervalo,
-    folga_fixa: f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : []}))).slice(0, 200);
-  const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? f.minimo : 0)})) : [];
-  return {setores, unidade: {...u, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
+    folga_fixa: f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : [], ...regDe(f, i)}))).slice(0, 200);
+  const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? minF.get(f) : 0)})) : [];
+  return {setores, unidade: {...u, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
     abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
 }
 async function wizGerar() {
@@ -885,7 +916,7 @@ async function wizGerar() {
     if (!r.escala) return telaPagar();
     // o total de funcionários da empresa sai da equipe contada no quiz (o cadastro não pergunta mais)
     if (!wz.soUnidade && !(typeof cd !== 'undefined' && +cd?.funcionarios_qtd)) api('/api/empresa', {method: 'PUT', body: {funcionarios_qtd: pessoas.length}}).catch(() => {});
-    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; telaFimQuiz({pessoas: pessoas.length, unidade: unidade.nome});
+    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; telaFimQuiz({pessoas: pessoas.length, unidade: unidade.nome, plantao: pessoas.some(p => Escala.ehCiclo(p.regime))});
   } catch (err) {
     wz.i = perguntas().length - 1; wizDesenha(); $('#wzErro').textContent = err.message;
   }
@@ -901,7 +932,7 @@ async function telaFimQuiz(info = {}) {
   // o que ficou pronto, em 3 linhas: quem, a regra e a partir de quando
   const feito = `<ul class="fim-feito">
       <li><b>${info.pessoas ? plural(info.pessoas, 'colaborador', 'colaboradores') : 'Sua equipe'}</b><span>${info.unidade ? esc(info.unidade) : 'na escala'}</span></li>
-      <li><b>2 folgas por semana</b><span>domingo em rodízio, dentro da nova lei</span></li>
+      <li><b>${info.plantao ? 'Folgas e plantões' : '2 folgas por semana'}</b><span>${info.plantao ? 'plantões alternados e domingo em rodízio' : 'domingo em rodízio, dentro da nova lei'}</span></li>
       <li><b>4 semanas prontas</b><span>a partir de ${br(ini)} · as próximas se montam sozinhas</span></li></ul>`;
   const reaisX = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
   const play = playStore ? `<a class="fim-play" href="https://play.google.com/store/apps/details?id=com.suaescala5x2.app" target="_blank" rel="noopener">
@@ -1851,7 +1882,7 @@ function folhaFunc(f) {
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
     <label for="efRegime">Jornada ${ii('jornada')}</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option>${Object.entries(Escala.CICLOS).map(([k, c]) => `<option value="${k}" ${f.regime === k ? 'selected' : ''}>${c.nome}</option>`).join('')}</select><p class="dica" id="efRegDica" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}>Não precisa de data de início: a troca é automática. Até 15/12/2026 a escala sai em 6x1 (1 folga) e a partir de 16/12/2026 em 5x2 (2 folgas).</p>
-    <div id="efPlantaoBox" ${Escala.ehCiclo(f.regime) ? '' : 'hidden'}><label for="efPlantao" id="efPlantaoRot">${f.regime === '4x2' ? 'Primeiro dia de trabalho do ciclo' : 'Dia de um plantão'}</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
+    <div id="efPlantaoBox" ${Escala.ehCiclo(f.regime) ? '' : 'hidden'}><label for="efPlantao" id="efPlantaoRot">${Escala.ehPlantao(f.regime) || !Escala.ehCiclo(f.regime) ? 'Dia de um plantão' : 'Primeiro dia de trabalho do ciclo'}</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
       <p class="dica" style="margin-top:4px" id="efCicloDica"></p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
     <label for="efAlm">Almoço (intervalo)</label><select id="efAlm">${opcoesAlmoco(f.intervalo_min)}</select>
@@ -1900,11 +1931,12 @@ function folhaFunc(f) {
     $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia · ${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
   };
   ['#efEnt', '#efSai', '#efAlm'].forEach(k => { $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); contaJornada();
-  const dicaCiclo = () => { const r = $('#efRegime').value; $('#efPlantaoRot').textContent = r === '4x2' ? 'Primeiro dia de trabalho do ciclo' : 'Dia de um plantão';
-    $('#efCicloDica').textContent = ({'12x36': 'A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).',
-      '24x48': 'Um plantão de 24h a cada 3 dias. Passa das 40h por semana: só vale se a convenção coletiva da categoria prever. Confirme com o contador.',
-      '24x72': 'Um plantão de 24h a cada 4 dias, contado dessa data. Precisa estar previsto na convenção coletiva da categoria. Confirme com o contador.',
-      '4x2': 'Trabalha 4 dias seguidos e folga 2, contado dessa data. O domingo de folga cai em semanas diferentes: no comércio, confirme o revezamento do domingo com o contador.'})[r] || ''; };
+  const dicaCiclo = () => { const r = $('#efRegime').value, c = Escala.CICLOS[r]; $('#efPlantaoRot').textContent = Escala.ehPlantao(r) ? 'Dia de um plantão' : 'Primeiro dia de trabalho do ciclo';
+    if (!c) { $('#efCicloDica').textContent = ''; return; }
+    const med = Escala.mediaSemanal(r, +atual?.horas_dia || 8), lim = Escala.limiteSemanal(hojeIso());
+    $('#efCicloDica').textContent = (r === '12x36' ? 'A escala segue dia sim, dia não a partir dessa data. A 12x36 já compensa domingo e feriado (CLT, art. 59-A).'
+      : `${c.nome}, contado dessa data. Precisa estar no acordo ou na convenção coletiva da categoria.`)
+      + ` Dá ${Escala.hm(med)} por semana na média${med > lim + 1e-9 ? `, acima de ${lim}h: só vale se a convenção coletiva autorizar. Confirme com o contador.` : '.'}`; };
   dicaCiclo();
   $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
@@ -2017,7 +2049,7 @@ function desenhaConfig() {
   pintaLogoUnidade();
   const fc = atual.feriados_config || {};
   cfg = {abertos: [...atual.abertos], minimo: [...atual.minimo], criticas: (atual.criticas || []).map(c => ({...c, minimo: [...c.minimo]})),
-    feriados_config: {abre: [...(fc.abre || [])], fecha: [...(fc.fecha || [])], removidos: [...(fc.removidos || [])], extras: (fc.extras || []).map(x => ({...x}))}};
+    feriados_config: {abre: [...(fc.abre || [])], fecha: [...(fc.fecha || [])], removidos: [...(fc.removidos || [])], extras: (fc.extras || []).map(x => ({...x})), ...(fc.padrao && {padrao: fc.padrao})}};
   ferMes = hojeIso().slice(0, 7);
   $('#cfSetor').innerHTML = SEG_ORDEM.map(k => `<option value="${k}">${esc(seg(k).nome)}</option>`).join('');
   $('#cfNome').value = atual.nome; $('#cfSetor').value = atual.setor; $('#cfHoras').value = +atual.horas_dia || 8;
@@ -2038,12 +2070,13 @@ const FER_ATE = 2030;
 const TIPO_FER = {nacional: 'Nacional', estadual: 'Estadual', municipal: 'Municipal', extra: 'Adicionado por você', facultativo: 'Ponto facultativo'};
 function feriadosConfig() {
   const el = $('#cfFeriados'); if (!el) return;
-  const fc = cfg.feriados_config, padrao = !!cfg.abertos[6], ctx = {...conta.ctx, config: Escala.configFeriados(fc, cfg.abertos)}, a = +ferMes.slice(0, 4), a0 = +hojeIso().slice(0, 4), de = a === a0 ? hojeIso() : a + '-01-01', ate = a + '-12-31';
+  const fc = cfg.feriados_config, padrao = Escala.configFeriados(fc, cfg.abertos).padraoAbre, ctx = {...conta.ctx, config: Escala.configFeriados(fc, cfg.abertos)}, a = +ferMes.slice(0, 4), a0 = +hojeIso().slice(0, 4), de = a === a0 ? hojeIso() : a + '-01-01', ate = a + '-12-31';
   const lista = Escala.feriadosEntre(de, ate, ctx);
   const diaSem = d => DIA_LONGO[(new Date(d + 'T12:00:00').getDay() + 6) % 7].toLowerCase();
   el.innerHTML = `<label style="margin-top:18px">Feriados</label>
     <div class="fer-nav"><button type="button" class="link" id="ferAnt" aria-label="Ano anterior" ${a <= a0 ? 'disabled' : ''}>‹</button><b>${a === a0 ? 'Próximos feriados de ' + a : 'Feriados de ' + a}</b><button type="button" class="link" id="ferProx" aria-label="Próximo ano" ${a >= FER_ATE ? 'disabled' : ''}>›</button></div>
-    <p class="dica" style="margin-top:4px">${padrao ? 'Como a unidade abre no domingo, ela abre nos feriados. Desmarque o feriado em que fecha: nele todos folgam.' : 'Sem marcar, a unidade fecha no feriado e todos folgam.'}</p>
+    <label for="ferPadrao" style="margin-top:8px">Nos feriados, a unidade ${ii('feriadoAbre')}</label><select id="ferPadrao"><option value="abre" ${padrao ? 'selected' : ''}>Abre (quem trabalha recebe em dobro ou ganha outra folga)</option><option value="fecha" ${padrao ? '' : 'selected'}>Fecha (todos folgam)</option></select>
+    <p class="dica" style="margin-top:4px">${padrao ? 'Desmarque abaixo o feriado em que fecha: nele todos folgam. Quem não trabalha em feriado: desmarque "Trabalha nos feriados" no cadastro da pessoa.' : 'Marque abaixo o feriado em que a unidade abre.'}</p>
     <ul class="fer-lista">${lista.map(f => f.tipo === 'facultativo'
       ? `<li class="removido"><div><b>${dm(f.data)} · ${esc(f.nome)}</b><small>${diaSem(f.data)} · Ponto facultativo · dia normal</small></div>
       <button type="button" class="link" data-fer-vira="${f.data}" data-nome="${esc(f.nome)}">Fechar neste dia</button></li>`
@@ -2055,6 +2088,7 @@ function feriadosConfig() {
       <div class="lado"><div><label for="ferData">Data</label><input id="ferData" type="date" value="${de}"></div><div><label for="ferNome">Nome</label><input id="ferNome" placeholder="Ex.: Padroeiro da cidade"></div></div>
       <button type="button" class="btn sec" id="ferAdd" style="margin-top:8px">Adicionar</button></details>`;
   const tira = (l, d) => { const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); };
+  $('#ferPadrao').onchange = () => { fc.padrao = $('#ferPadrao').value; fc.abre = []; fc.fecha = []; feriadosConfig(); };
   $('#ferAnt').onclick = () => { if (a > a0) { ferMes = (a - 1) + '-01'; feriadosConfig(); } };
   $('#ferProx').onclick = () => { if (a < FER_ATE) { ferMes = (a + 1) + '-01'; feriadosConfig(); } };
   // ponto facultativo: vira feriado da unidade (fechada, todos folgam)

@@ -169,7 +169,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const datas = l => [...new Set((Array.isArray(l) ? l : []).map(dataValida).filter(Boolean))].sort().slice(-400);
     const extras = (Array.isArray(v.extras) ? v.extras : []).map(x => ({ data: dataValida(x?.data), nome: limpa(x?.nome, 60) || 'Feriado' }))
       .filter(x => x.data).filter((x, i, l) => l.findIndex(y => y.data === x.data) === i).sort((a, b) => a.data < b.data ? -1 : 1).slice(-200);
-    return { abre: datas(v.abre), fecha: datas(v.fecha), removidos: datas(v.removidos), extras };
+    return { abre: datas(v.abre), fecha: datas(v.fecha), removidos: datas(v.removidos), extras, ...(['abre', 'fecha'].includes(v.padrao) && { padrao: v.padrao }) };
   }
   const fixosDias = v => [...new Set((Array.isArray(v) ? v : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d < 7))].slice(0, 6);
   app.get('/api/equipes', L, erro(async (req, res) => {
@@ -1164,18 +1164,18 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       folga_fixa: fixos(p?.folga_fixa), folga_pref: fixosDias(p?.folga_pref), dias_semana: Math.max(1, Math.min(5, Math.round(+p?.dias_semana) || 5)),
       entrada: hora(p?.entrada), saida: hora(p?.saida), intervalo_min: p?.intervalo_min == null ? null : Math.max(0, Math.min(240, Math.round(+p.intervalo_min) || 0)),
       regime: ehCiclo(p?.regime) ? p.regime : '5x2', plantao_inicio: ehCiclo(p?.regime) ? dataValida(p?.plantao_inicio) || hojeBR() : null,
-      fds_alterna: !ehCiclo(p?.regime) && (p?.fds_alterna === 0 || p?.fds_alterna === 1) ? p.fds_alterna : null }))
+      fds_alterna: !ehCiclo(p?.regime) && (p?.fds_alterna === 0 || p?.fds_alterna === 1) ? p.fds_alterna : null, sem_feriado: !!p?.sem_feriado }))
       .filter(p => p.nome).slice(0, 200);
     if (!pessoas.length) return res.status(400).json({ erro: 'Informe pelo menos uma pessoa da equipe.' });
     const { rows: n } = await q('select count(*)::int c from equipes where usuario_id=$1', [req.conta.id]);
     if (n[0].c >= 300) return res.status(400).json({ erro: 'Limite de 300 unidades por empresa. Crie outra empresa em Mais.' });
-    const { rows: [eq] } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *',
-      [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes)]);
+    const { rows: [eq] } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *',
+      [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes), JSON.stringify(u.feriados_config)]);
     if (b.empresa || !(await configDe(req.conta.id)).segmento) await q(`insert into empresa_config (conta_id, segmento) values ($1,$2)
       on conflict (conta_id) do update set segmento=coalesce(empresa_config.segmento, excluded.segmento)`, [req.conta.id, u.setor]);
-    await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, entrada, saida, intervalo_min, regime, plantao_inicio, fds_alterna)
-      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.entrada, x.saida, x.intervalo_min, x.regime, x.plantao_inicio, x.fds_alterna
-      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, entrada text, saida text, intervalo_min int, regime text, plantao_inicio date, fds_alterna smallint)`,
+    await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, entrada, saida, intervalo_min, regime, plantao_inicio, fds_alterna, sem_feriado)
+      select $1, x.nome, x.cargo, x.folga_fixa, x.folga_pref, x.dias_semana, x.entrada, x.saida, x.intervalo_min, x.regime, x.plantao_inicio, x.fds_alterna, coalesce(x.sem_feriado, false)
+      from jsonb_to_recordset($2::jsonb) as x(nome text, cargo text, folga_fixa jsonb, folga_pref jsonb, dias_semana int, entrada text, saida text, intervalo_min int, regime text, plantao_inicio date, fds_alterna smallint, sem_feriado boolean)`,
     [eq.id, JSON.stringify(pessoas)]);
     if (Array.isArray(b.setores) && b.setores.length) await setores.criaLote(eq.id, b.setores);
     auditar(req, `Cadastrou a unidade ${u.nome} com ${pessoas.length} pessoa(s)`);
