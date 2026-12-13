@@ -383,6 +383,7 @@ async function telaInicio() {
     novo && !cont && { k: 'novo-ciencia', ir: 'escala/pedidos', alt: 'Novidade: cada colaborador confirma que leu a escala e pode pedir troca de folga pelo link.' },
     novo && { k: 'novo-relatorios', ir: 'relatorios', alt: 'Novidade: relatórios do mês prontos, em planilha ou impressão.' },
     novo && !cont && { k: 'novo-banco', ir: 'colaboradores/banco', alt: 'Novidade: banco de horas com saldo de cada colaborador e prazo de compensação.' },
+    novo && cont && { k: 'novo-painel', ir: 'contador', alt: 'Para a contabilidade: suas empresas num painel só, com quem fechou e quem tem pendência.' },
     { k: 'escala', ir: p.unidades ? 'escala' : 'comecar', alt: 'Sua escala 5x2 pronta em 2 minutos. Responda umas perguntas e a semana sai dentro da nova lei.' },
     { k: 'lei', ir: 'aula', alt: 'Aulas: a nova lei em poucos minutos.' },
     !cont && { k: 'enviar', ir: 'escala/publicar', alt: 'Publique a escala por WhatsApp, PDF, Excel ou link. Cada colaborador vê as próprias folgas no celular.' },
@@ -394,8 +395,8 @@ async function telaInicio() {
     && !(b.k === 'escala' && p.unidades) && !(b.k === 'enviar' && p.escala_enviada));
   const carrosselImg = !bannersImg.length ? '' : `<section class="bn-car" aria-roledescription="carrossel" aria-label="Destaques">
       <div class="bn-trilho" id="bnTrilho">${bannersImg.map((b, i) => `<a class="bn-item" href="#${b.ir}" data-ir="${b.ir}" aria-roledescription="slide" aria-label="${i + 1} de ${bannersImg.length}">
-        <picture><source media="(max-width:760px)" srcset="/img/banners/${b.k}-cel.webp?v=4" width="1200" height="400">
-        <img src="/img/banners/${b.k}-pc.webp?v=4" alt="${esc(b.alt)}" width="2400" height="300" ${i ? 'loading="lazy"' : 'loading="eager" fetchpriority="high"'} decoding="async"></picture></a>`).join('')}</div>
+        <picture><source media="(max-width:760px)" srcset="/img/banners/${b.k}-cel.webp?v=5" width="1200" height="400">
+        <img src="/img/banners/${b.k}-pc.webp?v=5" alt="${esc(b.alt)}" width="2400" height="300" ${i ? 'loading="lazy"' : 'loading="eager" fetchpriority="high"'} decoding="async"></picture></a>`).join('')}</div>
       <div class="bn-ctl"><span id="bnN" aria-live="polite">1/${bannersImg.length}</span><button type="button" id="bnAnt" aria-label="Destaque anterior">‹</button><button type="button" id="bnProx" aria-label="Próximo destaque">›</button></div>
     </section>`;
   // um cartão de próximo passo, com a capa do passo
