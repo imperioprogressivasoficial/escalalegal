@@ -36,13 +36,14 @@ const II_TEXTO = {
   ciencia: 'Cada colaborador abre o link da escala e toca em "Li e estou ciente". Se a escala dele mudar, ele precisa confirmar de novo. Os pedidos de troca de folga chegam aqui para você aprovar ou recusar.',
   fds: 'Revezar: num fim de semana a pessoa folga no sábado e trabalha no domingo, no seguinte o contrário, sozinho. "A escala decide" deixa o app escolher pelo rodízio de domingo da lei.',
   preferencia: 'Dias em que a pessoa prefere folgar. O app tenta, mas pode mudar para cobrir o mínimo do dia ou cumprir a lei. Para garantir, use a folga fixa.',
+  diasSemana: 'Quantos dias a pessoa trabalha por semana. 5 = 2 folgas (a 5x2). Com 4 dias ela ganha 3 folgas toda semana. Se alguém aparece com folga demais, confira aqui.',
   contabilidade: 'Libere o e-mail do seu contador: ele vê as escalas, faltas, atestados e férias, e baixa o fechamento do mês, sem poder mudar nada. Não tem custo.',
 };
 // para cada izinho: [aula (#aula/...), categoria da Central de ajuda]
 const II_LINK = { fx: ['folgas', 'colaboradores'], fb: ['folgas', 'banco'], minimo: [null, 'escala'], saldoAntes: ['banco', 'banco'], noMes: ['banco', 'banco'], saldo: ['banco', 'banco'],
   prazo: ['banco', 'banco'], feriadoAbre: ['4', 'escala'], descontar: ['folgas', 'banco'], jornada: [null, 'colaboradores'], folgaFixa: ['folgas', 'colaboradores'], ultimo: [null, 'colaboradores'],
   competencia: [null, 'fechamento'], horasDia: ['virada', 'escala'], minimoDia: [null, 'escala'], enviar: [null, 'publicar'], ciencia: [null, 'publicar'], fds: ['folgas', 'colaboradores'],
-  preferencia: ['folgas', 'colaboradores'], contabilidade: [null, 'fechamento'] };
+  preferencia: ['folgas', 'colaboradores'], contabilidade: [null, 'fechamento'], diasSemana: [null, 'colaboradores'] };
 const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" aria-label="O que é isso?" aria-expanded="false">i</button>` : '';
 (function ligaII() {
   let pop = null, dono = null;
@@ -1340,9 +1341,13 @@ function folhaPessoaDia(f, d) {
   }
   if (c === 'F') {
     const trab = outros('T');
+    const nFolgas = sem[f].filter((x, i) => x === 'F' && e.abertos[i]).length;
     folha(`<h2>${esc(n1)} folga ${quando}</h2><p style="margin-top:6px">Para qual dia você quer mudar a folga?</p>
-      ${trab.length ? botoesDias(trab, 'para') : '<p class="dica" style="margin-top:12px">Não tem outro dia para trocar nesta semana.</p>'}`);
+      ${trab.length ? botoesDias(trab, 'para') : '<p class="dica" style="margin-top:12px">Não tem outro dia para trocar nesta semana.</p>'}
+      <p class="dica" style="margin-top:16px">Ou a folga não era para existir:</p>
+      <div class="opcoes-grandes"><button id="fpTira">Só tirar a folga<small>${esc(n1)} trabalha ${naDia(d)} e as outras folgas continuam${nFolgas <= 2 ? '. Fica com menos de 2 folgas na semana' : ''}</small></button></div>`);
     $$('[data-para]').forEach(b => b.onclick = () => trocaCelulas([[f, d], [f, +b.dataset.para]], `Pronto. ${n1} agora folga ${DIA_LONGO[+b.dataset.para].toLowerCase()}.`));
+    $('#fpTira').onclick = () => trocaCelulas([[f, d]], `Pronto. ${n1} trabalha ${DIA_LONGO[d].toLowerCase()}.`);
     return;
   }
   const folgas = outros('F');
@@ -1858,7 +1863,7 @@ function folhaFunc(f) {
         <p class="dica" style="margin-top:4px">Revezar: todo fim de semana folga num dia e trabalha no outro, alternando sozinho a cada semana. A outra folga cai num dia de semana (a folga fixa, se tiver).</p></div>`; })() : ''}
     <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido) ${ii('preferencia')}</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
-    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
+    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana ${ii('diasSemana')}</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
     <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala ${ii('ultimo')}</label>
     <p class="dica" style="margin-top:4px">Para quem fica de fora da ordem alfabética, como o gerente ou o dono.</p>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
