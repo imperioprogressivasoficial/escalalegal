@@ -1016,7 +1016,7 @@ async function telaEscala() {
   if (!semData) semData = semanaInicial();
   $('#semTit').textContent = tituloSemana(semData, modoEsc === 'mes' ? 27 : 6);
   $('#escModos').innerHTML = `<div class="esc-per" role="group" aria-label="Período">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']].map(([k, t]) => `<button type="button" data-ir="escala${k === 'dia' ? '' : '/' + k}" class="${modoEsc === k ? 'on' : ''}" ${modoEsc === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</div>
-    <label class="esc-ver"><span>Visualizar por</span><span class="esc-ver-sel"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO_VER[vistaEsc]}</svg><select id="escVista">${[['quadro', 'Quadro'], ['pessoa', 'Colaborador'], ['agenda', 'Agenda']].map(([k, t]) => `<option value="${k}" ${vistaEsc === k ? 'selected' : ''}>${t}</option>`).join('')}</select></span></label>`;
+    <label class="esc-ver"><span>Visualizar por</span><span class="esc-ver-sel"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO_VER[vistaEsc]}</svg><select id="escVista">${[['quadro', 'Quadro'], ['pessoa', 'Colaborador'], ['agenda', 'Agenda']].map(([k, t]) => `<option value="${k}" ${vistaEsc === k ? 'selected' : ''}>${t}</option>`).join('')}</select></span></label>${modoEsc === 'mes' ? `<button type="button" id="mesCurto" class="esc-curto" role="switch" aria-checked="${mesSigla}" title="Mostrar só a letra (T, F) para caber o mês numa tela" hidden><span class="sw" aria-hidden="true"></span>Resumido</button>` : ''}`;
   $('#escVista').onchange = ev => { vistaEsc = ev.target.value; gravar('esc:vista', vistaEsc); $('#escModos .esc-ver-sel svg').innerHTML = ICO_VER[vistaEsc]; if (modoEsc === 'mes') desenhaMes(); else if (semana?.escala) desenhaSemana(); };
   $('#semSub').textContent = modoEsc === 'mes' ? '4 semanas' : semData === segHoje ? 'Esta semana' : semData === soma(segHoje, 7) ? 'Semana que vem' : semData === soma(segHoje, -7) ? 'Semana passada' : '';
   $('#escCorpo').innerHTML = esqueletoSemana();
@@ -1111,13 +1111,14 @@ function htmlQuadroMes(q, soCobertura) {
   const conf = soCobertura ? conferenciaMes(q, null, true) : null;
   return `<div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas"><table class="tabela-escala tab-mes">
     <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.feriado ? `<i class="fer-ico" aria-hidden="true">${icoFer(d.feriado)}</i>` : ''}${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
-    <tbody>${q.funcs.map((f, fi) => `<tr><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}</span></td>${q.linhas[fi].map(c => {
-      if (c === null) return '<td class="sem">–</td>';
-      if (c === 'X') return '<td class="fc">–</td>';
-      return `<td class="${COD[c] ? 'A' : c}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(mesSigla ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
+    <tbody>${q.funcs.map((f, fi) => `<tr><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}</span></td>${q.linhas[fi].map((c, i) => {
+      const fc = q.dias[i]?.feriado ? ' fer-col' : '';
+      if (c === null) return `<td class="sem${fc}">–</td>`;
+      if (c === 'X') return `<td class="fc${fc}">–</td>`;
+      return `<td class="${COD[c] ? 'A' : c}${fc}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(mesSigla ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
     }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody>
-    <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? '<td>–</td>' : d.ferFechado ? '<td title="Feriado: unidade fechada">–</td>'
-      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div>
+    <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? `<td${d.feriado ? ' class="fer-col"' : ''}>–</td>` : d.ferFechado ? '<td class="fer-col" title="Feriado: unidade fechada">–</td>'
+      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : d.feriado ? 'fer-col' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div>
     ${conf ? `<p class="conf-mes ${conf.ok ? 'ok' : 'ruim'}">${conf.ok ? '✓ Tudo certo na cobertura' : esc(conf.problemas.slice(0, 3).join(' · ')) + (conf.problemas.length > 3 ? ` e mais ${conf.problemas.length - 3}` : '')}</p>` : ''}`;
 }
 async function desenhaMes() {
@@ -1136,7 +1137,6 @@ async function desenhaMes() {
   const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
   const LEG_MES = mesSigla ? LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`)
     : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra');
-  const jeito = `<div class="setor-chips mes-jeito" role="group" aria-label="Como mostrar cada dia"><span>Mostrar</span><button type="button" data-mes-curto="0" class="${mesSigla ? '' : 'on'}" aria-pressed="${!mesSigla}">Palavra inteira</button><button type="button" data-mes-curto="1" class="${mesSigla ? 'on' : ''}" aria-pressed="${mesSigla}">Resumido (T, F)</button></div>`;
   const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
   const ed = podeEditar();
   const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Enviar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
@@ -1148,11 +1148,11 @@ async function desenhaMes() {
       unidades.push({id: u.id, nome: u.nome, sems: ss, q: !ss.length ? null : u.id === atual.id ? q : quadroMes(ss, ano, mes, ctxU(u))});
     }
     mesTodasDados = unidades.filter(u => u.q);
-    corpo = jeito + unidades.map(u => `<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
+    corpo = unidades.map(u => `<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
   } else if (!q) {
     corpo = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>' + (ed ? botoes : '');
   } else {
-    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `${jeito}<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
+    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
     corpo = `${chipsSetor()}${vistaMes}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   }
   $('#escCorpo').innerHTML = troca + corpo;
@@ -1160,7 +1160,8 @@ async function desenhaMes() {
     const r = t.closest('.rolagem'), alvo = t.querySelector('th.hoje') || t.querySelector('th.com');
     if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 4);
   });
-  $$('[data-mes-curto]').forEach(b => b.onclick = () => { mesSigla = b.dataset.mesCurto === '1'; gravar('mes:curto', mesSigla ? '1' : ''); desenhaMes(); });
+  const sw = $('#mesCurto');
+  if (sw) { sw.hidden = !(todas || (q && vistaEsc === 'quadro')); sw.setAttribute('aria-checked', mesSigla); sw.onclick = () => { mesSigla = !mesSigla; gravar('mes:curto', mesSigla ? '1' : ''); desenhaMes(); }; }
   $$('[data-mes-todas]').forEach(b => b.onclick = () => { mesTodas = b.dataset.mesTodas === '1'; gravar('mes:todas', mesTodas ? '1' : ''); desenhaMes(); });
   const bx = $('#btnExportar');
   if (bx) bx.onclick = async () => {

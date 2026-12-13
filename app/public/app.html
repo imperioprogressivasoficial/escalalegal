@@ -1285,7 +1285,16 @@ table.tabela-escala.tab-mes{min-width:980px}
 .mes-sigla .tab-mes tbody td.T,.mes-sigla .tab-mes tbody td.F,.mes-sigla .tab-mes tbody td.A{min-width:30px}
 .cores-mes.mes-sigla .tab-mes tbody td.T .cel-c,.cores-mes.mes-sigla .tab-mes tbody td.F .cel-c{padding:4px 2px;font-size:.75rem}
 .mes-sigla .tab-mes tbody td .cel-c{font-size:.75rem}
-.mes-jeito{align-items:center}.mes-jeito>span{flex:none;font-size:.875rem;font-weight:700;color:#5b6b85;margin-right:2px}
+.cores-mes .tab-mes tbody td.fer-col,.tab-mes td.fer-col,.tab-mes th.fer{background:#dde1e7}
+:root[data-tema="escuro"] .tab-mes td.fer-col,:root[data-tema="escuro"] .cores-mes .tab-mes tbody td.fer-col,:root[data-tema="escuro"] .tab-mes th.fer{background:rgba(255,255,255,.09)}
+#escModos .esc-curto{display:inline-flex;justify-self:start;align-self:flex-start;max-width:max-content;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--linha2);color:var(--mut);font-weight:700;font-size:.82rem;cursor:pointer;white-space:nowrap}
+#escModos .esc-curto[hidden]{display:none}
+.esc-curto .sw{position:relative;width:30px;height:18px;border-radius:9px;background:#c5cdd8;transition:background .15s}
+.esc-curto .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.esc-curto[aria-checked="true"]{color:var(--tinta)}
+.esc-curto[aria-checked="true"] .sw{background:var(--azul,#1351b4)}
+.esc-curto[aria-checked="true"] .sw::after{transform:translateX(12px)}
+@media(prefers-reduced-motion:reduce){.esc-curto .sw,.esc-curto .sw::after{transition:none}}
 .cores-mes .tab-mes tbody td.T{background:transparent}
 .cores-mes .tab-mes tbody td.T .cel-c{background:var(--mes-t);color:var(--mes-t-tx)}
 .cores-mes .tab-mes tbody td.F{background:transparent}
