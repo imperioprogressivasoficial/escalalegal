@@ -14,3 +14,6 @@ Drive: pasta "Instagram - Sua Escala 5x2" na conta do Bruno, com:
 4. Não postar - preço antigo: os 4 UGC, o reels "blindada", a VSL e os estáticos n5 terminam com R$ 97,90 anual, R$ 97 ou garantia. Precisam de tela final nova antes de postar.
 
 `c-apresentadora.mp4` tem apresentadora feita por IA: marcar "conteúdo feito com IA" e não apresentar como cliente.
+
+## Destaques (stories 1080x1920)
+`destaques/<destaque>/01.jpg ...`, na ordem: como-funciona (7), nova-lei (7), como-publicar (6), seu-contador (6), duvidas (8). Cada um começa com uma capa e termina com "Toque no link da bio". Gerar de novo: `node destaques.js` (textos no próprio arquivo; fatos da ajuda). Nada importante nos 250px de cima nem nos 320px de baixo. As capas redondas dos destaques já estão no perfil.
