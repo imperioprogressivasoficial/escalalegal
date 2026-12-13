@@ -41,7 +41,7 @@ async function folhaColab(ci, tr) {
   tr = tr || await api(`/api/trocas?equipe=${atual.id}`);
   const quando = t => t ? `${new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} às ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}` : '';
   const ST_TR = { pendente: 'Esperando', aprovada: 'Aprovado', recusada: 'Recusado' };
-  folha(`<h2>Ciência da escala</h2>
+  folha(`<h2>Ciência da escala ${ii('ciencia')}</h2>
     <p class="dica" style="margin-top:4px">Cada colaborador abre o link da equipe, escolhe o nome e toca em <b>Li e estou ciente</b>. Se a escala dele mudar, ele confirma de novo.</p>
     ${ci.link ? '' : '<div class="aviso azul" style="margin-top:12px">A unidade ainda não tem link. Mande a escala pelo link da equipe em Enviar escala.</div>'}
     <ul class="ci-lista">${ci.pessoas.map(p => { const [k, t] = ST_CI[p.status]; return `<li>${avc(p.nome)}<span><b>${esc(p.nome)}</b><small>${esc(p.cargo || '')}</small></span><span class="ci-st ${k}">${t}${p.status === 'ciente' ? `<small>${quando(p.confirmado_em)}</small>` : ''}</span></li>`; }).join('')}</ul>

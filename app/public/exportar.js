@@ -214,7 +214,7 @@ function botoesExportar() {
     <p class="saida-tit">Arquivos e contabilidade</p><div class="tiles">${['pdf', 'docx', 'xlsx', 'pptx', ...(ed ? ['sheets'] : []), 'jpg', 'imprimir', 'csv'].map(tile).join('')}</div>`;
 }
 function folhaExportar() {
-  folha(`<h2>Enviar escala</h2><p style="margin-top:4px" class="dica">${modoEsc === 'mes' ? 'O mês inteiro numa página só, com o resumo da lei.' : `4 semanas a partir de ${dm(semData)}, com o resumo da lei.`}</p>
+  folha(`<h2>Enviar escala ${ii('enviar')}</h2><p style="margin-top:4px" class="dica">${modoEsc === 'mes' ? 'O mês inteiro numa página só, com o resumo da lei.' : `4 semanas a partir de ${dm(semData)}, com o resumo da lei.`}</p>
     <button class="previa" data-ir="escala/mes"><img id="previaImg" alt="Prévia da escala"><span>Ver o mês ›</span></button>
     <p class="saida-tit">Para um colaborador</p><div class="tiles"><button class="tile tile-larga" data-x="individual"><img class="logo" src="/img/formatos/whatsapp.svg?v=20261115b" alt=""><span><b>Escala individual</b><small>A agenda do mês de cada colaborador, para mandar no WhatsApp dele</small></span></button></div>
     ${botoesExportar()}
