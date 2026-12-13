@@ -406,7 +406,9 @@ async function telaInicio() {
   const lic = typeof licoes === 'function' ? licoes() : [];
   const vistas = typeof aulasVistas === 'function' ? aulasVistas() : new Set(), sub = n => vistas.has(n) ? 'Assistida' : 'Vídeo · 1 min';
   const aulas = [cartaoImg({ ir: 'aula/app', img: capa('aula-01'), tit: 'Aula 1: Como usar o app', sub: sub(1) }),
-    ...lic.map((l, i) => cartaoImg({ ir: `aula/${i}`, img: capa('aula-' + String(i + 2).padStart(2, '0')), tit: `Aula ${i + 2}: ${l.tit.replace(/<[^>]+>/g, '')}`, sub: sub(i + 2) }))];
+    ...lic.map((l, i) => cartaoImg({ ir: `aula/${i}`, img: capa('aula-' + String(i + 2).padStart(2, '0')), tit: `Aula ${i + 2}: ${l.tit.replace(/<[^>]+>/g, '')}`, sub: sub(i + 2) })),
+    // aulas do app (banco de horas, folgas, virada): capa em HTML (capaAulaApp em aula.js)
+    ...(typeof licoesApp === 'function' ? licoesApp() : []).map((l, i, _, n = lic.length + i + 2) => cartaoImg({ ir: `aula/${l.k}`, img: capaAulaApp(l, n), tit: `Aula ${n}: ${l.tit}`, sub: vistas.has(n) ? 'Assistida' : l.video ? 'Novo · Vídeo' : 'Novo · Leitura de 1 min' }))];
   // Seus materiais (liberado: baixar; não liberado: preço)
   const mats = (Array.isArray(extras) ? extras : []).filter(x => x.comprado || !window.APP_ANDROID).map(x => cartaoImg({
     ...(x.comprado ? { ir: 'materiais' } : { href: typeof comEmail === 'function' ? comEmail(x.checkout) : x.checkout, alvo: true }),
@@ -551,7 +553,7 @@ function itensMenu() {
   const ex = (window.extrasMenu || []).filter(x => x.comprado || !window.APP_ANDROID);
   const ferr = !mc && ex.length ? ['materiais', 'Ferramentas', ex.map(x => [`materiais/${x.extra}`, NOME_FERR[x.extra] || x.nome, x.comprado])] : null;
   const principal = mc ? [['contador', 'Suas empresas']] : cont ? [...(eu?.contador ? [['contador', 'Suas empresas']] : []), fech, rel, escala, colab] : [['inicio', 'Início'], escala, colab, fech, rel, ...(ferr ? [ferr] : [])];
-  const recursos = [['aula', 'Aprenda mais']];
+  const recursos = [['aula', 'Aprenda mais'], ['noticias', 'Notícias']];
   // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
   const meu = mc || cont ? null : ['plano', 'Minha Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indique e ganhe']]];
   return { principal, recursos, config, meu };
@@ -570,6 +572,7 @@ const gruposAbertos = () => { try { return new Set(JSON.parse(ler('menuAberto') 
 // ícones de linha do menu (desenho próprio, 24x24, traço)
 const ICO_MENU = {
   inicio: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+  noticias: '<path d="M5 5.5h11.5v13a1.5 1.5 0 0 0 1.5 1.5H6.5A1.5 1.5 0 0 1 5 18.5z"/><path d="M16.5 9H19v9.5a1.5 1.5 0 0 1-3 0M8 9h5.5M8 12.5h5.5M8 16h3.5"/>',
   contador: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18"/>',
   escala: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>',
   colaboradores: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c.6-3.4 3-5.4 6-5.4s5.4 2 6 5.4"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.9c1.9.6 3.1 2.3 3.5 5.1"/>',
@@ -1075,6 +1078,7 @@ const BUSCA_EXTRA = [
   ['plano', 'Meu plano', 'pagamento fatura renovar anual mensal plano vencimento historico compra extras'],
   ['materiais', 'Ferramentas', 'plaquinha plaquinhas kit rh calculadora custo modelos materiais'],
   ['aula', 'Aprenda mais', 'aula aulas video lei 5x2 6x1 curso'],
+  ['noticias', 'Notícias', 'noticias noticia clt lei jornada governo stf ministerio trabalho'],
   ['relatorios', 'Relatórios', 'relatorio relatorios resumo do mes dias trabalhados domingos trabalhados feriados trabalhados ausencias cobertura quantos trabalham'],
   ['relatorios/domingos', 'Domingos e feriados trabalhados', 'domingo domingos feriado trabalhado pagar em dobro rodizio'],
   ['relatorios/cobertura', 'Cobertura por dia', 'cobertura quantos trabalham dia com pouca gente movimento'],
@@ -1153,3 +1157,27 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   celular.addEventListener('change', () => { if (typeof conta !== 'undefined' && conta && rotaAtual) { pintaLateral(); const [v, x] = rotaAtual.split('/'); marcaLateral(v, x); } });
 });
+
+// ---------- Notícias: o que saiu sobre escala, jornada e CLT (as mesmas do blog, com a fonte original) ----------
+let noticiasCache = null;
+const carregaNoticias = () => noticiasCache || (noticiasCache = api('/api/noticias').catch(() => { noticiasCache = null; return []; }));
+const lerVista = () => { try { return localStorage.getItem('noticiasVistas') || ''; } catch { return ''; } };
+// bolinha no item do menu quando chegou notícia que a pessoa ainda não viu
+async function marcaNoticiasNovas() {
+  const l = await carregaNoticias(); const nova = l[0] && l[0].publicado > lerVista();
+  $$('.lat-item[data-lat="noticias"]').forEach(b => b.classList.toggle('tem-novo', !!nova));
+}
+async function telaNoticias() {
+  const el = $('#notCorpo'); if (!el) return;
+  el.innerHTML = '<p class="dica">Carregando…</p>';
+  const l = await carregaNoticias();
+  try { if (l[0]) localStorage.setItem('noticiasVistas', l[0].publicado); } catch {}
+  $$('.lat-item[data-lat="noticias"]').forEach(b => b.classList.remove('tem-novo'));
+  if (!l.length) { el.innerHTML = '<p class="vazio">As primeiras notícias chegam em breve. Todo dia sai uma nova aqui.</p>'; return; }
+  const dt = d => { const [a, m, dd] = d.split('-'); return `${+dd} de ${MES[+m - 1]} de ${a}`; };
+  el.innerHTML = `<ul class="nt-lista">${l.map((n, i) => `<li class="nt-item${i ? '' : ' nt-dest'}">
+      ${n.foto ? `<img src="${esc(n.foto)}" alt="" width="1200" height="630" loading="${i ? 'lazy' : 'eager'}" decoding="async">` : ''}
+      <div><time datetime="${n.publicado}">${dt(n.publicado)}</time><h2>${esc(n.titulo)}</h2><p>${esc(n.resumo)}</p>
+      <p class="nt-links"><a class="btn sec" href="${esc(n.url)}" target="_blank" rel="noopener">Ler o resumo completo</a>${n.fonte_url ? `<a class="nt-fonte" href="${esc(n.fonte_url)}" target="_blank" rel="noopener nofollow">Fonte: ${esc(n.fonte_nome || 'matéria original')} ↗</a>` : ''}</p></div></li>`).join('')}</ul>
+    <p class="dica" style="margin-top:14px">Resumos feitos pela equipe Sua Escala 5x2 a partir de matérias e publicações oficiais. Na dúvida, confira com sua contabilidade.</p>`;
+}

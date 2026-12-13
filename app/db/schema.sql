@@ -411,3 +411,11 @@ create index if not exists trocas_equipe_idx on trocas (equipe_id, status, criad
 
 -- pop-ups vistos por conta (novidades, indicação): aparecem uma vez por pessoa, em qualquer aparelho
 alter table usuarios add column if not exists vistos jsonb not null default '{}'::jsonb;
+
+-- notícias do dia (blog + tela Notícias do app): mesmo artigo do blog, com a fonte original
+alter table blog_posts add column if not exists tipo text not null default 'artigo';
+alter table blog_posts add column if not exists fonte_url text;
+alter table blog_posts add column if not exists fonte_nome text;
+-- link do banco de horas para o Google Planilhas (=IMPORTDATA), separado do link da equipe
+alter table empresa_config add column if not exists banco_token text;
+create unique index if not exists empresa_config_banco_token on empresa_config (banco_token) where banco_token is not null;

@@ -47,12 +47,19 @@ function validar(b) {
     faq: (Array.isArray(b.faq) ? b.faq : []).slice(0, 8).map(x => [texto(x?.[0], 200), texto(x?.[1], 900)]).filter(x => x[0] && x[1]),
     base: texto(b.base, 300) || null, relacionados: (Array.isArray(b.relacionados) ? b.relacionados : []).map(String).filter(s => /^[a-z0-9-]{3,80}$/.test(s)).slice(0, 3),
     foto_alt: texto(b.foto_alt, 200) || null, foto_credito: texto(b.foto_credito, 120) || null,
+    tipo: b.tipo === 'noticia' ? 'noticia' : 'artigo', fonte_url: texto(b.fonte_url, 400) || null, fonte_nome: texto(b.fonte_nome, 80) || null,
   };
+  if (p.tipo === 'noticia') {
+    // notícia: resumo de uma matéria real, sempre com o link da fonte
+    if (!/^https:\/\/[^\s"<>]+$/.test(p.fonte_url || '') || !p.fonte_nome) return { erro: 'Notícia precisa da fonte (fonte_url https e fonte_nome).' };
+    if (!b.etiqueta) p.etiqueta = 'Notícia';
+  } else { p.fonte_url = null; p.fonte_nome = null; }
   if (!/^[a-z0-9]+(-[a-z0-9]+){1,12}$/.test(p.slug) || p.slug.length > 80) return { erro: 'Slug inválido (só letras minúsculas, números e hífen).' };
   if (p.titulo.length < 15) return { erro: 'Título curto demais.' };
   if (p.resumo.length < 40 || p.descricao.length < 50) return { erro: 'Resumo ou descrição curtos demais.' };
-  if (p.corpo.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length < 400) return { erro: 'O artigo precisa ter pelo menos 400 palavras.' };
-  if ((p.corpo.match(/<h2>/g) || []).length < 3) return { erro: 'O artigo precisa ter pelo menos 3 subtítulos (h2).' };
+  const minP = p.tipo === 'noticia' ? 180 : 400, minH = p.tipo === 'noticia' ? 2 : 3;
+  if (p.corpo.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length < minP) return { erro: `O texto precisa ter pelo menos ${minP} palavras.` };
+  if ((p.corpo.match(/<h2>/g) || []).length < minH) return { erro: `O texto precisa ter pelo menos ${minH} subtítulos (h2).` };
   if (/vital[ií]cio|garant(?:ia) (de 7|incondicional)/i.test(p.corpo + p.resumo + p.titulo)) return { erro: 'Texto com termo proibido pelas regras do blog.' };
   return { p };
 }
@@ -65,8 +72,15 @@ module.exports = function posts({ app, q, limite, admin, erro, blog, slugsFixos 
 
   // lista pública (títulos e datas) para a tarefa diária não repetir assunto
   app.get('/api/blog/posts', limite(60), erro(async (_req, res) => {
-    const { rows } = await q("select slug, titulo, etiqueta, resumo, to_char(publicado at time zone 'America/Sao_Paulo','YYYY-MM-DD') publicado from blog_posts where status='publicado' order by publicado desc limit 500");
+    const { rows } = await q("select slug, titulo, etiqueta, tipo, fonte_url, resumo, to_char(publicado at time zone 'America/Sao_Paulo','YYYY-MM-DD') publicado from blog_posts where status='publicado' order by publicado desc limit 500");
     res.json({ fixos: blog.ARTIGOS.map(a => ({ slug: a.slug, titulo: a.titulo, etiqueta: a.etiqueta, publicado: a.publicado })), automaticos: rows });
+  }));
+  // notícias para a tela Notícias do app (e quem mais quiser): as últimas 30, com a fonte original
+  app.get('/api/noticias', limite(120), erro(async (_req, res) => {
+    const { rows } = await q(`select slug, titulo, resumo, fonte_url, fonte_nome, foto is not null tem_foto, extract(epoch from atualizado)::bigint versao,
+      to_char(publicado at time zone 'America/Sao_Paulo','YYYY-MM-DD') publicado from blog_posts where status='publicado' and tipo='noticia' and publicado <= now() order by publicado desc limit 30`);
+    res.set('Cache-Control', 'public, max-age=300').json(rows.map(r => ({ slug: r.slug, titulo: r.titulo, resumo: r.resumo, publicado: r.publicado, fonte_url: r.fonte_url, fonte_nome: r.fonte_nome,
+      url: `${blog.BLOG_URL}/blog/${r.slug}`, foto: r.tem_foto ? `${blog.BLOG_URL}/blog/foto/${r.slug}.webp?v=${r.versao}` : null })));
   }));
   app.post('/api/blog/posts', limite(20), autor, erro(async (req, res) => {
     const v = validar(req.body || {});
@@ -75,12 +89,12 @@ module.exports = function posts({ app, q, limite, admin, erro, blog, slugsFixos 
     if (slugsFixos.has(p.slug)) return res.status(409).json({ erro: 'Já existe um artigo fixo com esse slug.' });
     const f = foto(req.body.foto);
     if (f?.erro) return res.status(400).json({ erro: f.erro });
-    await q(`insert into blog_posts (slug, titulo, curto, h1, etiqueta, resumo, descricao, corpo, faq, base, relacionados, foto, foto_tipo, foto_alt, foto_credito)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+    await q(`insert into blog_posts (slug, titulo, curto, h1, etiqueta, resumo, descricao, corpo, faq, base, relacionados, foto, foto_tipo, foto_alt, foto_credito, tipo, fonte_url, fonte_nome)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
       on conflict (slug) do update set titulo=$2, curto=$3, h1=$4, etiqueta=$5, resumo=$6, descricao=$7, corpo=$8, faq=$9, base=$10, relacionados=$11,
         foto=coalesce($12, blog_posts.foto), foto_tipo=coalesce($13, blog_posts.foto_tipo), foto_alt=coalesce($14, blog_posts.foto_alt), foto_credito=coalesce($15, blog_posts.foto_credito),
-        status='publicado', atualizado=now()`,
-      [p.slug, p.titulo, p.curto, p.h1, p.etiqueta, p.resumo, p.descricao, p.corpo, JSON.stringify(p.faq), p.base, JSON.stringify(p.relacionados), f?.buf || null, f?.tipo || null, p.foto_alt, p.foto_credito]);
+        tipo=$16, fonte_url=$17, fonte_nome=$18, status='publicado', atualizado=now()`,
+      [p.slug, p.titulo, p.curto, p.h1, p.etiqueta, p.resumo, p.descricao, p.corpo, JSON.stringify(p.faq), p.base, JSON.stringify(p.relacionados), f?.buf || null, f?.tipo || null, p.foto_alt, p.foto_credito, p.tipo, p.fonte_url, p.fonte_nome]);
     await blog.recarrega();
     res.json({ ok: true, url: `${blog.BLOG_URL}/blog/${p.slug}` });
   }));

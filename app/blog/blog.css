@@ -502,3 +502,6 @@ html{scroll-padding-top:120px}
 @media (max-width:720px){.local-col{grid-template-columns:1fr}.lista-links{grid-template-columns:repeat(2,1fr)}}
 .local .tabela-g table.feriados{min-width:0}
 @media (max-width:720px){.local .tabela-g table.feriados td:last-child,.local .tabela-g table.feriados th:last-child{display:none}}
+
+.fonte-not{background:#f2f6fc;border-left:3px solid var(--azul);padding:10px 14px;border-radius:6px;font-size:.92rem;margin:12px 0}
+.fonte-not a{font-weight:700}

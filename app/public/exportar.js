@@ -613,7 +613,7 @@ function xlsxDaEscala(sems) {
 function xlsxTabela(titulo, cab, linhas, tipos = []) {
   const col = i => { let t = ''; i++; while (i) { const r = (i - 1) % 26; t = String.fromCharCode(65 + r) + t; i = Math.floor((i - 1) / 26); } return t; };
   let n = 0; const L = [], fill = {dom: 2, fer: 3};
-  const linha = (cels, st) => { n++; L.push(`<row r="${n}">${cels.map((v, i) => `<c r="${col(i)}${n}" t="inlineStr" s="${typeof st === 'function' ? st(i) : st}"><is><t xml:space="preserve">${xmlEsc(Escala.textoPlanilha(v))}</t></is></c>`).join('')}</row>`); };
+  const linha = (cels, st) => { n++; L.push(`<row r="${n}">${cels.map((v, i) => `<c r="${col(i)}${n}" t="inlineStr" s="${typeof st === 'function' ? st(i) : st}"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`).join('')}</row>`); };
   linha([titulo], 1); linha([], 0);
   linha(cab, i => tipos[i] === 'dom' ? 4 : tipos[i] === 'fer' ? 5 : 3);
   linhas.forEach(l => linha(l, i => i === 0 ? 6 : tipos[i] === 'dom' ? 4 : tipos[i] === 'fer' ? 5 : 3));

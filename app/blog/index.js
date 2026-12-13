@@ -112,7 +112,7 @@ module.exports = function blog({ APP_URL, BLOG_URL, BLOG_HOST, PRODUCAO, seg, q 
   async function recarrega() {
     if (!q) return;
     try {
-      const { rows } = await q(`select slug, titulo, curto, h1, etiqueta, resumo, descricao, corpo, faq, base, relacionados, foto_alt, foto_credito, foto is not null tem_foto,
+      const { rows } = await q(`select slug, titulo, curto, h1, etiqueta, resumo, descricao, corpo, faq, base, relacionados, foto_alt, foto_credito, foto is not null tem_foto, tipo, fonte_url, fonte_nome,
         to_char(publicado at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') publicado, to_char(atualizado at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') atualizado,
         extract(epoch from atualizado)::bigint versao
         from blog_posts where status='publicado' and publicado <= now() order by publicado desc limit 1000`);
@@ -165,11 +165,13 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
     horas: '<circle cx="12" cy="12.5" r="8.5"/><path d="M12 8v4.5l3 2"/>',
     feriados: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5l1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.2-2.2 1.2.4-2.4-1.7-1.7 2.4-.3z"/>',
     estado: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>',
+    noticias: '<path d="M5 5.5h11.5v13a1.5 1.5 0 0 0 1.5 1.5H6.5A1.5 1.5 0 0 1 5 18.5z"/><path d="M16.5 9H19v9.5a1.5 1.5 0 0 1-3 0M8 9h5.5M8 12.5h5.5M8 16h3.5"/>',
     gerador: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9 9.5v10M15 9.5v10"/>',
   };
-  const MENU_BLOG = [['/', 'Início', 'inicio'], ['/blog', 'Artigos', 'artigos'], ['/#lei', 'A nova lei', 'lei'], ['/blog/domingo-escala-5x2-comercio', 'Domingo', 'domingo'],
+  const MENU_BLOG = [['/', 'Início', 'inicio'], ['/blog', 'Artigos', 'artigos'], ['/noticias', 'Notícias', 'noticias'], ['/#lei', 'A nova lei', 'lei'], ['/blog/domingo-escala-5x2-comercio', 'Domingo', 'domingo'],
     ['/blog/jornada-42-horas', '42 horas', 'horas'], ['/blog/feriados-escala-5x2', 'Feriados', 'feriados'], ['/escala-5x2', 'Por estado', 'estado'], ['/gerador', 'Gerador grátis', 'gerador']];
   function menuBlog(rota = '') {
+    if (rota.startsWith('/blog/') && PT.get(rota.slice(6))?.tipo === 'noticia') rota = '/noticias';
     const exato = MENU_BLOG.some(([h]) => h === rota);
     const ativo = h => exato ? h === rota : (h === '/blog' && rota.startsWith('/blog/')) || (h === '/escala-5x2' && rota.startsWith('/escala-5x2'));
     return MENU_BLOG.map(([h, t, i]) => `<a href="${h}"${ativo(h) ? ' class="on" aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO_BLOG[i]}</svg>${t}</a>`).join('');
@@ -434,14 +436,16 @@ ${inicio ? ultimas() + LOC.blocoHome() + guiaLei() : `<section class="wrap recen
   <h1>${esc(a.h1 || a.titulo)}</h1>
   <p class="sub">${esc(a.resumo)}</p>
   <p class="meta"><b>Por Equipe Sua Escala 5x2</b><span><time datetime="${a.atualizado}">Atualizado em ${dataBr(a.atualizado)}</time>, ${a.minutos} min de leitura</span></p>
+  ${a.fonte_url ? `<p class="fonte-not">Resumo da notícia publicada por <a href="${esc(a.fonte_url)}" target="_blank" rel="noopener nofollow">${esc(a.fonte_nome)}</a>. Leia a matéria original na fonte.</p>` : ''}
 </header>
 <figure class="art-foto"><img src="${a.foto}" width="1200" height="630" alt="${esc(a.foto_alt || '')}" fetchpriority="high" decoding="async"><figcaption>${esc(a.foto_alt ? a.foto_alt + '. ' : '')}${esc(a.foto_credito || 'Foto: Pexels')}</figcaption></figure>
 <div class="texto">
-  <nav class="indice" aria-label="Neste artigo"><p>Neste artigo</p><ol>${a.indice.map(i => `<li><a href="#${i.id}">${esc(i.t)}</a></li>`).join('')}<li><a href="#perguntas">Perguntas frequentes</a></li></ol></nav>
+  <nav class="indice" aria-label="Neste artigo"><p>Neste artigo</p><ol>${a.indice.map(i => `<li><a href="#${i.id}">${esc(i.t)}</a></li>`).join('')}${a.faq.length ? '<li><a href="#perguntas">Perguntas frequentes</a></li>' : ''}</ol></nav>
   ${a.corpo}
   ${blocoNoticias('A nova lei na imprensa')}
-  <section class="faq" aria-labelledby="perguntas"><h2 id="perguntas">Perguntas frequentes</h2>${a.faq.map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${r}</p></details>`).join('')}</section>
-  <p class="aviso-info">Este conteúdo é informativo; confira com seu contador. A convenção coletiva da sua categoria pode ter regras próprias. Base: ${esc(a.base)}.</p>
+  ${a.fonte_url ? `<p class="fonte-not">Fonte: <a href="${esc(a.fonte_url)}" target="_blank" rel="noopener nofollow">${esc(a.fonte_nome)}</a></p>` : ''}
+  ${a.faq.length ? `<section class="faq" aria-labelledby="perguntas"><h2 id="perguntas">Perguntas frequentes</h2>${a.faq.map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${r}</p></details>`).join('')}</section>` : ''}
+  <p class="aviso-info">Este conteúdo é informativo; confira com seu contador. A convenção coletiva da sua categoria pode ter regras próprias. ${a.base ? `Base: ${esc(a.base)}.` : ''}</p>
   ${blocoPago('artigo', a.slug)}
   ${rel.length ? `<section class="relacionados"><h2>Leia também</h2><div class="cartoes">${rel.map(cartao).join('')}</div></section>` : ''}
 </div></div>
@@ -450,7 +454,7 @@ ${inicio ? ultimas() + LOC.blocoHome() + guiaLei() : `<section class="wrap recen
 </article>`;
     return pagina({ aba: a.aba, desc: a.descricao, rota: `/blog/${a.slug}`, og, ogAlt: a.titulo, tipo: 'article', corpo,
       dados: [
-        { '@context': 'https://schema.org', '@type': 'Article', headline: a.titulo, description: a.descricao, image: [...new Set([BLOG_URL + og, BLOG_URL + a.foto])], inLanguage: 'pt-BR', articleSection: a.etiqueta, isAccessibleForFree: true,
+        { '@context': 'https://schema.org', '@type': a.tipo === 'noticia' ? 'NewsArticle' : 'Article', headline: a.titulo, description: a.descricao, image: [...new Set([BLOG_URL + og, BLOG_URL + a.foto])], inLanguage: 'pt-BR', articleSection: a.etiqueta, isAccessibleForFree: true,
           datePublished: a.publicado, dateModified: a.atualizado, wordCount: a.palavras, mainEntityOfPage: { '@type': 'WebPage', '@id': url },
           author: { '@type': 'Organization', name: 'Equipe Sua Escala 5x2', url: APP_URL + '/' },
           publisher: { '@type': 'Organization', name: 'Sua Escala 5x2', url: APP_URL + '/', logo: { '@type': 'ImageObject', url: APP_URL + '/img/icone-512.png' } } },
@@ -474,6 +478,19 @@ ${inicio ? ultimas() + LOC.blocoHome() + guiaLei() : `<section class="wrap recen
       desc: 'Esta página não existe.', corpo: `<section class="cab-blog"><div class="wrap"><h1>Esta página não existe</h1><p class="sub">O endereço pode ter mudado. Veja os artigos ou gere sua escala grátis.</p></div></section><section class="wrap"><div class="cartoes lista">${LT.slice(0, 3).map(cartao).join('')}</div>${blocoGerador}</section>` }));
   }
 
+  // ---------- notícias (uma por dia, com a fonte original) ----------
+  function noticias() {
+    const N = LT.filter(a => a.tipo === 'noticia');
+    const corpo = `<section class="cab-blog"><div class="wrap"><nav class="trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">›</span><span aria-current="page">Notícias</span></nav>
+  <h1>Notícias da escala e da CLT</h1><p class="sub">Todo dia, o que saiu sobre a escala 5x2, a jornada e as leis do trabalho, resumido em poucas linhas e com o link da matéria original.</p></div></section>
+<div class="wrap duas"><section>${N.length ? `<div class="cartoes lista">${N.map(cartao).join('')}</div>` : '<p class="sub">As primeiras notícias chegam em breve.</p>'}${blocoNoticias('A nova lei na imprensa')}</section>
+<aside class="lado">${ladoGerador}</aside></div>`;
+    return pagina({ aba: 'Notícias da escala 5x2 e da CLT | Sua Escala 5x2', rota: '/noticias', corpo,
+      desc: 'Notícias do dia sobre a escala 5x2, o fim da 6x1, jornada, folgas e leis do trabalho, resumidas e com o link da fonte original.',
+      dados: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Notícias da escala e da CLT', url: BLOG_URL + '/noticias', inLanguage: 'pt-BR',
+        hasPart: N.slice(0, 30).map(a => ({ '@type': 'NewsArticle', headline: a.titulo, url: `${BLOG_URL}/blog/${a.slug}`, datePublished: a.publicado })) }] });
+  }
+
   // ---------- rotas (só no Host do blog) ----------
   const r = express.Router({ strict: false });
   const html = (chave, fn) => (req, res) => {
@@ -485,6 +502,7 @@ ${inicio ? ultimas() + LOC.blocoHome() + guiaLei() : `<section class="wrap recen
   r.get('/', html('g:/', req => gerador(req, '/')));
   r.get(['/gerador', '/gerador/'], html('g:/gerador', req => gerador(req, '/gerador')));
   r.get('/blog', html('lista', lista));
+  r.get(['/noticias', '/noticias/'], html('noticias', noticias));
   r.get('/blog/', (req, res) => res.redirect(301, '/blog'));
   r.get('/blog/:slug', (req, res) => {
     const a = PT.get(String(req.params.slug).toLowerCase());
@@ -524,7 +542,7 @@ ${LOC.llms()}
 `));
   r.get('/sitemap.xml', (_req, res) => {
     const hoje = LT.reduce((m, a) => a.atualizado > m ? a.atualizado : m, '2026-11-01');
-    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7', a.foto]), ...LOC.rotas().map(u => [u, hoje, '0.6'])];
+    const itens = [['/', hoje, '1.0'], ['/gerador', hoje, '0.9'], ['/blog', hoje, '0.8'], ['/noticias', hoje, '0.8'], ...LT.map(a => [`/blog/${a.slug}`, a.atualizado, '0.7', a.foto]), ...LOC.rotas().map(u => [u, hoje, '0.6'])];
     const img = f => f ? `<image:image><image:loc>${BLOG_URL}${esc(f)}</image:loc></image:image>` : '';
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${itens.map(([u, d, p, f]) => `  <url><loc>${BLOG_URL}${u}</loc><lastmod>${d}</lastmod><priority>${p}</priority>${img(f)}</url>`).join('\n')}\n</urlset>\n`);
   });

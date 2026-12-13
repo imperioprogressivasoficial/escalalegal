@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Publica 1 artigo no blog (tarefa diária).
+"""Publica 1 artigo ou notícia no blog (tarefa diária).
 Uso: BLOG_TOKEN=... python3 publicar.py artigo.json CATEGORIA
 artigo.json: slug, titulo, curto, h1, etiqueta, resumo, descricao, corpo (HTML: p, h2, h3, ul, ol, li, strong, a, table),
 faq [[pergunta, resposta]], base, relacionados [slugs].  CATEGORIA: uma chave de fotos.json.
+Notícia: "tipo": "noticia", "fonte_url" (https da matéria original), "fonte_nome" (ex.: "Agência Gov");
+mínimo 180 palavras e 2 h2, faq e base opcionais. Aparece em /noticias do blog e na aba Notícias do app.
 A foto (real, do Pexels) é baixada, recortada em 1200x630 e enviada junto."""
 import json, sys, os, io, base64, urllib.request
 SITE = os.environ.get('SITE', 'https://suaescala5x2.com')

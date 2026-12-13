@@ -359,7 +359,7 @@ async function rota() {
   ['cadastro', 'comecar'].forEach(k => { if (k !== v) $('#v-' + k).innerHTML = ''; }); // ids do quiz não se repetem
   const foco = ['comecar', 'cadastro'].includes(v); // quiz e cadastro: tela limpa, sem menu
   rotaAtual = extra ? `${v}/${extra}` : v;
-  carregaExtrasMenu(); pintaLateral(); marcaLateral(v, extra);
+  carregaExtrasMenu(); pintaLateral(); marcaLateral(v, extra); marcaNoticiasNovas();
   if (equipes.length > 1 && $('#selUnidade').value === 'todas' !== (mesTodas && rotaAtual === 'escala/mes')) pintaTopo();
   pintaAbas(v, extra);
   $('#principal').classList.toggle('larga', ['fechamento', 'relatorios', 'contador', 'inicio'].includes(v) || v === 'escala');
@@ -380,10 +380,11 @@ async function rota() {
     else if (vista === 'funcoes') telaFuncoes();
     else if (vista === 'setores') telaSetores();
     else if (v === 'feriados') telaFeriados();
+    else if (v === 'noticias') telaNoticias();
     else if (vista === 'fechamento') await telaFechamento();
     else if (vista === 'acessos') await telaAcessos();
     else if (v === 'relatorios') await telaRelatorios(extra || '');
-    else if (v === 'aula') { if (extra === undefined || extra === '') telaAulas(); else { aulaI = extra === 'app' || isNaN(+extra) ? 0 : Math.max(0, +extra) + 1; telaAula(); } }
+    else if (v === 'aula') { if (extra === undefined || extra === '') telaAulas(); else { aulaI = aulaIndice(extra); telaAula(); } }
     else if (v === 'materiais') await renderizarMateriais($('#v-materiais'), extra);
     else if (v === 'instalar') telaInstalar();
     else if (v === 'indique') await telaIndique();
@@ -1454,6 +1455,7 @@ async function telaBancoMes(mes) {
   const el = $('#bhCorpo'), ed = podeEditar();
   if (bhTimer) { clearTimeout(bhTimer); bhTimer = null; if (bhPendente && bhSalvar) await bhSalvar(); }
   bhMes = mes || bhMes || hojeIso().slice(0, 7);
+  if (bhModo === 'ano' || bhTodas) return telaBancoVisao();
   let r; try { r = await api(`/api/equipes/${atual.id}/banco/mes?mes=${bhMes}`); } catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
   const [a, m] = bhMes.split('-').map(Number), n = new Date(a, m, 0).getDate(), dias = Array.from({length: n}, (_, i) => `${bhMes}-${String(i + 1).padStart(2, '0')}`);
   const pode = ed && !r.fechado, nomeMes = MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1);
@@ -1463,7 +1465,8 @@ async function telaBancoMes(mes) {
   el.innerHTML = `<div class="bh-topo"><button class="btn sec" id="bhVoltar">‹ Saldos</button>
       <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Mês anterior">‹</button><b>${nomeMes} de ${a}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo mês">›</button></div>
       <div class="bhm-acoes"><span class="bhm-status" id="bhmStatus" role="status" aria-live="polite">${r.fechado ? 'Mês fechado: só leitura' : pode ? 'Salva sozinho' : ''}</span>
-      <button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button></div></div>
+      <button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
+    ${bhControles()}
     ${pode ? '<p class="dica" style="margin:0 0 10px">Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas. Tudo fica salvo aqui, sem precisar de outra planilha.</p>' : ''}
     <h2 class="bhm-titulo-imp">Banco de horas · ${esc(atual.nome)} · ${nomeMes} de ${a}</h2>
     <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>
@@ -1520,6 +1523,7 @@ async function telaBancoMes(mes) {
     const corpo = V.map(v => [v.p.nome, hmBH(v.antes) || '00:00', ...v.dv.map(x => isNaN(x) ? '' : hmBH(x)), hmBH(v.mesT) || '00:00', hmBH(v.saldo) || '00:00']);
     baixar(xlsxTabela(`Banco de horas · ${atual.nome} · ${nomeMes} de ${a}`, cab, corpo, ['', '', ...tipo, '', '']), `banco-de-horas-${bhMes}.xlsx`);
   };
+  ligaControles(); if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
   const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
   const vai = (i, dr, dc) => { let c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (!c && dc === -1 && +i.dataset.c === 1) c = cel(+i.dataset.r, 0); if (c) { c.focus(); c.select(); return true; } return false; };
   $$('.bhm input.bhm-c').forEach(i => {
@@ -1539,6 +1543,78 @@ async function telaBancoMes(mes) {
   });
 }
 let bhSalvar = null;
+let bhModo = 'mes', bhTodas = false, bhAno = null;
+// Mês ou Ano; esta unidade ou todas (só com 2+ unidades)
+function bhControles() {
+  return `<div class="bhm-vis"><div class="bhm-seg" role="group" aria-label="Ver por">${[['mes', 'Mês'], ['ano', 'Ano inteiro']].map(([k, t]) => `<button type="button" data-bmodo="${k}" aria-pressed="${bhModo === k}">${t}</button>`).join('')}</div>
+    ${(equipes || []).length > 1 ? `<div class="bhm-seg" role="group" aria-label="Unidades"><button type="button" data-btodas="" aria-pressed="${!bhTodas}">${esc(atual.nome)}</button><button type="button" data-btodas="1" aria-pressed="${bhTodas}">Todas as unidades</button></div>` : ''}</div>`;
+}
+function ligaControles() {
+  $$('[data-bmodo]').forEach(b => b.onclick = async () => { if (bhPendente && bhSalvar) await bhSalvar(); bhModo = b.dataset.bmodo; telaBancoMes(); });
+  $$('[data-btodas]').forEach(b => b.onclick = async () => { if (bhPendente && bhSalvar) await bhSalvar(); bhTodas = !!b.dataset.btodas; telaBancoMes(); });
+}
+async function folhaBancoSheets() {
+  let {token} = await api('/api/empresa/banco/link').catch(() => ({}));
+  if (!token) ({token} = await api('/api/empresa/banco/link', {method: 'POST', body: {}}));
+  const base = `${location.origin}/api/publico/banco/${token}.csv`, fMes = `=IMPORTDATA("${base}?mes=${bhMes}")`, fAno = `=IMPORTDATA("${base}?ano=${bhMes.slice(0, 4)}")`;
+  folha(`<h2>Banco de horas no Google Planilhas</h2>
+    <p style="margin-top:6px">O banco de horas de <b>todas as unidades</b> vai para uma planilha sua e <b>se atualiza sozinho</b> quando você lançar horas aqui. Você continua lançando aqui no app; a planilha é só para ver.</p>
+    <ol class="passos-sheets"><li>Escolha o que quer levar e toque no botão verde. Ele copia e abre uma planilha nova.</li><li>Na planilha, toque na primeira célula (A1) e cole.</li></ol>
+    <button class="btn cheio" id="shMes">Copiar o mês de ${MES[+bhMes.slice(5) - 1]} e abrir</button>
+    <button class="btn sec" id="shAno" style="margin-top:8px">Copiar o ano de ${bhMes.slice(0, 4)} e abrir</button>
+    <p class="dica" style="margin-top:12px">O Google confere de hora em hora. Esse link é só seu: não é o mesmo link que a equipe recebe. Se ele vazar, desligue abaixo e gere outro.</p>
+    <button type="button" class="link" id="shDesliga" style="margin-top:6px">Desligar este link</button>`);
+  const vai = (f, b) => async () => { try { await navigator.clipboard.writeText(f); } catch { prompt('Copie e cole na célula A1:', f); } window.open('https://sheets.new', '_blank', 'noopener'); b.textContent = 'Copiado! Agora cole na célula A1'; };
+  $('#shMes').onclick = vai(fMes, $('#shMes')); $('#shAno').onclick = vai(fAno, $('#shAno'));
+  $('#shDesliga').onclick = async () => { await api('/api/empresa/banco/link', {method: 'POST', body: {desligar: true}}); fechaFolha(); toast('Link desligado. As planilhas que usavam ele param de atualizar.'); };
+}
+// Leitura: ano inteiro (esta unidade ou todas) e mês de todas as unidades
+async function telaBancoVisao() {
+  const el = $('#bhCorpo'), ano = bhMes.slice(0, 4), [a, m] = bhMes.split('-').map(Number), nomeMes = MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1);
+  const uns = bhTodas ? equipes : [atual], cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '', h0 = v => hmBH(v) || '00:00';
+  const MC = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  el.innerHTML = '<p class="dica">Carregando…</p>';
+  let dados; try { dados = await Promise.all(uns.map(u => api(bhModo === 'ano' ? `/api/equipes/${u.id}/banco/ano?ano=${ano}` : `/api/equipes/${u.id}/banco/mes?mes=${bhMes}`))); }
+  catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
+  const titulo = bhModo === 'ano' ? `Ano de ${ano}` : `${nomeMes} de ${a}`;
+  const dias = bhModo === 'mes' ? Array.from({length: new Date(a, m, 0).getDate()}, (_, i) => `${bhMes}-${String(i + 1).padStart(2, '0')}`) : [];
+  const tipoDia = d => Escala.feriado(d, ctxU()) ? 'fer' : new Date(d + 'T12:00:00').getDay() === 0 ? 'dom' : '';
+  const planilha = []; // para o Excel
+  const tabela = (u, r) => {
+    if (bhModo === 'ano') {
+      const tot = Array(12).fill(0); let tA = 0, tS = 0;
+      r.pessoas.forEach(p => { p.meses.forEach((x, i) => tot[i] += x); tA += p.anterior; tS += p.saldo; planilha.push([u.nome, p.nome, h0(p.anterior), ...p.meses.map(x => hmBH(x)), h0(p.saldo)]); });
+      return `<table class="bhm bhm-ano"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Antes de ${ano}</th>${MC.map((x, i) => `<th class="num"><button type="button" class="bhm-irmes" data-mes="${ano}-${String(i + 1).padStart(2, '0')}">${x}</button></th>`).join('')}<th class="num">Saldo</th></tr></thead>
+        <tbody>${r.pessoas.map(p => `<tr><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th><td class="num"><span class="bhm-v ${cls(p.anterior)}">${h0(p.anterior)}</span></td>${p.meses.map(x => `<td class="num"><span class="bhm-v ${cls(x)}">${hmBH(x)}</span></td>`).join('')}<td class="num"><b class="bh-saldo ${cls(p.saldo)}">${h0(p.saldo)}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr><th class="bhm-nome" scope="row">Total</th><td class="num"><b class="${cls(tA)}">${h0(tA)}</b></td>${tot.map(x => `<td class="num"><b class="${cls(x)}">${hmBH(x)}</b></td>`).join('')}<td class="num"><b class="${cls(tS)}">${h0(tS)}</b></td></tr></tfoot></table>`;
+    }
+    const col = dias.map(() => 0); let tM = 0, tS = 0;
+    const linhas = r.pessoas.map(p => { const noMes = Object.values(p.dias).reduce((x, y) => x + y, 0) + p.outros, sal = p.anterior + noMes; dias.forEach((d, i) => col[i] += p.dias[d] || 0); tM += noMes; tS += sal;
+      planilha.push([u.nome, p.nome, h0(p.anterior), ...dias.map(d => hmBH(p.dias[d])), h0(noMes), h0(sal)]);
+      return `<tr><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th><td class="num"><span class="bhm-v ${cls(p.anterior)}">${h0(p.anterior)}</span></td>${dias.map(d => `<td class="${tipoDia(d)}"><span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span></td>`).join('')}<td class="num"><b class="${cls(noMes)}">${h0(noMes)}</b></td><td class="num"><b class="bh-saldo ${cls(sal)}">${h0(sal)}</b></td></tr>`; });
+    return `<table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}</th>`).join('')}<th class="num">No mês</th><th class="num">Saldo</th></tr></thead><tbody>${linhas.join('')}</tbody>
+      <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td></td>${col.map((x, i) => `<td class="${tipoDia(dias[i])}"><b class="${cls(x)}">${hmBH(x)}</b></td>`).join('')}<td class="num"><b class="${cls(tM)}">${h0(tM)}</b></td><td class="num"><b class="${cls(tS)}">${h0(tS)}</b></td></tr></tfoot></table>`;
+  };
+  const corpo = uns.map((u, i) => `${uns.length > 1 ? `<h3 class="bhm-un">${esc(u.nome)}</h3>` : ''}<div class="bh-tab-wrap bhm-wrap">${tabela(u, dados[i])}</div>`).join('');
+  el.innerHTML = `<div class="bh-topo"><button class="btn sec" id="bhVoltar">‹ Saldos</button>
+      <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Anterior">‹</button><b>${titulo}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo">›</button></div>
+      <div class="bhm-acoes"><button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
+    ${bhControles()}
+    <p class="dica" style="margin:0 0 10px">${bhModo === 'ano' ? 'Quanto cada pessoa fez em cada mês, e o saldo. Toque num mês para abrir a planilha dele.' : 'Todas as unidades juntas, só para ver. Para lançar horas, escolha uma unidade.'}</p>
+    <h2 class="bhm-titulo-imp">Banco de horas · ${bhTodas ? 'Todas as unidades' : esc(atual.nome)} · ${titulo}</h2>${corpo}`;
+  $('#bhVoltar').onclick = () => { bhVista = 'resumo'; telaBanco(); };
+  const anda = k => { if (bhModo === 'ano') bhMes = `${+ano + k}-${bhMes.slice(5)}`; else { const d = new Date(Date.UTC(a, m - 1 + k, 1)); bhMes = d.toISOString().slice(0, 7); } telaBancoVisao(); };
+  $('#bhmAnt').onclick = () => anda(-1); $('#bhmProx').onclick = () => anda(1);
+  $('#bhmImp').onclick = () => { document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); };
+  $('#bhmXls').onclick = () => {
+    const cab = bhModo === 'ano' ? ['Unidade', 'Colaborador', 'Antes de ' + ano, ...MC, 'Saldo'] : ['Unidade', 'Colaborador', 'Saldo de antes', ...dias.map(d => String(+d.slice(8))), 'No mês', 'Saldo'];
+    const tipos = bhModo === 'ano' ? [] : ['', '', '', ...dias.map(tipoDia), '', ''];
+    baixar(xlsxTabela(`Banco de horas · ${bhTodas ? 'Todas as unidades' : atual.nome} · ${titulo}`, cab, planilha, tipos), `banco-de-horas-${bhModo === 'ano' ? ano : bhMes}${bhTodas ? '-todas' : ''}.xlsx`);
+  };
+  if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
+  $$('.bhm-irmes').forEach(b => b.onclick = () => { bhModo = 'mes'; bhTodas = false; bhMes = b.dataset.mes; telaBancoMes(); });
+  ligaControles();
+}
 addEventListener('beforeunload', ev => { if (bhPendente) { bhSalvar && bhSalvar(); ev.preventDefault(); } });
 async function telaBanco() {
   if (!atual) return ir('comecar');

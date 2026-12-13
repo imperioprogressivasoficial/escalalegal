@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Aula do banco de horas, 1920x1080, 74 s. Os tempos (ms) seguem narracao.m4a (1 s de silêncio no começo).
+   Tudo é animado pela Web Animations API com atraso absoluto; render.js congela cada quadro com currentTime. */
+:root{--noite:#061533;--azul:#1351b4;--azul-claro:#e8f0fb;--verde:#168821;--amarelo:#ffcd07;--tinta:#0c1b33;--cinza:#4a5a75;--papel:#f2f5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--papel)}
+body{font-family:"Public Sans",Arial,sans-serif;color:var(--tinta);position:relative}
+.abs{position:absolute}
+/* palco claro */
+#palco{position:absolute;inset:0;background:
+  radial-gradient(1200px 800px at 100% 0%,rgba(19,81,180,.10),transparent 60%),
+  linear-gradient(180deg,#f6f8fc,#eaf0f8)}
+#palco .marca{position:absolute;left:96px;top:64px;height:38px}
+#barra{position:absolute;left:0;bottom:0;height:6px;width:1920px;background:var(--azul);transform-origin:0 50%}
+/* janela do navegador */
+#janela{position:absolute;left:604px;top:150px;width:1240px;height:775px;border-radius:18px;background:#fff;overflow:hidden;
+  box-shadow:0 50px 100px -40px rgba(12,27,51,.45),0 0 0 1px rgba(12,27,51,.08)}
+#janela .topo{height:44px;background:#f1f3f7;border-bottom:1px solid #e1e6ee;display:flex;align-items:center;gap:8px;padding:0 18px}
+#janela .topo i{width:12px;height:12px;border-radius:50%;background:#d5dbe5}
+#janela .url{margin-left:22px;height:26px;width:420px;border-radius:7px;background:#fff;border:1px solid #e1e6ee;font:600 14px "Public Sans";color:#6b7a93;display:flex;align-items:center;padding:0 12px}
+#vista{position:absolute;left:0;top:44px;width:1240px;height:731px;overflow:hidden;background:#f3f6fa}
+.tela{position:absolute;left:0;top:0;width:1440px;transform-origin:0 0;opacity:0}
+.tela img{display:block;width:1440px}
+.marca-luz{position:absolute;border:4px solid var(--amarelo);border-radius:12px;box-shadow:0 0 0 3000px rgba(6,21,51,.38);opacity:0}
+.cursor{position:absolute;width:26px;height:26px;opacity:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.toque{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:4px solid var(--amarelo);opacity:0}
+/* legenda da esquerda */
+.leg{position:absolute;left:96px;top:300px;width:450px}
+.leg .tag{display:inline-block;font:800 18px "Public Sans";color:var(--azul);background:var(--azul-claro);border-radius:999px;padding:8px 16px;margin-bottom:22px}
+.leg h2{font:900 64px/1.02 "Archivo";font-stretch:85%;letter-spacing:-.025em;color:var(--tinta)}
+.leg p{font:600 26px/1.4 "Public Sans";color:var(--cinza);margin-top:22px}
+.leg > *{opacity:0}
+/* celular */
+#cel{position:absolute;left:1500px;top:190px;width:356px;height:742px;border-radius:52px;background:#0d1117;padding:13px;opacity:0;
+  box-shadow:0 50px 90px -30px rgba(6,21,51,.6)}
+#cel .scr{width:330px;height:716px;border-radius:40px;overflow:hidden;position:relative;background:#fff}
+#cel .scr img{width:330px;display:block}
+#cel .ilha{position:absolute;left:50%;top:24px;width:96px;height:28px;margin-left:-48px;background:#0d1117;border-radius:20px;z-index:2}
+#aviso{position:absolute;left:960px;top:850px;background:#fff;border-radius:16px;padding:16px 22px 16px 16px;display:flex;gap:14px;align-items:center;opacity:0;
+  box-shadow:0 30px 60px -25px rgba(6,21,51,.5),0 0 0 1px rgba(12,27,51,.06)}
+#aviso b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--verde);color:#fff;font:900 24px "Archivo"}
+#aviso strong{display:block;font:800 20px "Public Sans"}
+#aviso span{font:600 16px "Public Sans";color:var(--cinza)}
+/* cenas escuras */
+.escuro{position:absolute;inset:0;opacity:0;color:#fff;background:
+  radial-gradient(1100px 700px at 95% 0%,rgba(38,112,232,.5),transparent 60%),
+  radial-gradient(900px 700px at 0% 100%,rgba(35,181,58,.22),transparent 60%),
+  linear-gradient(160deg,#061533 0%,#0a2557 55%,#0f3f8f 100%)}
+.escuro .c{position:absolute;left:0;right:0;text-align:center}
+.escuro h1{font:900 132px/.98 "Archivo";font-stretch:82%;letter-spacing:-.035em}
+.escuro h2{font:900 76px/1.04 "Archivo";font-stretch:84%;letter-spacing:-.03em}
+.escuro .sub{font:600 34px/1.35 "Public Sans";color:#c9d8f0}
+.am{color:var(--amarelo)}
+.palavras{display:flex;justify-content:center;gap:28px}
+.palavras span{font:800 40px "Public Sans";padding:14px 30px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.cartoes{display:flex;justify-content:center;gap:34px}
+.cartao{width:420px;height:300px;border-radius:26px;background:#fff;color:var(--tinta);padding:38px 36px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.cartao strong{font:900 104px/0.9 "Archivo";font-stretch:80%;letter-spacing:-.04em;color:var(--azul)}
+.cartao span{font:700 28px/1.25 "Public Sans"}
+.dias{display:flex;gap:8px}
+.dias i{flex:1;height:54px;border-radius:10px;background:var(--azul-claro);color:var(--azul);display:grid;place-items:center;font:800 18px "Public Sans";font-style:normal}
+.dias i.f{background:var(--amarelo);color:#4a3a00}
+.selo-lei{display:inline-flex;align-items:center;gap:14px;background:#e7f6ea;color:#0f5c18;border-radius:14px;padding:16px 26px;font:800 28px "Public Sans"}
+.selo-lei b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--verde);color:#fff;font:900 22px "Archivo"}
+.preco{display:inline-block;background:var(--amarelo);color:#2b2100;border-radius:18px;padding:20px 40px;font:900 56px "Archivo";font-stretch:85%;letter-spacing:-.02em}
+.preco small{font:700 30px "Public Sans";margin-left:12px}
+.url{font:800 34px "Public Sans";color:#fff}
+.leg p b{color:var(--tinta)}
+#tecla{position:absolute;left:1270px;top:820px;display:flex;gap:10px;align-items:center;opacity:0;background:#fff;border-radius:16px;padding:14px 20px;
+  box-shadow:0 30px 60px -25px rgba(6,21,51,.5),0 0 0 1px rgba(12,27,51,.06);font:700 20px "Public Sans";color:var(--cinza)}
+#tecla kbd{font:800 24px "Public Sans";color:var(--tinta);background:var(--papel);border:1px solid #cfd7e4;border-bottom-width:4px;border-radius:10px;padding:6px 14px}
+</style></head>
+<body>
+<div id="palco">
+  <img class="marca" src="img/logo-claro-completo.webp" alt="">
+  <div id="janela"><div class="topo"><i></i><i></i><i></i><div class="url">suaescala5x2.com/app</div></div><div id="vista"></div></div>
+  <div id="legendas"></div>
+  <div id="tecla"><kbd>Ctrl</kbd>+<kbd>V</kbd><span>colou 12 dias</span></div>
+  <div id="barra"></div>
+</div>
+
+<!-- abertura -->
+<div class="escuro" id="abre">
+  <div class="c" style="top:170px"><img id="abreLogo" src="img/logo-escuro-completo.webp" alt="" style="height:66px"></div>
+  <div class="c" style="top:330px"><h1 id="abreT1">Banco de horas</h1><h1 id="abreT2" class="am">Planilha do mês</h1></div>
+  <div class="c" style="top:720px"><div class="palavras"><span id="p1">Igual à do ponto</span><span id="p2">Salva sozinha</span><span id="p3">Vai para o fechamento</span></div></div>
+</div>
+
+<!-- fim -->
+<div class="escuro" id="fim">
+  <div class="c" style="top:230px"><img id="fimLogo" src="img/logo-escuro-completo.webp" alt="" style="height:84px"></div>
+  <div class="c" style="top:400px"><h2 id="fimT">A escala da sua empresa,<br>pronta e dentro da lei.</h2></div>
+  <div class="c" style="top:680px"><div class="url" id="fimUrl">suaescala5x2.com</div></div>
+  <div class="c" style="top:770px"><img id="fimPlay" src="img/google-play.svg" alt="" style="height:64px"></div>
+</div>
+
+<script>
+const DUR = 74000, VW = 1240, VH = 731, EASE = 'cubic-bezier(.65,0,.35,1)', SAI = 'cubic-bezier(.2,.9,.25,1)';
+const $ = s => document.querySelector(s);
+// anima com atraso absoluto (ms do vídeo)
+function anima(el, quadros, ini, dur, easing = SAI) {
+  return el.animate(quadros, { delay: ini, duration: dur, easing, fill: 'both' });
+}
+// aparece/some em [s, e]
+function janelaTempo(el, s, e, entra = 400, sai = 400, de = {opacity: 0}, para = {opacity: 1}) {
+  const o = v => Math.min(1, Math.max(0, v / DUR));
+  const pts = [[0, de], [o(s), de], [o(s + entra), para], [o(e - sai), para], [o(e), de], [1, de]];
+  let ult = 0; const k = pts.map(([off, v]) => { ult = Math.max(ult, off); return { ...v, offset: ult }; });
+  el.animate(k, { duration: DUR, fill: 'both' });
+}
+const cam = (x, y, w) => { const k = VW / w; return `scale(${k}) translate(${-x}px, ${-y}px)`; };
+
+// ---------- telas e câmera ----------
+// t: ms; c: [x, y, largura visível] em pixels da tela de 1440 (a área visível tem altura = largura x 731/1240)
+const tomadas = [
+  { img: 'planilha', s: 4300, e: 12600, cam: [[4300, 0, 0, 1440], [6800, 0, 0, 1440], [8200, 240, 230, 1180], [12600, 240, 240, 1180]],
+    luz: [[8300, 10200, 280, 444, 185, 494], [10300, 12400, 560, 400, 790, 42]] },
+  { img: 'digita', s: 12300, e: 21100, cam: [[12300, 240, 200, 1180], [13800, 440, 230, 900], [16500, 440, 230, 900], [17200, 300, 230, 900], [21100, 300, 230, 900]],
+    mouse: [[12700, 900, 700], [13700, 1165, 464], [15000, 1165, 466]], toque: [[13750, 1165, 464]],
+    luz: [[15200, 16700, 1133, 446, 64, 38], [16900, 20800, 557, 628, 64, 36]] },
+  { img: 'salvo', s: 20800, e: 23300, cam: [[20800, 300, 230, 900], [21900, 640, 200, 760], [23300, 640, 200, 760]], luz: [[21500, 23100, 795, 248, 102, 28]] },
+  { img: 'antes-colar', s: 23000, e: 25800, cam: [[23000, 240, 300, 1180], [25800, 300, 470, 1100]] },
+  { img: 'colado', s: 25500, e: 35300, cam: [[25500, 300, 470, 1100], [27800, 300, 470, 1100], [29000, 260, 250, 1100], [35300, 260, 270, 1100]],
+    luz: [[25900, 27500, 460, 896, 880, 46], [28900, 35000, 470, 400, 86, 540]] },
+  { img: 'fim-mes', s: 35000, e: 43600, cam: [[35000, 260, 270, 1100], [36300, 270, 360, 1100], [43600, 270, 370, 1100]],
+    luz: [[35600, 36900, 1160, 442, 140, 500], [36900, 38300, 1300, 442, 56, 500], [38400, 40000, 280, 944, 1075, 28], [40200, 41500, 844, 400, 64, 572], [41600, 43400, 716, 400, 64, 572]] },
+  { img: 'folga', s: 43300, e: 50600, cam: [[43300, 0, 0, 1440], [44600, 300, 30, 1000], [47800, 300, 30, 1000], [48700, 360, 360, 760], [50600, 360, 370, 760]],
+    luz: [[46000, 47900, 643, 352, 155, 105], [48500, 50400, 476, 640, 488, 98]] },
+  { img: 'mes-curto', s: 50300, e: 55000, cam: [[50300, 0, 0, 1440], [51500, 230, 160, 1120], [55000, 240, 170, 1100]], luz: [[52000, 54800, 952, 336, 38, 42], [52500, 54800, 1120, 519, 38, 42]] },
+  { img: 'saldos', s: 54700, e: 56600, cam: [[54700, 270, 290, 1100], [56600, 280, 300, 1080]], luz: [[55000, 56500, 280, 350, 910, 58]] },
+  { img: 'salvo', s: 56300, e: 59800, cam: [[56300, 0, 0, 1440], [57600, 640, 160, 760], [59800, 640, 160, 760]], luz: [[58700, 59700, 893, 236, 162, 52]] },
+  { img: 'pdf', s: 59500, e: 61600, cam: [[59500, 230, 0, 960], [61600, 250, 10, 920]] },
+  { img: 'salvo', s: 61300, e: 64000, cam: [[61300, 640, 160, 760], [64000, 640, 160, 760]], luz: [[61900, 63800, 1056, 236, 136, 52]] },
+  { img: 'fechamento-tabela', s: 63700, e: 67200, cam: [[63700, 0, 0, 1440], [64900, 230, 140, 1200], [67200, 240, 150, 1190]], luz: [[64900, 67000, 1306, 168, 100, 744]] },
+];
+const vista = $('#vista');
+tomadas.forEach(t => {
+  const d = document.createElement('div'); d.className = 'tela';
+  d.innerHTML = `<img src="telas/${t.img}.jpg" alt="">`;
+  vista.appendChild(d);
+  janelaTempo(d, t.s, t.e, 450, 300);
+  // câmera: quadros-chave ao longo do vídeo inteiro
+  const c = t.cam, ks = [{ transform: cam(c[0][1], c[0][2], c[0][3]), offset: 0 }];
+  c.forEach(([ms, x, y, w]) => ks.push({ transform: cam(x, y, w), offset: ms / DUR, easing: EASE }));
+  ks.push({ transform: cam(...c[c.length - 1].slice(1)), offset: 1 });
+  ks.forEach((k, i) => { if (i && k.offset < ks[i - 1].offset) k.offset = ks[i - 1].offset; });
+  d.animate(ks, { duration: DUR, fill: 'both' });
+  (t.luz || []).forEach(([a, b, x, y, w, h]) => {
+    const m = document.createElement('div'); m.className = 'marca-luz';
+    Object.assign(m.style, { left: x - 6 + 'px', top: y - 6 + 'px', width: w + 12 + 'px', height: h + 12 + 'px' });
+    d.appendChild(m); janelaTempo(m, a, b, 300, 300);
+  });
+  if (t.mouse) {
+    const m = document.createElement('div'); m.className = 'cursor';
+    m.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 2l17 9-7.5 1.8L9 20z" fill="#0c1b33" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    d.appendChild(m);
+    const p = t.mouse, ks2 = [{ transform: `translate(${p[0][1]}px,${p[0][2]}px)`, offset: 0 }];
+    p.forEach(([ms, x, y]) => ks2.push({ transform: `translate(${x}px,${y}px)`, offset: ms / DUR, easing: EASE }));
+    ks2.push({ transform: `translate(${p[p.length - 1][1]}px,${p[p.length - 1][2]}px)`, offset: 1 });
+    m.animate(ks2, { duration: DUR, fill: 'both' });
+    janelaTempo(m, p[0][0] - 200, t.e - 200, 250, 250);
+  }
+  (t.toque || []).forEach(([ms, x, y]) => {
+    const r = document.createElement('div'); r.className = 'toque'; Object.assign(r.style, { left: x + 'px', top: y + 'px' });
+    d.appendChild(r);
+    anima(r, [{ opacity: .9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.4)' }], ms, 600);
+  });
+});
+
+// ---------- legendas da esquerda ----------
+const legendas = [
+  [4600, 12300, 'Banco de horas', 'A Planilha do mês', 'Uma linha para cada pessoa, um dia em cada coluna. Igual à do ponto.'],
+  [12300, 23000, 'Digitar', 'Digite como no ponto', '<b>01:20</b> a mais, <b>-00:48</b> a menos. Ela salva sozinha.'],
+  [23000, 27300, 'Colar', 'Já tem a planilha? Cole aqui.', 'Copie as linhas no Excel ou no Google Planilhas e cole.'],
+  [27300, 35000, 'Primeiro mês', 'Saldo de antes', 'Digite o saldo que cada um já tem. Depois ele vem sozinho.'],
+  [35000, 43300, 'Contas prontas', 'O app soma tudo', 'O mês, o saldo de cada um e o total de cada dia. Domingo cinza, feriado verde.'],
+  [43300, 50300, 'Folga banco', 'Folga que desconta do banco', 'Lance uma folga extra e marque “Descontar do banco de horas”.'],
+  [50300, 56300, 'Escala', 'Aparece como FB', 'Folga banco. As horas saem do saldo.'],
+  [56300, 63800, 'Contabilidade', 'Imprima, PDF ou Excel', 'Do jeito que a contabilidade pedir.'],
+  [63800, 66800, 'Fechamento', 'O saldo vai junto', 'O banco de horas entra no fechamento do mês.'],
+];
+const box = $('#legendas');
+legendas.forEach(([s, e, tag, h, p]) => {
+  const l = document.createElement('div'); l.className = 'leg';
+  l.innerHTML = `<span class="tag">${tag}</span><h2>${h}</h2><p>${p}</p>`;
+  box.appendChild(l);
+  [...l.children].forEach((c, i) => janelaTempo(c, s + i * 120, e, 550, 280, { opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'translateY(0)' }));
+});
+
+// ---------- palco e janela ----------
+janelaTempo($('#janela'), 4000, 67300, 900, 400, { opacity: 0, transform: 'translateY(120px) scale(.94)' }, { opacity: 1, transform: 'none' });
+janelaTempo($('#tecla'), 25300, 27600, 350, 300, { opacity: 0, transform: 'translateY(30px) scale(.9)' }, { opacity: 1, transform: 'none' });
+anima($('#barra'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, DUR, 'linear');
+
+// ---------- abertura ----------
+janelaTempo($('#abre'), -1, 4700, 1, 600);
+anima($('#abreLogo'), [{ opacity: 0, transform: 'translateY(-30px)' }, { opacity: 1, transform: 'none' }], 100, 600);
+anima($('#abreT1'), [{ opacity: 0, transform: 'translateY(50px)' }, { opacity: 1, transform: 'none' }], 300, 700);
+anima($('#abreT2'), [{ opacity: 0, transform: 'translateY(50px) scale(.96)' }, { opacity: 1, transform: 'none' }], 2600, 700);
+[['#p1', 3000], ['#p2', 3300], ['#p3', 3600]].forEach(([s, t]) => anima($(s), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], t, 450, 'cubic-bezier(.3,1.6,.5,1)'));
+
+// ---------- fim ----------
+janelaTempo($('#fim'), 66900, DUR + 1000, 600, 1);
+anima($('#fimLogo'), [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }], 67100, 700);
+anima($('#fimT'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], 69100, 750);
+anima($('#fimUrl'), [{ opacity: 0 }, { opacity: 1 }], 70600, 600);
+anima($('#fimPlay'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], 71000, 600);
+</script>
+</body></html>

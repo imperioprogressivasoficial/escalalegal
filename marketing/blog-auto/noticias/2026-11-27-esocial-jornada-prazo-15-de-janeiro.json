@@ -1,0 +1,24 @@
+{
+  "tipo": "noticia",
+  "slug": "esocial-jornada-prazo-15-de-janeiro",
+  "titulo": "Fim da 6x1: empresas têm até 15 de janeiro para atualizar a jornada no eSocial",
+  "curto": "eSocial: prazo até 15 de janeiro",
+  "h1": "Fim da 6x1: empresas têm até 15 de janeiro para atualizar a jornada no eSocial",
+  "etiqueta": "Notícia",
+  "resumo": "O eSocial avisou: todo empregador precisa informar a nova jornada dos empregados até 15/01/2027. As regras, porém, valem desde 16 de dezembro.",
+  "descricao": "Com o fim da 6x1, o eSocial pede a jornada nova de todos os vínculos ativos até 15/01/2027. Veja o que enviar e o que já vale em 16/12.",
+  "corpo": "<p>O eSocial publicou em 27 de novembro um aviso para todos os empregadores. Com o fim da escala 6x1, a jornada de cada empregado com vínculo ativo precisa ser atualizada no sistema até <strong>15 de janeiro de 2027</strong>.</p>\n<h2>O que aconteceu</h2>\n<p>A Emenda Constitucional 141/2026 entra em vigor em <strong>16 de dezembro de 2026</strong>. A partir dessa data, todo empregado tem direito a dois dias de descanso remunerado por semana, de preferência com um deles no domingo. A jornada máxima cai de 44 para 42 horas semanais, e daqui a um ano cai de novo, para 40 horas. O salário não pode ser reduzido por causa da mudança.</p>\n<p>Para registrar isso, o leiaute do eSocial ganhou novos códigos de jornada a partir de 1º de dezembro. Segundo o aviso, a maioria dos códigos antigos deixa de ser aceita em alterações e admissões a partir de 16/12.</p>\n<h2>O que muda para a sua empresa</h2>\n<ul>\n<li><strong>Revisar a jornada de todos os empregados ativos</strong>, inclusive de quem já tinha duas folgas e trabalhava menos de 42 horas. O eSocial diz que esses contratos também precisam ser atualizados.</li>\n<li><strong>Enviar o evento S-2206</strong> (alteração de contrato) com o novo código de jornada e a carga horária semanal dentro do novo limite.</li>\n<li><strong>Admissões a partir de 16/12</strong> já entram com os códigos novos no S-2200. Se o sistema de folha ainda não estiver pronto, dá para enviar pelo módulo Web do eSocial ou mandar o registro preliminar (S-2190) e completar com o S-2200 até o dia 15 do mês seguinte.</li>\n</ul>\n<p>Um ponto que confunde: o dia 15 de janeiro é só o prazo para <strong>informar</strong> o eSocial. A escala com duas folgas e o limite de 42 horas valem desde 16 de dezembro.</p>\n<h2>O que fazer agora</h2>\n<p>Separe a lista de quem está ativo, com a jornada e as folgas de cada um, e passe para quem cuida da sua folha. Confira com sua contabilidade quais códigos usar no seu caso. E monte a escala de dezembro já pensando na regra nova: no app Sua Escala 5x2, as semanas a partir de 16/12 saem com duas folgas por pessoa.</p>",
+  "fonte_url": "https://www.gov.br/esocial/pt-br/noticias/fim-da-escala-6x1-empregadores-devem-informar-as-mudancas-nas-jornadas-de-trabalho-no-esocial-ate-15-de-janeiro",
+  "fonte_nome": "eSocial (gov.br)",
+  "faq": [
+    [
+      "Se eu não atualizar o eSocial até 16 de dezembro, já estou errado?",
+      "O prazo para informar o eSocial vai até 15 de janeiro de 2027. Mas a jornada nova e as duas folgas valem desde 16 de dezembro de 2026, e precisam ser cumpridas a partir dessa data."
+    ],
+    [
+      "Quem já trabalhava 5x2 e menos de 42 horas precisa mexer no eSocial?",
+      "Sim. Segundo o eSocial, esses contratos também precisam ser informados com os códigos novos de jornada."
+    ]
+  ],
+  "relacionados": []
+}

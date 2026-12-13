@@ -662,12 +662,12 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // ---------- planilha do mês do banco de horas (como a planilha que o cliente faz com o ponto) ----------
   // Cada célula é um lançamento 'banco_horas' com obs 'Do ponto'; o saldo de antes é um lançamento 'Saldo inicial' no último dia do mês anterior.
   // Os outros lançamentos (à mão, folga de compensação) entram no saldo mas não são editados aqui.
-  const DO_PONTO = 'Do ponto', SALDO_INI = 'Saldo inicial';
+  const DO_PONTO = 'Do ponto', SALDO_INI = 'Saldo inicial', auditBanco = new Map();
 
   const fimMes = m => { const [a, mm] = m.split('-').map(Number); return new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10); };
-  app.get('/api/equipes/:id/banco/mes', L, minhaEquipe, erro(async (req, res) => {
-    const mes = mesValido(req.query.mes) || hojeBR().slice(0, 7), de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1);
-    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [req.equipe.id]);
+  async function bancoMes(equipeId, mes) {
+    const de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1);
+    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [equipeId]);
     const ids = fs.map(f => f.id);
     const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas, obs from ocorrencias
       where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [ids, ate]);
@@ -682,8 +682,65 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         inicial_editavel: !meus.some(l => l.data < de && !(l.obs === SALDO_INI && l.data === antes)), inicial: ini ? ini.horas : 0,
         outros: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO).reduce((t, l) => t + l.horas, 0)) };
     });
+    return { mes, de, ate, pessoas };
+  }
+  app.get('/api/equipes/:id/banco/mes', L, minhaEquipe, erro(async (req, res) => {
+    const mes = mesValido(req.query.mes) || hojeBR().slice(0, 7), r = await bancoMes(req.equipe.id, mes);
     const { rows: [fx] } = await q('select 1 from fechamentos where conta_id=$1 and mes=$2', [req.conta.id, mes]);
-    res.json({ mes, de, ate, fechado: !!fx, pessoas });
+    res.json({ ...r, fechado: !!fx });
+  }));
+  // o ano inteiro: quanto cada pessoa fez em cada mês e o saldo
+  async function bancoAno(equipeId, ano) {
+    const de = `${ano}-01-01`, ate = `${ano}-12-31`;
+    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [equipeId]);
+    const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas from ocorrencias
+      where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [fs.map(f => f.id), ate]);
+    const r4 = n => Math.round(n * 10000) / 10000;
+    return { ano, pessoas: fs.map(f => {
+      const meus = ls.filter(l => l.fid === f.id), meses = Array(12).fill(0);
+      meus.filter(l => l.data >= de).forEach(l => { meses[+l.data.slice(5, 7) - 1] += l.horas; });
+      const anterior = r4(meus.filter(l => l.data < de).reduce((t, l) => t + l.horas, 0));
+      return { id: f.id, nome: f.nome, cargo: f.cargo, anterior, meses: meses.map(r4), saldo: r4(anterior + meses.reduce((a, b) => a + b, 0)) };
+    }) };
+  }
+  app.get('/api/equipes/:id/banco/ano', L, minhaEquipe, erro(async (req, res) => {
+    const ano = /^20\d\d$/.test(String(req.query.ano)) ? +req.query.ano : +hojeBR().slice(0, 4);
+    res.json(await bancoAno(req.equipe.id, ano));
+  }));
+  // link para o Google Planilhas (=IMPORTDATA): token próprio, separado do link da equipe (banco de horas é dado sensível)
+  app.get('/api/empresa/banco/link', L, soDono, erro(async (req, res) => {
+    const { rows: [c] } = await q('select banco_token from empresa_config where conta_id=$1', [req.conta.id]);
+    res.json({ token: c?.banco_token || null });
+  }));
+  app.post('/api/empresa/banco/link', L, soDono, limite(20), erro(async (req, res) => {
+    const token = req.body?.desligar ? null : crypto.randomBytes(18).toString('base64url');
+    await q(`insert into empresa_config (conta_id, banco_token) values ($1,$2) on conflict (conta_id) do update set banco_token=excluded.banco_token`, [req.conta.id, token]);
+    auditar(req, token ? 'Criou um novo link do banco de horas para planilha' : 'Desligou o link do banco de horas para planilha');
+    res.json({ token });
+  }));
+  app.get('/api/publico/banco/:token', limite(120), erro(async (req, res) => {
+    const tk = String(req.params.token || '').replace(/\.csv$/, '');
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+    const { rows: [c] } = tk.length >= 20 ? await q('select conta_id usuario_id from empresa_config where banco_token=$1', [tk]) : { rows: [] };
+    if (!c) return res.status(404).send('"Link desligado. Gere um novo na Sua Escala 5x2."\n');
+    const { rows: eqs } = await q('select id, nome from equipes where usuario_id=$1 order by id', [c.usuario_id]);
+    const cel = v => `"${(/^-?\d{2,}:\d{2}$/.test(String(v)) ? String(v) : textoPlanilha(v)).replace(/"/g, '""')}"`, hm = n => { if (!n) return '00:00'; const v = Math.round(Math.abs(n) * 60); return `${n < 0 ? '-' : ''}${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+    const L2 = [];
+    if (req.query.ano) {
+      const ano = /^20\d\d$/.test(String(req.query.ano)) ? +req.query.ano : +hojeBR().slice(0, 4);
+      L2.push([`Banco de horas ${ano} (atualiza sozinho)`], [], ['Unidade', 'Colaborador', 'Antes de ' + ano, ...['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'], 'Saldo']);
+      for (const e of eqs) for (const p of (await bancoAno(e.id, ano)).pessoas) L2.push([e.nome, p.nome, hm(p.anterior), ...p.meses.map(x => x ? hm(x) : ''), hm(p.saldo)]);
+    } else {
+      const mes = mesValido(req.query.mes) || hojeBR().slice(0, 7), n = +fimMes(mes).slice(8);
+      const dias = Array.from({ length: n }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`);
+      L2.push([`Banco de horas ${mesBR(mes)} (atualiza sozinho)`], [], ['Unidade', 'Colaborador', 'Saldo de antes', ...dias.map(d => d.slice(8)), 'No mês', 'Saldo']);
+      for (const e of eqs) for (const p of (await bancoMes(e.id, mes)).pessoas) {
+        const noMes = Object.values(p.dias).reduce((a, b) => a + b, 0) + p.outros;
+        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
+      }
+    }
+    L2.push([], ['Feito na Sua Escala 5x2. Horas a mais com sinal +, a menos com sinal -.']);
+    res.send(L2.map(l => l.map(cel).join(',')).join('\n') + '\n');
   }));
   app.put('/api/equipes/:id/banco/mes', LE, minhaEquipe, limite(30), erro(async (req, res) => {
     const b = req.body || {}, mes = mesValido(b.mes);
@@ -719,7 +776,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       for (const [fid, data, h, obs] of ins) await c.query(`insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por) values ($1,'banco_horas',$2,$2,$3,$4,$5)`, [fid, data, h, obs, req.u.id]);
       await c.query('commit');
     } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
-    auditar(req, `Salvou a planilha do banco de horas de ${mesBR(mes)} (${fids.length} colaboradores)`);
+    const ka = `${req.conta.id}|${req.equipe.id}|${mes}|${req.u.id}`;
+    if (!(Date.now() - (auditBanco.get(ka) || 0) < 30 * 60000)) { auditBanco.set(ka, Date.now()); auditar(req, `Salvou a planilha do banco de horas de ${mesBR(mes)} (${fids.length} colaboradores)`); }
     res.json({ ok: true, lancamentos: ins.length });
   }));
   app.put('/api/empresa/banco', L, erro(async (req, res) => {
