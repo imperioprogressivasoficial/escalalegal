@@ -376,7 +376,13 @@ async function telaInicio() {
   progresso = p;
   const ps = proximoPasso();
   // faixa de banners em imagem
+  // novidades do app (aparecem primeiro, até a data em NOVO_ATE); arte em marketing/banners-novidades
+  const NOVO_ATE = '2027-01-15', novo = hojeIso() <= NOVO_ATE;
   const bannersImg = [
+    novo && { k: 'novo-mes', ir: 'escala/mes', alt: 'Novidade: veja o mês com a palavra inteira ou só T e F, e o feriado destacado em cinza.' },
+    novo && !cont && { k: 'novo-ciencia', ir: 'escala/pedidos', alt: 'Novidade: cada colaborador confirma que leu a escala e pode pedir troca de folga pelo link.' },
+    novo && { k: 'novo-relatorios', ir: 'relatorios', alt: 'Novidade: relatórios do mês prontos, em planilha ou impressão.' },
+    novo && !cont && { k: 'novo-banco', ir: 'colaboradores/banco', alt: 'Novidade: banco de horas com saldo de cada colaborador e prazo de compensação.' },
     { k: 'escala', ir: p.unidades ? 'escala' : 'comecar', alt: 'Sua escala 5x2 pronta em 2 minutos. Responda umas perguntas e a semana sai dentro da nova lei.' },
     { k: 'lei', ir: 'aula', alt: 'Aulas: a nova lei em poucos minutos.' },
     !cont && { k: 'enviar', ir: 'escala/publicar', alt: 'Publique a escala por WhatsApp, PDF, Excel ou link. Cada colaborador vê as próprias folgas no celular.' },

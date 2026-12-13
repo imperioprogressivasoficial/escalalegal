@@ -1,0 +1,59 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"Public Sans",Arial,sans-serif;background:#000}
+.b{position:relative;overflow:hidden;color:#fff;background:linear-gradient(100deg,#061a44 0%,#0b2f78 45%,#1351b4 100%);display:flex;align-items:center}
+.b::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:40px 40px}
+.b::after{content:"";position:absolute;right:-10%;top:-60%;width:60%;height:200%;background:radial-gradient(closest-side,rgba(255,205,7,.16),transparent)}
+.b>*{position:relative;z-index:1}
+.tag{display:inline-flex;align-items:center;gap:10px;background:#168821;color:#fff;font:800 22px "Public Sans";letter-spacing:.06em;padding:7px 16px 7px 12px;border-radius:999px;text-transform:uppercase}
+.tag i{width:12px;height:12px;border-radius:50%;background:#ffcd07;box-shadow:0 0 0 4px rgba(255,205,7,.3)}
+h1{font-family:Archivo;font-stretch:88%;font-weight:900;text-transform:uppercase;line-height:.98;letter-spacing:-.01em}
+h1 span{color:#ffcd07;display:block}
+.txt{font-weight:700;color:#dbe6ff;line-height:1.3}
+.txt b{color:#ffcd07;font-weight:800}
+.btn{display:inline-flex;align-items:center;gap:22px;background:linear-gradient(180deg,#ffd83d,#ffc000);color:#071d41;font:900 34px Archivo;font-stretch:90%;text-transform:uppercase;letter-spacing:.04em;border-radius:20px;padding:16px 34px 16px 18px;white-space:nowrap;flex:none;box-shadow:0 16px 40px -10px rgba(255,192,0,.55)}
+.btn i{width:64px;height:64px;border-radius:50%;background:#0b1f45;color:#ffcd07;display:grid;place-items:center;font-style:normal;font-size:30px}
+.vis{display:flex;align-items:center;gap:14px}
+.pill{border-radius:10px;font:800 26px "Public Sans";padding:12px 18px;color:#fff;white-space:nowrap}
+.pT{background:#1351b4;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}.pF{background:#168821}
+.seta{font:900 40px Archivo;color:#ffcd07}
+.card{background:#fff;color:#071d41;border-radius:18px;padding:18px 22px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6);font-weight:800;white-space:nowrap;flex:none}
+.ok{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#168821;color:#fff;font-size:24px;margin-right:12px}
+.bar{display:flex;align-items:flex-end;gap:10px;height:120px}.bar i{width:30px;border-radius:6px 6px 0 0;background:#ffcd07}.bar i:nth-child(2n){background:#7fb2ff}
+.saldo{font:900 58px Archivo;color:#168821}
+img.ze{filter:drop-shadow(0 18px 24px rgba(0,0,0,.45))}
+/* PC 2400x300 */
+.pc{width:2400px;height:300px;padding:0 100px;gap:70px}
+.pc .esq{display:flex;flex-direction:column;gap:14px;flex:0 0 auto;align-items:flex-start}
+.pc h1{font-size:76px}
+.pc .meio{flex:1 1 auto;display:flex;align-items:center;gap:48px}
+.pc .txt{font-size:34px;max-width:620px}
+.pc img.ze{height:170px}
+/* CEL 1200x400 */
+.cel{width:1200px;height:400px;padding:0 64px;justify-content:space-between}
+.cel .esq{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.cel h1{font-size:68px}
+.cel .btn{font-size:28px;padding:12px 28px 12px 14px;gap:16px}.cel .btn i{width:52px;height:52px;font-size:24px}
+.cel .dir{display:flex;align-items:center}
+.cel img.ze{height:230px}
+</style></head><body>
+<div id="raiz"></div>
+<script>
+const B={
+ mes:{tag:'Novidade no app',h:['Veja o mês','do seu jeito'],txt:'Palavra inteira ou <b>só T e F</b> para caber o mês numa tela. Feriado aparece <b>destacado em cinza</b>.',btn:'Ver o mês',
+  vis:'<div class="vis"><span class="pill pT">Trabalha</span><span class="pill pF">Folga</span><span class="seta">→</span><span class="pill pT">T</span><span class="pill pF">F</span></div>'},
+ ciencia:{tag:'Novidade no app',h:['Sua equipe','confirma a escala'],txt:'Cada um toca em <b>"Li e estou ciente"</b> e pode <b>pedir troca de folga</b> pelo link.',btn:'Ver quem leu',
+  vis:'<div class="card" style="font-size:26px"><span class="ok">✓</span>Li e estou ciente</div>'},
+ relatorios:{tag:'Novidade no app',h:['Relatórios','do mês prontos'],txt:'Domingos, feriados, ausências, banco de horas e cobertura. <b>Planilha ou impressão</b> em um toque.',btn:'Abrir relatórios',
+  vis:'<div class="bar"><i style="height:50%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:100%"></i><i style="height:72%"></i></div>'},
+ banco:{tag:'Novidade no app',h:['Banco de horas','na escala'],txt:'Saldo de cada colaborador, horas a mais e a menos e o <b>prazo de compensação</b> da CLT.',btn:'Ver o banco',
+  vis:'<div class="card"><div style="font-size:22px;color:#5b6b85">Saldo</div><div class="saldo">+6h30</div></div>'},
+};
+const q=new URLSearchParams(location.search),k=q.get('b'),f=q.get('f'),d=B[k];
+const btn=`<span class="btn"><i>→</i>${d.btn}</span>`,tag=`<span class="tag"><i></i>${d.tag}</span>`,h1=`<h1>${d.h[0]}<span>${d.h[1]}</span></h1>`;
+document.getElementById('raiz').innerHTML=f==='pc'
+ ?`<div class="b pc"><div class="esq">${tag}${h1}</div><div class="meio">${d.vis}<p class="txt">${d.txt}</p></div><img class="ze" src="mascote.svg" alt="">${btn}</div>`
+ :`<div class="b cel"><div class="esq">${tag}${h1}${btn}</div><div class="dir"><img class="ze" src="mascote.svg" alt=""></div></div>`;
+</script></body></html>
