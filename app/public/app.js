@@ -1288,15 +1288,19 @@ function folhaPessoaDia(f, d) {
   const folgas = outros('F');
   folha(`<h2>${esc(n1)} trabalha ${quando}</h2>
     <div class="opcoes-grandes">
-      <button id="fpFolga">Dar folga neste dia<small>A folga de outro dia vira trabalho</small></button>
+      <button id="fpFolga">Dar folga neste dia<small>Trocar com outra folga ou dar uma folga a mais</small></button>
       <button id="fpFalta">${esc(n1)} faltou<small>Fica marcado como falta</small></button>
       <button id="fpAtestado">${esc(n1)} trouxe atestado</button>
       <button id="fpMais">Férias, afastamento ou outro</button>
     </div>`);
   $('#fpFolga').onclick = () => {
-    if (!folgas.length) return trocaCelulas([[f, d]], `${n1} folga ${DIA_LONGO[d].toLowerCase()}.`);
-    folha(`<h2>Dar folga para ${esc(n1)} ${quando}</h2><p style="margin-top:6px">Em troca, ${esc(n1)} trabalha em qual dia?</p>${botoesDias(folgas, 'de')}`);
+    // folga a mais (feriado, Natal, prêmio): vira folga extra e as outras folgas da semana ficam como estão
+    const extra = `<div class="opcoes-grandes" style="margin-top:14px"><button id="fpExtra">Só dar folga, sem trocar<small>As outras folgas da semana continuam</small></button><button id="fpBanco">Folga e descontar do banco de horas<small>Fica FB na escala</small></button></div>`;
+    folha(`<h2>Dar folga para ${esc(n1)} ${quando}</h2>${folgas.length ? `<p style="margin-top:6px">Trocar com outra folga: ${esc(n1)} trabalha em qual dia?</p>${botoesDias(folgas, 'de')}<p class="dica" style="margin-top:16px">Ou é uma folga a mais:</p>` : ''}${extra}`);
     $$('[data-de]').forEach(b => b.onclick = () => trocaCelulas([[f, d], [f, +b.dataset.de]], `Pronto. ${n1} folga ${DIA_LONGO[d].toLowerCase()} e trabalha ${DIA_LONGO[+b.dataset.de].toLowerCase()}.`));
+    const extraOc = banco => salvaOcorrencia({funcionario_id: fid, tipo: 'folga_extra', inicio: data, fim: data, compensa_banco: banco}, `Pronto. ${n1} tem folga ${banco ? 'do banco' : 'extra'} ${DIA_LONGO[d].toLowerCase()} e as outras folgas continuam.`);
+    $('#fpExtra').onclick = () => extraOc(false);
+    $('#fpBanco').onclick = () => extraOc(true);
   };
   const fid = e.funcionarios[f].id;
   $('#fpFalta').onclick = () => salvaOcorrencia({funcionario_id: fid, tipo: 'falta', inicio: data, fim: data}, `Falta de ${n1} lançada.`);
