@@ -118,7 +118,7 @@ function marcaAssistida(n) { const s = aulasVistas(); s.add(n); gravar('aulasVis
 function videoAula(n, arq) {
   const base = arq || (n === 1 ? 'aula-app' : `aula-${String(n).padStart(2, '0')}`);
   return `<video class="aula-video" controls preload="none" playsinline poster="/video/${base}.jpg?v=1" data-aula="${n}"><source src="/video/${base}.mp4?v=1" type="video/mp4">
-    <track kind="captions" src="/video/${base}.vtt?v=1" srclang="pt-BR" label="Português" default></video>`;
+    <track kind="captions" src="/video/${base}.vtt?v=2" srclang="pt-BR" label="Português" default></video>`;
 }
 function telaAulas() {
   const L = licoes(), A = licoesApp(), vistas = aulasVistas(), total = L.length + A.length + 1;
@@ -158,6 +158,7 @@ function telaAula() {
       <p class="aula-etq">Aula ${aulaI + 1} · ${doApp ? 'No app' : 'A nova lei, sem juridiquês'}</p>
       <h1>${l.tit}</h1>
       ${!doApp ? videoAula(aulaI + 1) : l.video ? videoAula(aulaI + 1, l.video) : ''}
+      ${!doApp && (aulaI === 1 || aulaI === 3) ? '<p class="dica">No áudio do vídeo a data falada é 15 de dezembro. A data que vale é <b>16 de dezembro</b> (Decreto 13.173/2026), como está na legenda e no texto abaixo.</p>' : ''}
       <p class="aula-txt">${l.texto}</p>
       <div class="aula-ex">${l.exemplo}</div>
       <div class="nota info"><b>Na prática:</b> ${l.pratica}</div>
