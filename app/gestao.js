@@ -715,7 +715,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1);
     const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [equipeId]);
     const ids = fs.map(f => f.id);
-    const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas, obs from ocorrencias
+    const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas, obs, vinculo from ocorrencias
       where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [ids, ate]);
     const pessoas = fs.map(f => {
       const meus = ls.filter(l => l.fid === f.id), r4 = n => Math.round(n * 10000) / 10000;
@@ -726,7 +726,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         anterior: r4(meus.filter(l => l.data < de).reduce((t, l) => t + l.horas, 0)),
         // saldo inicial só se pode editar enquanto não há nada antes do mês além dele
         inicial_editavel: !meus.some(l => l.data < de && !(l.obs === SALDO_INI && l.data === antes)), inicial: ini ? ini.horas : 0,
-        outros: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO).reduce((t, l) => t + l.horas, 0)) };
+        outros: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO).reduce((t, l) => t + l.horas, 0)),
+        // parte de "outros" que veio de folga banco (FB): débito ligado à folga por vinculo
+        folga_banco: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((t, l) => t + l.horas, 0)) };
     });
     return { mes, de, ate, pessoas };
   }

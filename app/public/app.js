@@ -1524,9 +1524,9 @@ async function telaBancoMes(mes) {
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
       ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
-      <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">inclui ${hmBH(p.outros)} à parte</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
+      <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
-    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Folga banco (FB) e horas lançadas à parte também entram no saldo, e o saldo final vai para o fechamento.</p>`;
+    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, as horas daquele dia já saem do banco sozinhas e aparecem embaixo do No mês (não digite de novo na planilha). O saldo final vai para o fechamento.</p>`;
   // valores atuais da tabela (lidos dos campos, ou do servidor quando é só leitura)
   const valores = () => r.pessoas.map(p => {
     const tr = $(`.bhm tbody tr[data-p="${p.id}"]`), ini = tr.querySelector('input[data-ini]');
@@ -1597,6 +1597,13 @@ let bhModo = 'mes', bhTodas = false, bhAno = null;
 // Mês ou Ano; esta unidade ou todas (só com 2+ unidades)
 // banco de horas impresso deitado (paisagem), com a tabela ocupando a folha inteira
 // cabeçalho e rodapé da impressão com a marca (logo, cores e o endereço do site); só aparecem no papel
+// explica o que entrou no "No mês" sem estar digitado na planilha (folga banco e lançamentos à mão)
+function bhOutros(p) {
+  const fb = p.folga_banco || 0, mao = Math.round(((p.outros || 0) - fb) * 10000) / 10000, partes = [];
+  if (fb) partes.push(`${hmBH(fb)} da folga banco (FB)`);
+  if (mao) partes.push(`${hmBH(mao)} lançadas à mão`);
+  return 'já inclui ' + partes.join(' e ');
+}
 function cabImpBanco(sub) {
   const emp = conta?.empresa || '';
   return `<div class="bhm-titulo-imp"><img src="/img/logo-claro-completo.webp?v=1" alt="Sua Escala 5x2" width="814" height="148"><div class="bhi-tx"><b>Banco de horas</b><span>${emp ? esc(emp) + ' · ' : ''}${sub}</span></div><span class="bhi-dom">suaescala5x2.com</span></div>
