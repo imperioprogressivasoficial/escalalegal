@@ -85,6 +85,15 @@ label{display:block;font-weight:600;font-size:.875rem;color:var(--tinta);margin:
 .erro{color:var(--vermelho-tx);font-size:.875rem;font-weight:600;min-height:1.2em;margin-top:10px}
 .erro:empty{min-height:0;margin:0}
 .dica{color:var(--mut);font-size:.875rem}
+.ii{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;min-width:16px;padding:0;margin:0 0 0 3px;border:1.5px solid currentColor;border-radius:50%;background:transparent;color:var(--azul-tx,#1351b4);font:700 10px/1 Georgia,serif;font-style:italic;vertical-align:middle;cursor:pointer;opacity:.75;position:relative}
+.ii::after{content:"";position:absolute;inset:-10px}
+.ii:hover,.ii[aria-expanded=true]{opacity:1;background:#1351b4;color:#fff;border-color:#1351b4}
+.ii:focus-visible{outline:2px solid #1351b4;outline-offset:2px}
+.ii-pop{position:fixed;z-index:9999;background:#0c326f;color:#fff;font:400 .85rem/1.45 var(--corpo);padding:10px 12px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:iiEntra .12s ease-out}
+@keyframes iiEntra{from{opacity:0;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.ii-pop{animation:none}}
+@media print{.ii,.ii-pop{display:none!important}}
+
 .cartao{background:var(--sup);border:1px solid var(--linha);border-radius:var(--r-cartao);padding:16px;box-shadow:var(--somb-1)}
 @media(min-width:1024px){.cartao{padding:20px}}
 .marca{font:800 1.3rem/1 var(--display);font-stretch:85%;color:#fff;letter-spacing:-.02em}
@@ -2675,7 +2684,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/inicio.js?v=119"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=93"></script>
+<script src="/app.js?v=94"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=1"></script>
 <script src="/teste.js?v=1"></script>

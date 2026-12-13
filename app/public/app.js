@@ -15,6 +15,43 @@ const TIPOS = [
   ['folga_extra', 'Folga extra', 'compensação, banco'], ['banco_horas', 'Banco de horas', 'hora extra ou a menos']];
 const CURTO = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
 // No Mês cada dia mostra a palavra inteira dentro da barrinha, nunca só a cor ou a letra.
+// izinho (i dentro de um círculo): toca e aparece uma explicação curta. Use ii('chave') com um texto de II_TEXTO.
+const II_TEXTO = {
+  fx: 'Folga extra (FX): uma folga a mais, lançada à mão, além das 2 da semana que a 5x2 já dá. Não é falta e não desconta salário nem banco de horas. Acontece muito no Natal e no Ano Novo.',
+  fb: 'Folga banco (FB): um dia de folga pago com as horas do banco. As horas de um dia de trabalho saem do saldo da pessoa sozinhas. Não digite o negativo de novo na planilha.',
+  minimo: 'Quantas pessoas trabalham no dia e, entre parênteses, o mínimo que você definiu em Menu → Configurações → Funcionamento. Em vermelho: faltou gente.',
+  saldoAntes: 'Horas que a pessoa já trazia antes deste mês. Só dá para digitar no primeiro mês dela; depois vem sozinho do mês anterior.',
+  noMes: 'Soma do mês: as horas digitadas em cada dia mais a folga banco (FB) e o que foi lançado à mão em Ausências e férias.',
+  saldo: 'Saldo de antes mais o mês. Positivo: a empresa deve horas para a pessoa. Negativo: a pessoa deve horas para a empresa.',
+  prazo: 'Tempo para compensar as horas do banco: 6 meses com acordo individual por escrito, 12 meses só com acordo ou convenção coletiva (CLT, art. 59). Hora não compensada no prazo é paga como hora extra.',
+  feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
+  descontar: 'Marcado: vira FB (folga banco) e as horas do dia saem do banco de horas. Desmarcado: fica FX (folga extra), uma folga a mais sem desconto.',
+  jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. 12x36: plantão de 12 horas, dia sim, dia não. Quem faz plantão de 12 horas precisa estar em 12x36; na 5x2 a escala acusa fora da lei.',
+  folgaFixa: 'O dia que a pessoa sempre folga, se vocês combinaram. O app monta a outra folga em volta. Mudar aqui refaz a escala a partir da semana que vem.',
+  ultimo: 'Coloca a pessoa no fim da lista da escala, por exemplo o gerente.',
+  competencia: 'Competência é o mês de referência da folha. Fechar congela os números do mês e avisa a contabilidade. Só o dono reabre.',
+};
+const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" aria-label="O que é isso?" aria-expanded="false">i</button>` : '';
+(function ligaII() {
+  let pop = null, dono = null;
+  const fecha = () => { if (pop) pop.remove(); if (dono) dono.setAttribute('aria-expanded', 'false'); pop = dono = null; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('.ii');
+    if (!b) { if (pop && !e.target.closest('.ii-pop')) fecha(); return; }
+    e.preventDefault(); e.stopPropagation();
+    if (dono === b) return fecha();
+    fecha();
+    pop = document.createElement('div'); pop.className = 'ii-pop'; pop.setAttribute('role', 'note'); pop.textContent = II_TEXTO[b.dataset.ii] || '';
+    document.body.appendChild(pop); dono = b; b.setAttribute('aria-expanded', 'true');
+    const r = b.getBoundingClientRect(), w = Math.min(300, innerWidth - 24);
+    pop.style.width = w + 'px';
+    const left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12));
+    const h = pop.offsetHeight, top = r.bottom + 8 + h > innerHeight - 8 ? r.top - h - 8 : r.bottom + 8;
+    pop.style.left = left + 'px'; pop.style.top = Math.max(8, top) + 'px';
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop) { const b = dono; fecha(); b?.focus(); } });
+  addEventListener('scroll', () => pop && fecha(), true); addEventListener('hashchange', fecha);
+})();
 const PALAVRA_MES = {T: 'Trabalha', F: 'Folga', V: 'Férias', M: 'Atestado', X: 'Falta', L: 'Afastado', E: 'Folga extra', B: 'Folga banco'};
 // "Resumido": a sigla (T, F, FÉ...), para caber o mês inteiro numa tela só. Escolha salva no aparelho (mes:curto).
 const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
@@ -1067,12 +1104,12 @@ async function telaEscala() {
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
 // no celular a célula mostra o código curto (T, F, AT...) e a legenda aparece embaixo
-const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra</span><span><i class="c-B"></i>FB folga banco</span></p>';
+const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}</tr></thead>
     <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? CURTO[c] || '' : '–'}</span></td>`).join('')}</tr>`).join('')}
-    <tr class="tot"><td>Trabalhando (mínimo)</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
+    <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
     </tbody></table></div></div>`;
 }
 // Mês: o mês com mais dias no período de 4 semanas a partir da semana aberta.
@@ -1407,7 +1444,7 @@ function folhaAusencia({fid = null, tipo = null, data = null, compensa = false} 
         ${banco ? `<div><label for="odHoras">Horas</label><input id="odHoras" inputmode="decimal" placeholder="2 ou 1,5" value="${esc(st.horas)}"></div>`
           : `<div><label for="odFim">Até</label><input id="odFim" type="date" value="${st.fim}" min="${st.ini}"></div>`}</div>
         ${banco ? `<div class="au-sinal"><button data-ausinal="1" class="${st.sinal > 0 ? 'on' : ''}">Fez hora extra</button><button data-ausinal="-1" class="${st.sinal < 0 ? 'on' : ''}">Saiu mais cedo</button></div>` : ''}
-        ${st.tipo === 'folga_extra' ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="odCompensa" ${st.compensa ? 'checked' : ''}> Descontar do banco de horas</label><p class="dica" style="margin-top:4px">Tira do saldo as horas de um dia de trabalho de ${esc(nomeCurto(p.nome))} para cada dia de folga.</p>` : ''}
+        ${st.tipo === 'folga_extra' ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="odCompensa" ${st.compensa ? 'checked' : ''}> Descontar do banco de horas ${ii('descontar')}</label><p class="dica" style="margin-top:4px">Tira do saldo as horas de um dia de trabalho de ${esc(nomeCurto(p.nome))} para cada dia de folga.</p>` : ''}
         ${['ferias', 'afastamento', 'atestado'].includes(st.tipo) ? '<p class="dica" style="margin-top:8px">A escala das próximas semanas se refaz sozinha para cobrir. Se algum dia desta semana ficar com menos gente, o app avisa quem está de folga.</p>' : ''}
         ${COM_ANEXO.includes(st.tipo) ? `<div class="au-anexo"><label class="btn sec" for="odArq">${st.arq ? 'Trocar o arquivo' : st.tipo === 'falta' ? 'Guardar justificativa (foto ou PDF)' : 'Guardar o atestado (foto ou PDF)'}</label>
           <input id="odArq" type="file" accept="image/*,application/pdf" hidden><span class="dica">${st.arq ? `Vai junto: ${esc(st.arq.name)}` : 'Opcional. Tire a foto na hora ou escolha da galeria.'}</span></div>` : ''}
@@ -1519,8 +1556,8 @@ async function telaBancoMes(mes) {
     ${bhControles()}
     ${pode ? '<p class="dica" style="margin:0 0 10px">Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas. Tudo fica salvo aqui, sem precisar de outra planilha.</p>' : ''}
     ${cabImpBanco(`${esc(atual.nome)} · ${nomeMes} de ${a}`)}
-    <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>
-      ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês</th><th class="num">Saldo</th></tr></thead>
+    <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes ${ii('saldoAntes')}</th>
+      ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês ${ii('noMes')}</th><th class="num">Saldo ${ii('saldo')}</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
       ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
@@ -1693,8 +1730,8 @@ async function telaBanco() {
     : p.vencendo > 0 ? `<span class="bh-alerta">${hBR(p.vencendo).replace('+', '')} vencem até ${br(p.vence_primeiro)}</span>` : '';
   if (bhVista === 'mes') return telaBancoMes();
   el.innerHTML = `<div class="bh-topo">${ed ? '<button class="btn cheio" id="bhLancar">Lançar horas</button>' : ''}<button class="btn sec" id="bhPlan">Planilha do mês</button>
-      <p class="dica">Prazo para compensar: <b>${prazo} meses</b> (${prazo === 12 ? 'acordo ou convenção coletiva' : 'acordo individual por escrito'}).${dono ? ' <button type="button" class="link" id="bhPrazo">Mudar</button>' : ''}</p></div>
-    ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo</th><th scope="col">Situação</th></tr></thead><tbody>
+      <p class="dica">Prazo para compensar ${ii('prazo')}: <b>${prazo} meses</b> (${prazo === 12 ? 'acordo ou convenção coletiva' : 'acordo individual por escrito'}).${dono ? ' <button type="button" class="link" id="bhPrazo">Mudar</button>' : ''}</p></div>
+    ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo ${ii('saldo')}</th><th scope="col">Situação</th></tr></thead><tbody>
       ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome nm-av" data-bh="${p.id}">${avc(p.nome, 'pq')}<span>${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</span></button></td>
         <td class="num">${p.creditos ? hBR(p.creditos) : '—'}</td><td class="num">${p.debitos ? hBR(-p.debitos) : '—'}</td>
         <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
@@ -1784,13 +1821,13 @@ function folhaFunc(f) {
     ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : `<label>Setor</label><p class="dica" style="margin:4px 0 0">Esta unidade ainda não tem setores. <button type="button" class="link" data-ir="setores">Criar setores</button></p>`}
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
-    <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option>${Object.entries(Escala.CICLOS).map(([k, c]) => `<option value="${k}" ${f.regime === k ? 'selected' : ''}>${c.nome}</option>`).join('')}</select><p class="dica" id="efRegDica" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}>Não precisa de data de início: a troca é automática. Até 15/12/2026 a escala sai em 6x1 (1 folga) e a partir de 16/12/2026 em 5x2 (2 folgas).</p>
+    <label for="efRegime">Jornada ${ii('jornada')}</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option>${Object.entries(Escala.CICLOS).map(([k, c]) => `<option value="${k}" ${f.regime === k ? 'selected' : ''}>${c.nome}</option>`).join('')}</select><p class="dica" id="efRegDica" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}>Não precisa de data de início: a troca é automática. Até 15/12/2026 a escala sai em 6x1 (1 folga) e a partir de 16/12/2026 em 5x2 (2 folgas).</p>
     <div id="efPlantaoBox" ${Escala.ehCiclo(f.regime) ? '' : 'hidden'}><label for="efPlantao" id="efPlantaoRot">${f.regime === '4x2' ? 'Primeiro dia de trabalho do ciclo' : 'Dia de um plantão'}</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
       <p class="dica" style="margin-top:4px" id="efCicloDica"></p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
     <label for="efAlm">Almoço (intervalo)</label><select id="efAlm">${opcoesAlmoco(f.intervalo_min)}</select>
     <p class="dica" id="efJornada" style="margin-top:4px" aria-live="polite"></p>
-    <div id="efFixaBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram)</label><div class="dias-chip" id="efFixa"></div></div>
+    <div id="efFixaBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram) ${ii('folgaFixa')}</label><div class="dias-chip" id="efFixa"></div></div>
     ${atual.abertos[5] && atual.abertos[6] ? (() => { const sg = segundaDe(hojeIso()), at = f.fds_alterna === 0 || f.fds_alterna === 1 ? Escala.folgaFdsNa(f.fds_alterna, sg) : null;
       return `<div id="efFdsBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efFds">Sábado e domingo</label><select id="efFds"><option value="">A escala decide</option>
         <option value="5" ${at === 5 ? 'selected' : ''}>Revezar: folga no sábado ${br(soma(sg, 5)).slice(0, 5)} e trabalha no domingo</option>
@@ -1799,7 +1836,7 @@ function folhaFunc(f) {
     <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido)</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
     <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
-    <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala</label>
+    <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala ${ii('ultimo')}</label>
     <p class="dica" style="margin-top:4px">Para quem fica de fora da ordem alfabética, como o gerente ou o dono.</p>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
       <label for="efMat">Matrícula</label><input id="efMat" value="${esc(f.matricula || '')}">
@@ -1979,7 +2016,7 @@ function feriadosConfig() {
       ? `<li class="removido"><div><b>${dm(f.data)} · ${esc(f.nome)}</b><small>${diaSem(f.data)} · Ponto facultativo · dia normal</small></div>
       <button type="button" class="link" data-fer-vira="${f.data}" data-nome="${esc(f.nome)}">Fechar neste dia</button></li>`
       : `<li class="${f.removido ? 'removido' : ''}"><div><b>${dm(f.data)} · ${esc(f.nome)}</b><small>${diaSem(f.data)} · ${TIPO_FER[f.tipo]}${f.removido ? ' · tratado como dia normal' : ''}</small>
-      ${f.removido ? '' : `<label class="ck"><input type="checkbox" data-fer-abre="${f.data}" ${f.abre ? 'checked' : ''}> A empresa abre neste feriado</label>`}</div>
+      ${f.removido ? '' : `<label class="ck"><input type="checkbox" data-fer-abre="${f.data}" ${f.abre ? 'checked' : ''}> A empresa abre neste feriado ${ii('feriadoAbre')}</label>`}</div>
       <button type="button" class="link ${f.removido ? '' : 'perigo'}" data-fer-${f.removido ? 'volta' : 'tira'}="${f.data}">${f.removido ? 'Voltar' : 'Remover'}</button></li>`).join('') || '<li><span class="dica">Nenhum feriado.</span></li>'}</ul>
     ${lista.some(f => f.abre && !f.removido) ? '<div class="nota" style="margin-top:8px">Quem trabalha no feriado recebe em dobro ou ganha outra folga (Lei 605/49).</div>' : ''}
     <details class="fer-add"><summary class="link">Adicionar outro feriado</summary>
@@ -2081,8 +2118,8 @@ async function telaFechamento() {
   $('#fechSub').textContent = `${fech.empresa || ''}${fech.cnpj ? ' · CNPJ ' + Cadastro.mascaraCnpj(fech.cnpj) : ''} · ${nomeMes}`;
   const nomeMesCurto = $('#fechMes').value.split('-').reverse().join('/'), futuro = $('#fechMes').value > mesAtual();
   $('#fechStatus').innerHTML = fech.fechado
-    ? `<div class="status-mes"><div><span class="selo fechado">Competência fechada</span></div><p class="dica">Fechado em ${new Date(fech.fechado.em).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}${fech.fechado.por ? ' por ' + esc(fech.fechado.por) : ''}. Os números não mudam mais.</p>${conta.papel === 'dono' ? '<button class="btn sec" id="btnReabrir">Reabrir competência</button>' : ''}</div>`
-    : `<div class="status-mes"><div><span class="selo aberto">Competência aberta</span></div><p class="dica">${futuro ? 'Este mês ainda não começou.' : conta.papel === 'contador' ? 'A empresa ainda não fechou esta competência. Os números podem mudar.' : 'No fim do mês, confira e feche a competência. A contabilidade recebe um aviso e os números ficam guardados.'}</p>${podeEditar() && !futuro ? `<button class="btn ${!jor || jor.etapa === 'fechar' || $('#fechMes').value < mesAtual() ? '' : 'sec'}" id="btnFecharMes">Fechar competência</button>` : ''}</div>`;
+    ? `<div class="status-mes"><div><span class="selo fechado">Competência fechada</span> ${ii('competencia')}</div><p class="dica">Fechado em ${new Date(fech.fechado.em).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}${fech.fechado.por ? ' por ' + esc(fech.fechado.por) : ''}. Os números não mudam mais.</p>${conta.papel === 'dono' ? '<button class="btn sec" id="btnReabrir">Reabrir competência</button>' : ''}</div>`
+    : `<div class="status-mes"><div><span class="selo aberto">Competência aberta</span> ${ii('competencia')}</div><p class="dica">${futuro ? 'Este mês ainda não começou.' : conta.papel === 'contador' ? 'A empresa ainda não fechou esta competência. Os números podem mudar.' : 'No fim do mês, confira e feche a competência. A contabilidade recebe um aviso e os números ficam guardados.'}</p>${podeEditar() && !futuro ? `<button class="btn ${!jor || jor.etapa === 'fechar' || $('#fechMes').value < mesAtual() ? '' : 'sec'}" id="btnFecharMes">Fechar competência</button>` : ''}</div>`;
   if ($('#btnFecharMes')) $('#btnFecharMes').onclick = async () => {
     if (!confirm(`Fechar a competência ${nomeMesCurto}? A contabilidade é avisada e as escalas do mês não mudam mais.`)) return;
     try { const r = await api('/api/fechamentos', {method: 'POST', body: {mes: $('#fechMes').value}}); toast(r.contadores_avisados ? 'Competência fechada. A contabilidade foi avisada.' : 'Competência fechada. Libere o acesso da contabilidade para ela receber o fechamento.'); telaFechamento(); }
