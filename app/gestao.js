@@ -98,7 +98,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     for (const o of ocs) {
       const cod = o.tipo === 'folga_extra' && o.banco ? 'B' : OCORRENCIAS[o.tipo]?.cod;
       if (!cod) continue;
-      for (let d = o.inicio; d <= o.fim; d = somaDias(d, 1)) m.set(o.funcionario_id + '|' + d, cod);
+      // folga extra num feriado nacional (ex.: Natal) é a folga do feriado: aparece como F, não FX
+      for (let d = o.inicio; d <= o.fim; d = somaDias(d, 1)) m.set(o.funcionario_id + '|' + d, cod === 'E' && feriado(d) ? 'F' : cod);
     }
     return m;
   }
