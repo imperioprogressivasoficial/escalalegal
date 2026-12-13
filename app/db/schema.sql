@@ -419,3 +419,15 @@ alter table blog_posts add column if not exists fonte_nome text;
 -- link do banco de horas para o Google Planilhas (=IMPORTDATA), separado do link da equipe
 alter table empresa_config add column if not exists banco_token text;
 create unique index if not exists empresa_config_banco_token on empresa_config (banco_token) where banco_token is not null;
+
+-- avisos no celular (web push): uma linha por aparelho que aceitou receber
+create table if not exists push_inscricoes (
+  id serial primary key,
+  usuario_id int not null references usuarios(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  android boolean not null default false,
+  criado_em timestamptz not null default now()
+);
+create index if not exists push_inscricoes_usuario_idx on push_inscricoes (usuario_id);

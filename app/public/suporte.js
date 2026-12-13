@@ -110,12 +110,14 @@
   .sp-tit{margin-top:12px}
   .sp-topo::before{content:"";position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:rgba(255,255,255,.35)}
 }
-.sp-fab.sp-app{background:#fff;padding:0;width:62px;height:62px;justify-content:center;align-items:flex-end;border-radius:50%;box-shadow:0 12px 26px -8px rgba(7,29,65,.5),inset 0 0 0 3px #1351b4;right:16px;overflow:hidden}
+.sp-fab.sp-app{background:#fff;padding:0;width:62px;height:62px;justify-content:center;align-items:center;position:fixed;border-radius:50%;box-shadow:0 12px 26px -8px rgba(7,29,65,.5),inset 0 0 0 3px #1351b4;right:16px;overflow:hidden}
 .sp-fab.sp-app:hover{background:#fff;transform:scale(1.06)}
-.sp-fab.sp-app img{width:46px;height:auto;border-radius:0;margin-bottom:-4px;filter:none;animation:spZe 4.5s ease-in-out infinite;transform-origin:50% 100%}
+/* rosto da Escalinha no centro da bolinha: o SVG é 220x260 e o rosto fica em (110,125) */
+.sp-fab.sp-app img,.sp-av img{position:absolute;width:147%;max-width:none;height:auto;left:-23.4%;top:-33.4%;margin:0;border-radius:0;filter:none}
+.sp-fab.sp-app img{animation:spRosto 4.5s ease-in-out infinite;transform-origin:50% 48%}
 .sp-fab.sp-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.sp-av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;box-shadow:inset 0 0 0 2px #ffcd07}
-.sp-av img{width:34px;height:auto;margin-bottom:-3px}
+.sp-av{flex:none;position:relative;width:44px;height:44px;border-radius:50%;background:#fff;display:block;overflow:hidden;box-shadow:inset 0 0 0 2px #ffcd07}
+
 .sp-p:focus{outline:0}
 .sp-abas{display:flex;gap:4px;padding:6px;background:#071d41}
 .sp-abas button{flex:1;border:0;border-radius:10px;padding:10px 8px;background:transparent;color:#c9d6ef;font:700 .92rem/1.1 'Public Sans',system-ui,sans-serif;cursor:pointer}
@@ -128,6 +130,7 @@
 .sp-sug:empty{display:none}
 .sp-sug .sp-chip{flex:none;width:auto;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 12px;font-size:.85rem}
 .sp-sug small{flex:none;align-self:center;color:#56617a;font:600 .8rem 'Public Sans',sans-serif}
+@keyframes spRosto{0%,62%,100%{transform:rotate(0)}68%{transform:rotate(-7deg)}74%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}86%{transform:rotate(0)}}
 @keyframes spZe{0%,62%,100%{transform:translateY(0) rotate(0)}68%{transform:translateY(-6px) rotate(-8deg)}74%{transform:translateY(-6px) rotate(8deg)}80%{transform:translateY(-3px) rotate(-5deg)}86%{transform:translateY(0) rotate(0)}}
 .sp-bal{position:fixed;right:80px;bottom:calc(24px + var(--sp-baixo,0px) + env(safe-area-inset-bottom));z-index:70;max-width:250px;background:#fff;color:#1b2333;border-radius:16px 16px 4px 16px;padding:10px 34px 11px 13px;box-shadow:0 14px 34px -10px rgba(7,29,65,.45);font:400 14px/1.4 'Public Sans',system-ui,sans-serif;cursor:pointer;animation:spBal .3s cubic-bezier(.2,.8,.2,1) both}
 .sp-bal b{display:block;font:800 12.5px/1.2 Archivo,'Public Sans',sans-serif;color:#1351b4;margin-bottom:3px}
@@ -137,7 +140,7 @@
 .sp-bal .sp-x:hover{background:#f0f2f6}
 @keyframes spBal{from{opacity:0;transform:translateY(8px) scale(.96)}}
 .sp-aberto .sp-bal,body:has(dialog[open]) .sp-bal,body.modo-foco .sp-bal{display:none}
-@media(max-width:640px){.sp-fab.sp-app{width:56px;height:56px;right:12px}.sp-fab.sp-app img{width:42px;height:auto}.sp-bal{right:76px;max-width:220px}}
+@media(max-width:640px){.sp-fab.sp-app{width:56px;height:56px;right:12px}.sp-bal{right:76px;max-width:220px}}
 @media(prefers-reduced-motion:reduce){.sp-fab.sp-app img,.sp-bal{animation:none}}
 @media(prefers-reduced-motion:reduce){.sp-p,.sp-fundo,.sp-fab,.sp-seta{transition:none}.sp-dig i{animation:none}}
 `;

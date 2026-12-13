@@ -463,7 +463,7 @@ async function telaInicio() {
     };
     $('#contIndNao').onclick = () => { marcaVisto('cont_ind'); $('#contInd')?.remove(); toast('Você libera depois em Menu → Fechamento → Acesso da contabilidade.'); };
   }
-  pintaHoje(); ligaEscalinha(v); setTimeout(() => { if (!novaInterface() && !popIndicacao()) avisoFeriado(); }, 900);
+  pintaHoje(); ligaEscalinha(v); setTimeout(() => { if (!novaInterface() && !popIndicacao() && !popPush()) avisoFeriado(); }, 900);
 }
 // Início: quem trabalha e quem folga hoje em cada unidade (um resumo, não o quadro inteiro)
 async function pintaHoje() {
@@ -987,6 +987,53 @@ function ligaCarrosselImg() {
   }, 6000);
 }
 
+// ================= avisos no celular (web push; no app da Google Play aparecem como do app) =================
+const pushPossivel = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64u8 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function pushInscricao() { try { const r = await navigator.serviceWorker.getRegistration('/'); return r ? await r.pushManager.getSubscription() : null; } catch { return null; } }
+async function ativaPush() {
+  if (!pushPossivel()) { toast('Este aparelho não recebe avisos. No Android, use o app da Google Play.'); return false; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast(perm === 'denied' ? 'Os avisos estão bloqueados. Libere nas configurações do celular: Apps → Sua Escala 5x2 → Notificações.' : 'Tudo bem. Dá para ativar depois pelo sino.'); pintaPush(); return false; }
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+    const { chave } = await api('/api/push/chave');
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u8(chave) });
+    await api('/api/push/inscrever', { method: 'POST', body: { inscricao: sub.toJSON(), android: !!window.APP_ANDROID } });
+    toast('Pronto. Os avisos chegam no celular mesmo com o app fechado.'); pintaPush(); return true;
+  } catch (err) { toast('Não deu para ativar os avisos neste aparelho.'); console.error(err); return false; }
+}
+// linha no painel do sino: aparece enquanto o aparelho não recebe os avisos
+async function pintaPush() {
+  const el = $('#notPush'); if (!el) return;
+  const ativo = pushPossivel() && Notification.permission === 'granted' && await pushInscricao();
+  if (!pushPossivel() || ativo) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = Notification.permission === 'denied'
+    ? '<span>Avisos bloqueados neste aparelho. Libere em Configurações do celular → Apps → Notificações.</span>'
+    : '<span>Receba estes avisos no celular, mesmo com o app fechado.</span><button type="button" class="btn pq" id="notPushBtn">Ativar</button>';
+  const b = $('#notPushBtn'); if (b) b.onclick = e => { e.stopPropagation(); ativaPush(); };
+}
+// pop-up uma vez por conta, no app da Google Play ou instalado na tela inicial (no computador fica só a linha do sino)
+const CHAVE_PUSH = 'push_pop';
+function popPush() {
+  const instalado = window.APP_ANDROID || matchMedia('(display-mode: standalone)').matches;
+  if (!instalado || !pushPossivel() || Notification.permission !== 'default' || jaViu(CHAVE_PUSH) || $('#folha')?.open || $('#tour')) return false;
+  if ((eu?.dias_uso || 0) < 1 && !eu?.vistos?.[CHAVE_NOVA]) return false;
+  marcaVisto(CHAVE_PUSH);
+  const cont = conta?.papel === 'contador';
+  folha(`<div class="ni"><div class="ni-topo" aria-hidden="true"><img src="/img/mascote.svg" alt="" width="96" height="96"></div>
+    <h2>Quer receber os avisos no celular?</h2>
+    <p>${cont ? 'Quando um cliente liberar o acesso ou fechar a competência, chega um aviso, mesmo com o app fechado.' : 'Quando alguém da equipe pedir troca de folga, o gerente lançar uma ausência ou a contabilidade baixar o fechamento, chega um aviso, mesmo com o app fechado.'}</p>
+    <button class="btn cheio" id="ppAtivar">Ativar avisos</button>
+    <button class="btn sec cheio" id="ppDepois" style="margin-top:8px">Agora não</button>
+    <p class="dica" style="margin-top:10px;text-align:center">Dá para ativar depois pelo sino, no topo.</p></div>`);
+  $('#ppAtivar').onclick = async () => { fechaFolha(); await ativaPush(); };
+  $('#ppDepois').onclick = fechaFolha;
+  return true;
+}
+window.popPush = popPush;
+
 // ================= notificações (sino no topo) =================
 let notifs = { itens: [], nao_lidas: 0 };
 const quando = d => {
@@ -1011,7 +1058,7 @@ function pintaSino() {
 function abrePainelNot(abrir) {
   const p = $('#painelNot'), f = $('#notFundo');
   p.hidden = !abrir; f.hidden = !abrir; $('#btnSino').setAttribute('aria-expanded', String(abrir));
-  if (abrir) { carregaNotificacoes(); (p.querySelector('.not-item') || $('#notTodas')).focus({ preventScroll: true }); }
+  if (abrir) { carregaNotificacoes(); pintaPush(); (p.querySelector('.not-item') || $('#notTodas')).focus({ preventScroll: true }); }
 }
 document.addEventListener('DOMContentLoaded', () => {
   $('#btnSino').onclick = e => { e.stopPropagation(); abrePainelNot($('#painelNot').hidden); };

@@ -14,3 +14,20 @@ self.addEventListener('fetch', e => {
     '<p>Conecte o celular e toque em tentar de novo.</p><button onclick="location.reload()" style="font:600 16px system-ui;padding:12px 20px;border:0;border-radius:10px;background:#168821;color:#fff">Tentar de novo</button></body>',
     { headers: { 'Content-Type': 'text/html; charset=utf-8' } }) : atualizando()));
 });
+// Avisos no celular (pedido de troca de folga, contabilidade, ausência lançada pelo gerente...). Tocar abre o app na tela do aviso.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { titulo: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Sua Escala 5x2', {
+    body: d.texto || '', icon: '/img/icone-192.png', badge: '/img/favicon-96.png', tag: d.link || 'aviso', renotify: true,
+    data: { url: '/app' + (d.link ? '#' + d.link : '') }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '/app', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
+    const c = l.find(x => x.url.startsWith(self.location.origin + '/app'));
+    if (c) return c.focus().then(w => (w || c).navigate ? (w || c).navigate(url) : null).catch(() => self.clients.openWindow(url));
+    return self.clients.openWindow(url);
+  }));
+});

@@ -960,7 +960,7 @@ body.modo-foco .topo-sino{display:none}
 .sino-n{position:absolute;top:4px;right:3px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--amarelo);color:#3b2f00;font:800 .7rem/18px var(--corpo);text-align:center;box-shadow:0 0 0 2px var(--azul-esc);animation:surge .35s both}
 .painel-not{position:absolute;right:0;top:calc(100% + 10px);width:380px;max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--sup);color:var(--texto);border-radius:16px;box-shadow:0 24px 60px -18px rgba(2,10,30,.5);z-index:45;overflow:hidden;animation:sobe .2s ease-out}
 .painel-not header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--linha2)}
-.painel-not h2{font-size:1.1rem}.painel-not header .link{font-size:.85rem}
+.painel-not h2{font-size:1.1rem}.not-push{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--azul-claro,#e8f0fc);border-bottom:1px solid var(--linha2);font-size:.88rem;line-height:1.35}.not-push[hidden]{display:none}.not-push span{flex:1}.not-push .btn{flex:none}.painel-not header .link{font-size:.85rem}
 .not-lista{overflow-y:auto;overscroll-behavior:contain}
 .not-item{display:grid;grid-template-columns:10px 1fr;gap:4px 10px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f3f7;background:var(--sup);padding:12px 16px;cursor:pointer}
 .not-item:hover{background:var(--sup2)}
@@ -2306,6 +2306,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
       <div class="not-fundo" id="notFundo" hidden></div>
       <section class="painel-not" id="painelNot" role="dialog" aria-modal="false" aria-labelledby="tNot" hidden>
         <header><h2 id="tNot">Notificações</h2><button type="button" class="link" id="notTodas">Marcar todas como lidas</button></header>
+        <div class="not-push" id="notPush" hidden></div>
         <div class="not-lista" id="notLista"></div></section></div>
     <div class="topo-user"><button type="button" id="btnUser" class="btn-user" aria-haspopup="menu" aria-expanded="false" aria-controls="menuUser" aria-label="Sua conta"></button>
       <div class="menu-user" id="menuUser" role="menu" hidden><p><b id="muNome"></b><span id="muEmail"></span></p>
@@ -2603,12 +2604,12 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=2"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=118"></script>
+<script src="/inicio.js?v=119"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
 <script src="/app.js?v=88"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=1"></script>
-<script src="/suporte.js?v=10" defer></script>
+<script src="/suporte.js?v=11" defer></script>
 </body>
 </html>
