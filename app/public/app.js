@@ -1596,7 +1596,7 @@ function folhaFunc(f) {
     ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : `<label>Setor</label><p class="dica" style="margin:4px 0 0">Esta unidade ainda não tem setores. <button type="button" class="link" data-ir="setores">Criar setores</button></p>`}
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
-    <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option>${Object.entries(Escala.CICLOS).map(([k, c]) => `<option value="${k}" ${f.regime === k ? 'selected' : ''}>${c.nome}</option>`).join('')}</select>
+    <label for="efRegime">Jornada</label><select id="efRegime"><option value="5x2">5x2 (2 folgas na semana)</option>${Object.entries(Escala.CICLOS).map(([k, c]) => `<option value="${k}" ${f.regime === k ? 'selected' : ''}>${c.nome}</option>`).join('')}</select><p class="dica" id="efRegDica" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}>Não precisa de data de início: a troca é automática. Até 15/12/2026 a escala sai em 6x1 (1 folga) e a partir de 16/12/2026 em 5x2 (2 folgas).</p>
     <div id="efPlantaoBox" ${Escala.ehCiclo(f.regime) ? '' : 'hidden'}><label for="efPlantao" id="efPlantaoRot">${f.regime === '4x2' ? 'Primeiro dia de trabalho do ciclo' : 'Dia de um plantão'}</label><input id="efPlantao" type="date" value="${f.plantao_inicio ? String(f.plantao_inicio).slice(0, 10) : plantaoSugerido(f)}">
       <p class="dica" style="margin-top:4px" id="efCicloDica"></p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
@@ -1650,7 +1650,7 @@ function folhaFunc(f) {
       '24x72': 'Um plantão de 24h a cada 4 dias, contado dessa data. Precisa estar previsto na convenção coletiva da categoria. Confirme com o contador.',
       '4x2': 'Trabalha 4 dias seguidos e folga 2, contado dessa data. O domingo de folga cai em semanas diferentes: no comércio, confirme o revezamento do domingo com o contador.'})[r] || ''; };
   dicaCiclo();
-  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
+  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const ciclo = Escala.ehCiclo(regime);
