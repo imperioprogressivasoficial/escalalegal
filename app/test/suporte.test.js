@@ -103,7 +103,9 @@ test('assistente, limite, chamados e /admin', { skip: pular }, async t => {
   const ultimo = recebidos.at(-1);
   assert.equal(ultimo.headers['x-suporte-token'], 'token-do-n8n');
   assert.equal(ultimo.body.conversa_id, `u${eu.id}-conversa-um-123`);
-  const { etapa, proximo_passo, jornada, ...ctx } = ultimo.body.contexto;
+  const { etapa, proximo_passo, jornada, faq_relacionadas, ...ctx } = ultimo.body.contexto;
+  // vão junto as respostas da base mais parecidas com a pergunta
+  assert.ok(faq_relacionadas.length > 0 && faq_relacionadas.every(f => f.pergunta && f.resposta && f.tela.startsWith('#')));
   assert.deepEqual(ctx, { nome: 'Maria Suporte', empresa: 'Mercado da Maria', papel: 'dono', tela: 'escala/semana', acesso: 'pago e liberado', plano: 'sem vencimento', plano_vence_em: '' });
   // a IA recebe onde a empresa está na jornada (lido do banco): conta nova, sem unidade, começa pelo cadastro
   assert.equal(etapa, 'cadastro'); assert.equal(proximo_passo.tela, 'cadastro');
