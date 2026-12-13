@@ -1156,7 +1156,8 @@ async function desenhaMes() {
     corpo = `${chipsSetor()}${vistaMes}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   }
   $('#escCorpo').innerHTML = troca + corpo;
-  $$('#escCorpo .tab-mes').forEach(t => {
+  // no celular o quadro rola até hoje; no computador começa no dia 1 (a barra de rolagem fica lá embaixo e o começo do mês sumia)
+  if (innerWidth < 760) $$('#escCorpo .tab-mes').forEach(t => {
     const r = t.closest('.rolagem'), alvo = t.querySelector('th.hoje') || t.querySelector('th.com');
     if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 4);
   });

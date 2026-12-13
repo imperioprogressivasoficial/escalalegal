@@ -422,7 +422,12 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // É refeita em 6x1, inclusive a semana em curso (pedido de cliente: o mês de dezembro inteiro certo até o dia 15).
     const doCiclo = f => !ehCiclo(escala.funcionarios[f]?.regime);
     const descansos = l => l.filter((c, d) => (c === 'F' || !escala.abertos[d]) && !ferDatas.has(somaDias(seg, d))).length;
-    const era5x2 = !!(escala && INICIO && dom < INICIO && semAtual.some((l, f) => doCiclo(f)) && semAtual.every((l, f) => !doCiclo(f) || descansos(l) >= 2));
+    // conta só quem trabalha 5 dias e não é 12x36; basta a maioria com 2 descansos (uma pessoa de 6 dias, de meio período
+    // ou com um ajuste à mão não pode travar a correção da semana, como aconteceu num hospital). Com menos de 6 dias abertos
+    // a 6x1 e a 5x2 dão o mesmo descanso: não refaz (senão refaria toda vez que a semana é aberta).
+    const conta5 = semAtual.map((l, f) => f).filter(f => doCiclo(f) && (+escala.funcionarios[f]?.dias_semana || 5) === 5);
+    const diasAbertos = escala ? escala.abertos.filter((a, d) => a && !ferDatas.has(somaDias(seg, d))).length : 0;
+    const era5x2 = !!(escala && INICIO && dom < INICIO && diasAbertos >= 6 && conta5.length && conta5.filter(f => descansos(semAtual[f]) >= 2).length * 2 > conta5.length);
     const semPre = comP || era5x2;
     const podeMontar = req.conta.papel !== 'contador' && req.conta.liberado && fs.length > 0;
     const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
