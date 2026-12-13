@@ -129,3 +129,17 @@ test('feriado: unidade que abre no domingo abre no feriado por padrão; a escolh
   assert.equal(Escala.feriadoAberto(d, { config: Escala.configFeriados({ fecha: [d] }, todo) }), false);
   assert.equal(Escala.feriadoAberto(d, { config: Escala.configFeriados({ abre: [d] }, semDom) }), true);
 });
+
+test('motor: quem não trabalha nos feriados folga no feriado aberto e mantém as 2 folgas', () => {
+  // semana de 21/12/2026 (5x2): sexta 25/12 é Natal, unidade 24h aberta todo dia
+  const fs = ['A', 'B', 'C', 'D', 'E', 'F'].map((nome, i) => ({ nome, semFeriado: i < 3 }));
+  const abertos = [1, 1, 1, 1, 1, 1, 1], minimo = [2, 2, 2, 2, 2, 2, 2], ctx = { uf: 'BA', config: { padraoAbre: true } };
+  const ab = E.diasFeriadoAberto('2026-12-21', 1, ctx, abertos);
+  assert.deepEqual(ab, [4]);
+  const sem = E.gerarEscala({ funcionarios: fs, abertos, minimo, semanas: 1, feriadosAbertos: ab, inicio: '2026-12-21' }).escala[0];
+  for (let f = 0; f < 3; f++) {
+    assert.equal(sem[f][4], 'F', 'não trabalha no feriado: folga no Natal');
+    assert.equal(sem[f].filter(c => c === 'F').length, 3, 'feriado + as 2 folgas da semana');
+  }
+  assert.ok(sem.slice(3).every(p => p.filter(c => c === 'F').length === 2), 'quem trabalha no feriado segue com 2 folgas');
+});

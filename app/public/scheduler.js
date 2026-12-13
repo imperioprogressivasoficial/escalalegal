@@ -177,6 +177,12 @@
     }
     return out;
   }
+  // dias (contados de 0 a partir do início) em que é feriado e a unidade abre
+  function diasFeriadoAberto(inicio, semanas, ctx, abertos) {
+    const out = [];
+    for (let i = 0; i < semanas * 7; i++) { const d = somaDias(inicio, i); if ((!abertos || abertos[i % 7]) && feriado(d, ctx) && feriadoAberto(d, ctx)) out.push(i); }
+    return out;
+  }
   // dias (contados de 0 a partir do início) em que a unidade fecha por feriado
   function diasFeriadoFechado(inicio, semanas, ctx, abertos) {
     const out = [];
@@ -219,7 +225,7 @@
     '4x2': { ciclo: 6, trab: 4, nome: '4x2 (4 dias de trabalho, 2 de folga)', curto: '4x2' },
   };
   const ehCiclo = r => !!CICLOS[r];
-  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], anteriores, inicio, aPartirDe, semRodizio }) {
+  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], feriadosAbertos = [], anteriores, inicio, aPartirDe, semRodizio }) {
     const n = funcionarios.length;
     const plantao = funcionarios.map(f => ehCiclo(f.regime) ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
     const e12 = f => plantao[f] !== null;
@@ -237,7 +243,7 @@
     // a semana em que a lei começa já é 5x2.
     const pre = aPartirDe && inicio ? Math.max(0, diasEntreIso(inicio, aPartirDe)) : 0;
     const seisPorUm = s => (s + 1) * 7 <= pre;
-    const fechadoFer = new Set(feriadosFechados);
+    const fechadoFer = new Set(feriadosFechados), abertoFer = new Set(feriadosAbertos);
     const folgasDe = f => e12(f) ? 0 : Math.max(2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
     const dsDe = f => domingoSemanasPessoa(funcionarios[f], domingoSemanas);
     // rodízio do domingo: continua de onde a escala anterior parou; sem histórico (ou com todos iguais), escalona
@@ -262,6 +268,9 @@
         fer.push(d);
         for (let f = 0; f < n; f++) if (semana[f][d] === 'T') folgaEm(f, d);
       }
+      // feriado com a unidade aberta: quem está marcado "não trabalha nos feriados" folga nele (fora as folgas da semana)
+      for (let d = 0; d < 7; d++) if (abertos[d] && abertoFer.has(s * 7 + d))
+        for (let f = 0; f < n; f++) if (funcionarios[f].semFeriado && semana[f][d] === 'T') folgaEm(f, d);
 
       // dias fechados: todos folgam (conta como folga)
       const fechados = [];
@@ -543,6 +552,6 @@
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
   const api = { iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
-    feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, configFeriados, avaliar };
+    feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, diasFeriadoAberto, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

@@ -339,6 +339,8 @@ alter table funcionarios add column if not exists regime text not null default '
 alter table funcionarios add column if not exists plantao_inicio date;
 -- fim de semana revezado: 0 = folga no sábado nas semanas pares (desde 01/01/2024), 1 = no domingo; null = a escala decide
 alter table funcionarios add column if not exists fds_alterna smallint;
+-- true = não trabalha nos feriados em que a unidade abre (folga no feriado, fora as 2 da semana)
+alter table funcionarios add column if not exists sem_feriado boolean not null default false;
 -- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros
 alter table funcionarios add column if not exists por_ultimo boolean not null default false;
 

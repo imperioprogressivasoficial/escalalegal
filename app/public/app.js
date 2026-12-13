@@ -36,6 +36,7 @@ const II_TEXTO = {
   ciencia: 'Cada colaborador abre o link da escala e toca em "Li e estou ciente". Se a escala dele mudar, ele precisa confirmar de novo. Os pedidos de troca de folga chegam aqui para você aprovar ou recusar.',
   fds: 'Revezar: num fim de semana a pessoa folga no sábado e trabalha no domingo, no seguinte o contrário, sozinho. "A escala decide" deixa o app escolher pelo rodízio de domingo da lei.',
   preferencia: 'Dias em que a pessoa prefere folgar. O app tenta, mas pode mudar para cobrir o mínimo do dia ou cumprir a lei. Para garantir, use a folga fixa.',
+  feriadoPessoa: 'Marcado: nos feriados em que a unidade abre, a pessoa entra na escala normalmente (recebe o dia em dobro ou ganha outra folga). Desmarcado: ela folga em todo feriado e continua com as 2 folgas da semana, sem você lançar nada à mão.',
   diasSemana: 'Quantos dias a pessoa trabalha por semana. 5 = 2 folgas (a 5x2). Com 4 dias ela ganha 3 folgas toda semana. Se alguém aparece com folga demais, confira aqui.',
   contabilidade: 'Libere o e-mail do seu contador: ele vê as escalas, faltas, atestados e férias, e baixa o fechamento do mês, sem poder mudar nada. Não tem custo.',
 };
@@ -43,7 +44,7 @@ const II_TEXTO = {
 const II_LINK = { fx: ['folgas', 'colaboradores'], fb: ['folgas', 'banco'], minimo: [null, 'escala'], saldoAntes: ['banco', 'banco'], noMes: ['banco', 'banco'], saldo: ['banco', 'banco'],
   prazo: ['banco', 'banco'], feriadoAbre: ['4', 'escala'], descontar: ['folgas', 'banco'], jornada: [null, 'colaboradores'], folgaFixa: ['folgas', 'colaboradores'], ultimo: [null, 'colaboradores'],
   competencia: [null, 'fechamento'], horasDia: ['virada', 'escala'], minimoDia: [null, 'escala'], enviar: [null, 'publicar'], ciencia: [null, 'publicar'], fds: ['folgas', 'colaboradores'],
-  preferencia: ['folgas', 'colaboradores'], contabilidade: [null, 'fechamento'], diasSemana: [null, 'colaboradores'] };
+  preferencia: ['folgas', 'colaboradores'], contabilidade: [null, 'fechamento'], diasSemana: [null, 'colaboradores'], feriadoPessoa: ['4', 'escala'] };
 const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" aria-label="O que é isso?" aria-expanded="false">i</button>` : '';
 (function ligaII() {
   let pop = null, dono = null;
@@ -1861,6 +1862,8 @@ function folhaFunc(f) {
         <option value="5" ${at === 5 ? 'selected' : ''}>Revezar: folga no sábado ${br(soma(sg, 5)).slice(0, 5)} e trabalha no domingo</option>
         <option value="6" ${at === 6 ? 'selected' : ''}>Revezar: folga no domingo ${br(soma(sg, 6)).slice(0, 5)} e trabalha no sábado</option></select>
         <p class="dica" style="margin-top:4px">Revezar: todo fim de semana folga num dia e trabalha no outro, alternando sozinho a cada semana. A outra folga cai num dia de semana (a folga fixa, se tiver).</p></div>`; })() : ''}
+    <label class="ck" style="margin-top:14px"><input type="checkbox" id="efFeriado" ${f.sem_feriado ? '' : 'checked'}> Trabalha nos feriados ${ii('feriadoPessoa')}</label>
+    <p class="dica" style="margin-top:4px">Desmarcado: nos feriados em que a unidade abre, ${esc(nomeCurto(f.nome || 'a pessoa'))} folga e continua com as folgas da semana.</p>
     <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido) ${ii('preferencia')}</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
     <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana ${ii('diasSemana')}</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
@@ -1909,6 +1912,7 @@ function folhaFunc(f) {
     const ciclo = Escala.ehCiclo(regime);
     const body = {regime, plantao_inicio: ciclo ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: ciclo ? [] : fixa,
       folga_pref: ciclo ? [] : pref, dias_semana: ciclo ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
+      sem_feriado: !$('#efFeriado').checked,
       ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
       por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
@@ -1927,7 +1931,7 @@ function folhaFunc(f) {
       if (setorNovo !== setorAntes) avisos.push(`${nomeCurto(body.nome)} mudou de setor.`);
       // 12x36: o plantão é dia sim, dia não a partir da data do cadastro. Mudou a jornada ou o dia do plantão?
       // Refaz já a partir da semana em curso, senão a escala aberta continua no desenho antigo.
-      const mudouFds = 'fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna;
+      const mudouFds = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || !!f.sem_feriado !== body.sem_feriado;
       const mudou12 = (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio) || mudouFds;
       if (mudou12) {
         try {
