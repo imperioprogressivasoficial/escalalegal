@@ -1518,7 +1518,7 @@ async function telaBancoMes(mes) {
       <button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
     ${bhControles()}
     ${pode ? '<p class="dica" style="margin:0 0 10px">Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas. Tudo fica salvo aqui, sem precisar de outra planilha.</p>' : ''}
-    <h2 class="bhm-titulo-imp">Banco de horas · ${esc(atual.nome)} · ${nomeMes} de ${a}</h2>
+    ${cabImpBanco(`${esc(atual.nome)} · ${nomeMes} de ${a}`)}
     <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>
       ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês</th><th class="num">Saldo</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
@@ -1596,8 +1596,14 @@ let bhSalvar = null;
 let bhModo = 'mes', bhTodas = false, bhAno = null;
 // Mês ou Ano; esta unidade ou todas (só com 2+ unidades)
 // banco de horas impresso deitado (paisagem), com a tabela ocupando a folha inteira
+// cabeçalho e rodapé da impressão com a marca (logo, cores e o endereço do site); só aparecem no papel
+function cabImpBanco(sub) {
+  const emp = conta?.empresa || '';
+  return `<div class="bhm-titulo-imp"><img src="/img/logo-claro-completo.webp?v=1" alt="Sua Escala 5x2" width="814" height="148"><div class="bhi-tx"><b>Banco de horas</b><span>${emp ? esc(emp) + ' · ' : ''}${sub}</span></div><span class="bhi-dom">suaescala5x2.com</span></div>
+    <div class="bhi-pe">Feito no Sua Escala 5x2 · suaescala5x2.com · impresso em ${new Date().toLocaleDateString('pt-BR')}</div>`;
+}
 function imprimeBanco() {
-  const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:6mm}'; document.head.appendChild(pg);
+  const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:0}'; document.head.appendChild(pg);
   document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); pg.remove();
 }
 function bhControles() {
@@ -1656,7 +1662,7 @@ async function telaBancoVisao() {
       <div class="bhm-acoes"><button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
     ${bhControles()}
     <p class="dica" style="margin:0 0 10px">${bhModo === 'ano' ? 'Quanto cada pessoa fez em cada mês, e o saldo. Toque num mês para abrir a planilha dele.' : 'Todas as unidades juntas, só para ver. Para lançar horas, escolha uma unidade.'}</p>
-    <h2 class="bhm-titulo-imp">Banco de horas · ${bhTodas ? 'Todas as unidades' : esc(atual.nome)} · ${titulo}</h2>${corpo}`;
+    ${cabImpBanco(`${bhTodas ? 'Todas as unidades' : esc(atual.nome)} · ${titulo}`)}${corpo}`;
   $('#bhVoltar').onclick = () => { bhVista = 'resumo'; telaBanco(); };
   const anda = k => { if (bhModo === 'ano') bhMes = `${+ano + k}-${bhMes.slice(5)}`; else { const d = new Date(Date.UTC(a, m - 1 + k, 1)); bhMes = d.toISOString().slice(0, 7); } telaBancoVisao(); };
   $('#bhmAnt').onclick = () => anda(-1); $('#bhmProx').onclick = () => anda(1);

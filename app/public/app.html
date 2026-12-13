@@ -902,7 +902,6 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   body.print-bh #v-banco{display:block!important}
   body.print-bh #v-banco .abas,body.print-bh #v-banco .bh-topo,body.print-bh #v-banco .dica,body.print-bh #v-banco>h1,body.print-bh #v-banco>p,body.print-bh .sp-fab{display:none!important}
   body.print-bh .bhm-vis,body.print-bh .bhm-status,body.print-bh .bhm .av,body.print-bh .bhm .nm-av .avc{display:none!important}
-  body.print-bh .bhm-titulo-imp{display:block!important;font-size:13pt;margin:0 0 6px;color:#000}
   body.print-bh .bhm-un{margin:10px 0 4px;font-size:10.5pt;color:#000;break-after:avoid}
   body.print-bh .bhm-wrap{overflow:visible!important;border:0!important;break-inside:avoid;margin-bottom:8px}
   body.print-bh table.bhm{table-layout:fixed!important;border-collapse:collapse!important;width:100%!important;font-size:7.5pt!important;color:#000!important}
@@ -917,6 +916,20 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   body.print-bh .bhm small{font-size:6pt!important;color:#333!important}
   body.print-bh .bhm input.bhm-c{width:100%!important;max-width:none!important;border:0!important;background:none!important;font-size:7.5pt!important;color:#000!important;height:auto!important;padding:0!important;text-align:center;-webkit-text-fill-color:#000}
   body.print-bh .bhm-irmes{all:unset;font-weight:700}
+  body.print-bh #v-banco{padding:9mm 9mm 14mm!important;margin:0!important}
+  body.print-bh .bhm-titulo-imp{display:flex!important;align-items:center;gap:14px;padding:0 0 7px;margin:0 0 8px;border-bottom:3px solid #ffcd07;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-bh .bhm-titulo-imp img{height:30px;width:auto}
+  body.print-bh .bhi-tx{flex:1;display:grid;gap:1px;padding-left:14px;border-left:1px solid #c9d0db}
+  body.print-bh .bhi-tx b{font-family:var(--display);font-size:14pt;color:#1351b4}
+  body.print-bh .bhi-tx span{font-size:9pt;color:#3d4a5c}
+  body.print-bh .bhi-dom{font-weight:800;font-size:10pt;color:#1351b4}
+  body.print-bh .bhi-pe{display:block!important;position:fixed;left:9mm;right:9mm;bottom:5mm;font-size:7.5pt;color:#566173;border-top:1px solid #dfe3ea;padding-top:3px}
+  body.print-bh .bhm-un{color:#1351b4!important}
+  body.print-bh .bhm thead th{background:#1351b4!important;color:#fff!important;border-color:#0b3a85!important}
+  body.print-bh .bhm thead th small{color:#dbe6f7!important}
+  body.print-bh .bhm thead th.dom{background:#0b3a85!important}
+  body.print-bh .bhm thead th.fer{background:#168821!important}
+  body.print-bh .bhm tfoot th,body.print-bh .bhm tfoot td{background:#e8f0fb!important}
   body.print-bh table.bhm:not(.bhm-ano) tbody td:not(.num),body.print-bh table.bhm:not(.bhm-ano) tfoot td:not(.num){padding:3px 0!important;letter-spacing:-.15pt}
   body.print-bh table.bhm:not(.bhm-ano) tbody td:not(.num) *,body.print-bh table.bhm:not(.bhm-ano) tfoot td:not(.num) *{font-size:5.6pt!important;letter-spacing:-.2pt}
   body.print-bh table.bhm:not(.bhm-ano) td input.bhm-c{font-size:5.4pt!important;letter-spacing:-.25pt}
@@ -1688,7 +1701,7 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 #v-banco .bh-nome small{display:block;color:var(--mut);font-weight:500;font-size:.8rem}
 .bh-saldo{font-weight:800}.bh-saldo.pos{color:var(--verde-tx)}.bh-saldo.neg{color:var(--vermelho-tx)}
 .bh-alerta{display:inline-block;margin-top:2px;font-size:.78rem;font-weight:700;color:var(--amarelo-tx);background:var(--amarelo-claro);border-radius:99px;padding:2px 8px}
-.bhm-titulo-imp{display:none}
+.bhm-titulo-imp,.bhi-pe{display:none}
 .bhm-vis{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
 .bhm-seg{display:inline-flex;border:1px solid var(--linha);border-radius:10px;overflow:hidden;background:var(--sup)}
 .bhm-seg button{border:0;background:transparent;padding:8px 14px;font:600 .86rem "Public Sans";color:var(--tinta);cursor:pointer}
@@ -2662,7 +2675,7 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 <script src="/inicio.js?v=119"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=91"></script>
+<script src="/app.js?v=92"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=1"></script>
 <script src="/teste.js?v=1"></script>
