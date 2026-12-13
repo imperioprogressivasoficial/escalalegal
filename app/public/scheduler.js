@@ -439,8 +439,11 @@
     const limFim = limiteSemanal(somaDias(e.inicio, e.semanas * 7 - 1));
     const limMin = Math.min(lim, limFim);
     // transição (42h): até 8h24 por dia em 5 dias, sem hora extra (liminar do STF de 12/11/2026, ADIs 8.041 e 8.042)
-    if (horasDia > 8 && limMin === 42 && horasDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(horasDia)} por dia: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
-    else if (horasDia > 8) itens.push({ ok: false, lei: true, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.` });
+    // 12x36 (CLT, art. 59-A): 12h por plantão é a regra dessa jornada; a conta de horas por dia vale só para quem é 5x2
+    const plantonistas = e.funcionarios.filter(f => ehCiclo(f.regime)).length, todosPlantao = n > 0 && plantonistas === n;
+    if (todosPlantao) itens.push({ ok: true, titulo: 'Jornada 12x36', texto: '12h de trabalho e 36h de descanso, um dia sim, um dia não (CLT, art. 59-A, com acordo escrito ou convenção coletiva).' });
+    else if (horasDia > 8 && limMin === 42 && horasDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(horasDia)} por dia: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
+    else if (horasDia > 8) itens.push({ ok: false, lei: true, titulo: `${hm(horasDia)} por dia passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.${horasDia >= 11 ? ' Se essas pessoas fazem plantão, marque a jornada 12x36 no cadastro de cada uma (Colaboradores).' : ''}${plantonistas ? ` Vale para quem é 5x2 nesta unidade; ${pl(plantonistas, 'pessoa é', 'pessoas são')} 12x36.` : ''}` });
     else if (semanais > limMin) itens.push({ ok: false, lei: true, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
     else itens.push({ ok: true, titulo: `${hm(semanais)} por semana`, texto: semanais <= 40
       ? 'Já dentro do limite final de 40h da nova lei. Não vai precisar mudar em 2027.'

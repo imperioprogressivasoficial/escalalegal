@@ -122,11 +122,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const de = escalas.reduce((a, e) => (e.inicio < a ? e.inicio : a), escalas[0].inicio);
     const ate = escalas.reduce((a, e) => { const f = somaDias(e.inicio, e.semanas * 7 - 1); return f > a ? f : a; }, de);
     const [mapa, { rows: hs }] = await Promise.all([ocorrenciasDe(ids, de, ate).then(mapaOcorrencias),
-      q('select id, nome, cargo, entrada, saida from funcionarios where id = any($1)', [ids])]);
+      q('select id, nome, cargo, entrada, saida, regime from funcionarios where id = any($1)', [ids])]);
     // nome e cargo de hoje: trocar "Caixa 1" pelo nome da pessoa vale também na escala já salva
     const vivo = new Map(hs.map(h => [h.id, h]));
     return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => { const v = vivo.get(f.id);
-      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo }), horario: horarioDe(v) }; }) }; });
+      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2' }), horario: horarioDe(v) }; }) }; });
   }
 
   // ---------- conta: empresas que a pessoa acessa ----------
