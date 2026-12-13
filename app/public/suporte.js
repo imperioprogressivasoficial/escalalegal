@@ -18,8 +18,8 @@
     mensagem: '/api/atendimento/mensagem', chamado: '/api/atendimento/chamado', max: 800,
   } : {
     chave: 'sp-', faq: '/suporte/faq.js?v=2', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
-    tit: 'Ajuda', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Assistente', busca: 'Busque: trocar folga, férias, contador…',
-    conversar: 'Conversar com o assistente', ola: 'Olá! Sou o assistente da Sua Escala 5x2. Escreva a sua dúvida sobre o app ou a nova lei.',
+    tit: 'Escalinha', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Escalinha', busca: 'Busque: trocar folga, férias, contador…',
+    conversar: 'Conversar com a Escalinha', ola: 'Oi! Sou a Escalinha. Escreva sua dúvida ou toque numa pergunta aqui embaixo.',
     zapTexto: 'Uma pessoa do suporte continua o atendimento pelo WhatsApp. A mensagem já vai pronta com o seu nome, a empresa e a dúvida.', zapBotao: 'Falar com o suporte no WhatsApp',
     mensagem: '/api/suporte/mensagem', chamado: '/api/suporte/chamado', max: 1500,
   };
@@ -110,10 +110,24 @@
   .sp-tit{margin-top:12px}
   .sp-topo::before{content:"";position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:rgba(255,255,255,.35)}
 }
-.sp-fab.sp-app{background:transparent;padding:0;width:54px;height:54px;justify-content:center;border-radius:50%;box-shadow:none;right:16px}
-.sp-fab.sp-app:hover{background:transparent;transform:scale(1.06)}
-.sp-fab.sp-app img{width:54px;height:54px;border-radius:14px;filter:drop-shadow(0 8px 14px rgba(7,29,65,.4));animation:spZe 4.5s ease-in-out infinite;transform-origin:50% 90%}
+.sp-fab.sp-app{background:#fff;padding:0;width:62px;height:62px;justify-content:center;align-items:flex-end;border-radius:50%;box-shadow:0 12px 26px -8px rgba(7,29,65,.5),inset 0 0 0 3px #1351b4;right:16px;overflow:hidden}
+.sp-fab.sp-app:hover{background:#fff;transform:scale(1.06)}
+.sp-fab.sp-app img{width:46px;height:auto;border-radius:0;margin-bottom:-4px;filter:none;animation:spZe 4.5s ease-in-out infinite;transform-origin:50% 100%}
 .sp-fab.sp-app span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sp-av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;box-shadow:inset 0 0 0 2px #ffcd07}
+.sp-av img{width:34px;height:auto;margin-bottom:-3px}
+.sp-p:focus{outline:0}
+.sp-abas{display:flex;gap:4px;padding:6px;background:#071d41}
+.sp-abas button{flex:1;border:0;border-radius:10px;padding:10px 8px;background:transparent;color:#c9d6ef;font:700 .92rem/1.1 'Public Sans',system-ui,sans-serif;cursor:pointer}
+.sp-abas button[aria-selected=true]{background:#fff;color:#071d41}
+.sp-chips{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.sp-chip{display:block;width:100%;text-align:left;border:1.5px solid #c9d8f2;background:#fff;color:#1351b4;border-radius:14px;padding:11px 14px;font:700 .93rem/1.3 'Public Sans',system-ui,sans-serif;cursor:pointer}
+.sp-chip:active{background:#eef4ff}
+.sp-irb{align-self:flex-start;margin-top:-4px;min-height:40px;padding:9px 14px;font-size:.9rem}
+.sp-sug{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;background:#fff;scrollbar-width:none}
+.sp-sug:empty{display:none}
+.sp-sug .sp-chip{flex:none;width:auto;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 12px;font-size:.85rem}
+.sp-sug small{flex:none;align-self:center;color:#56617a;font:600 .8rem 'Public Sans',sans-serif}
 @keyframes spZe{0%,62%,100%{transform:translateY(0) rotate(0)}68%{transform:translateY(-6px) rotate(-8deg)}74%{transform:translateY(-6px) rotate(8deg)}80%{transform:translateY(-3px) rotate(-5deg)}86%{transform:translateY(0) rotate(0)}}
 .sp-bal{position:fixed;right:80px;bottom:calc(24px + var(--sp-baixo,0px) + env(safe-area-inset-bottom));z-index:70;max-width:250px;background:#fff;color:#1b2333;border-radius:16px 16px 4px 16px;padding:10px 34px 11px 13px;box-shadow:0 14px 34px -10px rgba(7,29,65,.45);font:400 14px/1.4 'Public Sans',system-ui,sans-serif;cursor:pointer;animation:spBal .3s cubic-bezier(.2,.8,.2,1) both}
 .sp-bal b{display:block;font:800 12.5px/1.2 Archivo,'Public Sans',sans-serif;color:#1351b4;margin-bottom:3px}
@@ -123,7 +137,7 @@
 .sp-bal .sp-x:hover{background:#f0f2f6}
 @keyframes spBal{from{opacity:0;transform:translateY(8px) scale(.96)}}
 .sp-aberto .sp-bal,body:has(dialog[open]) .sp-bal,body.modo-foco .sp-bal{display:none}
-@media(max-width:640px){.sp-fab.sp-app{width:50px;height:50px;right:12px}.sp-fab.sp-app img{width:50px;height:50px}.sp-bal{right:70px;max-width:220px}}
+@media(max-width:640px){.sp-fab.sp-app{width:56px;height:56px;right:12px}.sp-fab.sp-app img{width:42px;height:auto}.sp-bal{right:76px;max-width:220px}}
 @media(prefers-reduced-motion:reduce){.sp-fab.sp-app img,.sp-bal{animation:none}}
 @media(prefers-reduced-motion:reduce){.sp-p,.sp-fundo,.sp-fab,.sp-seta{transition:none}.sp-dig i{animation:none}}
 `;
@@ -134,7 +148,7 @@
 
   // ---------- estado ----------
   let FAQ = null, carregando = null, painel = null, anterior = null;
-  let tela = 'faq', abertaCat = null, abertaQ = null, busca = '';
+  let tela = SITE ? 'faq' : 'chat', abertaCat = null, abertaQ = null, busca = '';
   let conversaId = lerSessao(M.chave + 'conversa') || novoId();
   let msgs = []; try { msgs = JSON.parse(lerSessao(M.chave + 'msgs') || '[]'); } catch { msgs = []; }
   let ocupado = false, mostrarZap = false, resumoAtual = '', contou = false;
@@ -229,13 +243,16 @@
     const p = d.createElement('div');
     p.className = 'sp-p'; p.id = 'spPainel';
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'spTit');
+    p.tabIndex = -1;
     p.innerHTML = `<div class="sp-topo"><button type="button" class="sp-ico" id="spVoltar" aria-label="Voltar às dúvidas frequentes" hidden>‹</button>
-      <h2 id="spTit">${M.tit}<small id="spSub">${M.sub}</small></h2>
+      ${SITE ? '' : '<span class="sp-av" aria-hidden="true"><img src="/img/mascote.svg" alt=""></span>'}<h2 id="spTit">${M.tit}<small id="spSub">${M.sub}</small></h2>
       <button type="button" class="sp-ico txt" id="spNova" hidden>Nova conversa</button>
       <button type="button" class="sp-ico" id="spFechar" aria-label="Fechar">×</button></div>
+      ${SITE ? '' : '<div class="sp-abas" role="tablist"><button type="button" role="tab" data-aba="chat">Conversar</button><button type="button" role="tab" data-aba="faq">Dúvidas frequentes</button></div>'}
       <div class="sp-corpo" id="spCorpo"></div><div id="spPe"></div><div class="sp-sr" aria-live="polite" id="spVivo"></div>`;
     d.body.append(fundo, p);
     p.querySelector('#spFechar').onclick = () => fechar();
+    p.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { tela = b.dataset.aba; desenha(); focaCampo(tela === 'chat' ? p.querySelector('textarea') : p.querySelector('.sp-busca')); });
     p.querySelector('#spVoltar').onclick = () => { tela = 'faq'; desenha(); focaCampo(p.querySelector('.sp-busca')); };
     p.querySelector('#spNova').onclick = () => { conversaId = novoId(); msgs = []; mostrarZap = false; resumoAtual = ''; salvaConversa(); desenha(); };
     p.addEventListener('keydown', e => {
@@ -291,7 +308,7 @@
     desenha();
     const campo = tela === 'chat' ? painel.p.querySelector('textarea') : (op.categoria ? null : painel.p.querySelector('.sp-busca'));
     const cat = op.categoria ? painel.p.querySelector(`[data-cat="${CSS.escape(op.categoria)}"]`) : null;
-    if (campo && !TOQUE) campo.focus({ preventScroll: true }); else (cat || painel.p.querySelector('#spFechar')).focus({ preventScroll: true });
+    if (campo && !TOQUE) campo.focus({ preventScroll: true }); else (cat || (TOQUE ? painel.p : painel.p.querySelector('#spFechar'))).focus({ preventScroll: true });
   }
   function fechar() {
     if (!painel || painel.p.hidden) return;
@@ -312,11 +329,11 @@
   function desenhaFaq() {
     const corpo = painel.p.querySelector('#spCorpo');
     const achados = busca.trim() ? FAQ.buscar(busca) : null;
-    let h = `<div class="sp-topo-acoes"><button type="button" class="sp-btn cheio" id="spConversar">${M.conversar}</button>${SITE ? `<button type="button" class="sp-link" id="spZapDireto">${M.zapBotao}</button>` : ''}</div>`;
+    let h = SITE ? `<div class="sp-topo-acoes"><button type="button" class="sp-btn cheio" id="spConversar">${M.conversar}</button><button type="button" class="sp-link" id="spZapDireto">${M.zapBotao}</button></div>` : '';
     h += `<label class="sp-sr" for="spBusca">Buscar nas dúvidas frequentes</label><input id="spBusca" class="sp-busca" type="search" placeholder="${M.busca}" value="${esc(busca)}" autocomplete="off" enterkeyhint="search">`;
     if (achados) {
       h += `<p class="sp-tit">${achados.length ? 'Resultados' : 'Nada encontrado'}</p>`;
-      h += achados.length ? `<div class="sp-cat"><div class="sp-lista" style="border:0">${achados.map(htmlPergunta).join('')}</div></div>` : `<p class="sp-vazio">Não achamos essa dúvida na lista. ${SITE ? 'O atendimento' : 'O assistente'} pode ajudar.</p>`;
+      h += achados.length ? `<div class="sp-cat"><div class="sp-lista" style="border:0">${achados.map(htmlPergunta).join('')}</div></div>` : `<p class="sp-vazio">Não achamos essa dúvida na lista. ${SITE ? 'O atendimento pode ajudar.' : 'Pergunte para a Escalinha na aba Conversar.'}</p>`;
     } else {
       h += '<p class="sp-tit">Dúvidas frequentes</p>' + FAQ.CATEGORIAS.map(c => {
         const ab = abertaCat === c.id;
@@ -332,7 +349,8 @@
     corpo.querySelectorAll('[data-ir]').forEach(b => b.onclick = e => { e.stopPropagation(); irPara(b.dataset.ir); });
     corpo.querySelectorAll('[data-link]').forEach(a => a.addEventListener('click', () => fechar()));
     corpo.querySelector('#spZapDireto')?.addEventListener('click', () => abreZap());
-    corpo.querySelector('#spConversar').onclick = () => {
+    const conv = corpo.querySelector('#spConversar');
+    if (conv) conv.onclick = () => {
       tela = 'chat';
       if (!msgs.length && busca.trim()) painel.rascunho = busca.trim();
       desenha(); focaCampo(painel.p.querySelector('textarea'));
@@ -342,34 +360,52 @@
   // ---------- conversa com o assistente ----------
   function desenhaChat() {
     const corpo = painel.p.querySelector('#spCorpo');
-    const inicio = `<div class="sp-m ass">${esc(M.ola)}</div>`;
+    const inicio = `<div class="sp-m ass">${esc(M.ola)}</div>` + (!SITE && !msgs.length ? `<div class="sp-chips">${populares().map(q => `<button type="button" class="sp-chip" data-faq="${esc(q.id)}">${esc(q.p)}</button>`).join('')}</div>` : '');
     const cta = SITE && msgs.some(m => m.de === 'assistente') && !ocupado ? `<a class="sp-btn cheio sp-cta" href="${esc(linkSite('/#preco'))}" data-link>Ver os planos</a>` : '';
-    corpo.innerHTML = `<div class="sp-chat" id="spChat" role="log" aria-label="Conversa com o assistente">${inicio}${msgs.map(m => `<div class="sp-m ${m.de === 'cliente' ? 'cli' : m.aviso ? 'aviso' : 'ass'}">${esc(m.texto)}</div>`).join('')}
+    corpo.innerHTML = `<div class="sp-chat" id="spChat" role="log" aria-label="Conversa com o assistente">${inicio}${msgs.map(m => `<div class="sp-m ${m.de === 'cliente' ? 'cli' : m.aviso ? 'aviso' : 'ass'}">${esc(m.texto)}</div>${m.ir && !SITE ? `<button type="button" class="sp-btn sp-irb" data-ir="${esc(m.ir)}">${esc(m.botao || 'Ir para a tela')} <span aria-hidden="true">→</span></button>` : ''}`).join('')}
       ${ocupado ? '<div class="sp-dig" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}
       ${cta}
       ${mostrarZap ? `<div class="sp-zap"><p>${esc(M.zapTexto)}</p><button type="button" class="sp-btn verde cheio" id="spZap">${esc(M.zapBotao)}</button></div>` : ''}
       ${!mostrarZap && !ocupado && msgs.length ? '<button type="button" class="sp-link" id="spPessoa">Prefiro falar com uma pessoa</button>' : ''}</div>`;
     const pe = painel.p.querySelector('#spPe');
     if (!pe.firstChild) {
-      pe.innerHTML = `<form class="sp-pe" id="spForm"><label class="sp-sr" for="spTexto">Sua mensagem</label><textarea id="spTexto" rows="1" maxlength="${M.max}" placeholder="Escreva a sua dúvida" enterkeyhint="send"></textarea>${SITE ? '<input class="sp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' : ''}<button class="sp-btn" id="spEnviar">Enviar</button></form>`;
+      pe.innerHTML = `${SITE ? '' : '<div class="sp-sug" id="spSug" aria-label="Talvez seja isso"></div>'}<form class="sp-pe" id="spForm"><label class="sp-sr" for="spTexto">Sua mensagem</label><textarea id="spTexto" rows="1" maxlength="${M.max}" placeholder="Escreva a sua dúvida" enterkeyhint="send"></textarea>${SITE ? '<input class="sp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' : ''}<button class="sp-btn" id="spEnviar">Enviar</button></form>`;
       const ta = pe.querySelector('textarea');
       if (painel.rascunho) { ta.value = painel.rascunho; painel.rascunho = ''; }
-      ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; };
+      ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; sugere(ta.value); };
       ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); pe.querySelector('form').requestSubmit(); } };
       pe.querySelector('form').onsubmit = e => { e.preventDefault(); enviar(ta.value); };
     }
     pe.querySelector('#spEnviar').disabled = ocupado;
     corpo.querySelector('#spZap')?.addEventListener('click', abreZap);
+    corpo.querySelectorAll('[data-faq]').forEach(b => b.onclick = () => respondeFaq(b.dataset.faq));
+    corpo.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irPara(b.dataset.ir));
     corpo.querySelectorAll('[data-link]').forEach(a => a.addEventListener('click', () => fechar()));
     corpo.querySelector('#spPessoa')?.addEventListener('click', () => { mostrarZap = true; desenha(); painel.p.querySelector('#spZap')?.focus(); });
-    corpo.scrollTop = corpo.scrollHeight;
+    corpo.scrollTop = msgs.length || ocupado ? corpo.scrollHeight : 0;
+  }
+  // perguntas prontas: a resposta sai na hora, da lista de dúvidas, sem esperar o assistente
+  const POPULARES = ['trocar-folga', 'ausencia', 'publicar', 'folga-fixa-sumiu', 'banco-ponto', 'contador'];
+  const todasQ = () => FAQ.CATEGORIAS.flatMap(c => c.perguntas);
+  const populares = () => POPULARES.map(id => todasQ().find(q => q.id === id)).filter(Boolean);
+  function respondeFaq(id) {
+    const q = todasQ().find(x => x.id === id); if (!q || ocupado) return;
+    msgs.push({ de: 'cliente', texto: q.p }, { de: 'assistente', texto: q.r, ir: q.ir, botao: q.botao });
+    const ta = painel.p.querySelector('#spTexto'); if (ta) { ta.value = ''; ta.style.height = ''; }
+    sugere(''); salvaConversa(); desenha(); vivo(q.r);
+  }
+  function sugere(txt) {
+    const box = painel?.p.querySelector('#spSug'); if (!box) return;
+    const l = String(txt || '').trim().length >= 3 ? FAQ.buscar(txt, 3) : [];
+    box.innerHTML = l.length ? '<small>Talvez seja:</small>' + l.map(q => `<button type="button" class="sp-chip" data-faq="${esc(q.id)}">${esc(q.p)}</button>`).join('') : '';
+    box.querySelectorAll('[data-faq]').forEach(b => b.onclick = () => respondeFaq(b.dataset.faq));
   }
   const vivo = t => { const v = painel.p.querySelector('#spVivo'); v.textContent = ''; setTimeout(() => { v.textContent = t; }, 50); };
 
   async function enviar(texto) {
     texto = String(texto || '').trim();
     if (!texto || ocupado) return;
-    const ta = painel.p.querySelector('#spTexto'); ta.value = ''; ta.style.height = '';
+    const ta = painel.p.querySelector('#spTexto'); ta.value = ''; ta.style.height = ''; sugere('');
     const historico = msgs.filter(m => !m.aviso).slice(-12).map(m => ({ de: m.de, texto: m.texto }));
     msgs.push({ de: 'cliente', texto }); ocupado = true; salvaConversa(); desenha(); vivo('O assistente está escrevendo.');
     try {
@@ -407,10 +443,11 @@
 
   function desenha() {
     const p = painel.p, chat = tela === 'chat';
-    p.querySelector('#spVoltar').hidden = !chat;
+    p.querySelector('#spVoltar').hidden = !chat || !SITE;
+    p.querySelectorAll('[data-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.aba === tela)));
     p.querySelector('#spNova').hidden = !chat || !msgs.length;
     p.querySelector('#spTit').firstChild.textContent = chat ? M.titChat : M.tit;
-    p.querySelector('#spSub').textContent = chat ? 'Responde na hora. Se precisar, chama uma pessoa.' : M.sub;
+    p.querySelector('#spSub').textContent = chat || !SITE ? 'Responde na hora. Se precisar, chama uma pessoa.' : M.sub;
     if (!chat) p.querySelector('#spPe').innerHTML = '';
     chat ? desenhaChat() : desenhaFaq();
   }
