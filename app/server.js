@@ -705,6 +705,18 @@ app.post('/api/admin/indicacoes/:id/pagar', admin, erro(async (req, res) => {
   res.json({ ok: true, pagas: rows.length, total: rows.reduce((t, r) => t + +r.valor, 0) });
 }));
 
+// recomeçar do zero (demonstração, cliente que quer refazer): apaga unidades (e com elas colaboradores, escalas e
+// ocorrências), o cadastro da empresa e os pop-ups já vistos. Login, senha, plano e acesso continuam.
+app.post('/api/admin/clientes/:id/recomecar', admin, erro(async (req, res) => {
+  const { rows: [u] } = await q('select id, email from usuarios where id=$1', [+req.params.id || 0]);
+  if (!u) return res.status(404).json({ erro: 'Cliente não encontrado.' });
+  const { rowCount: unidades } = await q('delete from equipes where usuario_id=$1', [u.id]);
+  await q('delete from empresa_config where conta_id=$1', [u.id]);
+  await q('delete from fechamentos where conta_id=$1', [u.id]);
+  await q('delete from notificacoes where conta_id=$1', [u.id]);
+  await q("update usuarios set vistos='{}'::jsonb where id=$1", [u.id]);
+  res.json({ ok: true, unidades });
+}));
 // liberar alguém que pagou por fora (Pix direto, cortesia)
 app.post('/api/admin/acessos', admin, erro(async (req, res) => {
   const email = limpa(req.body?.email, 160).toLowerCase();
