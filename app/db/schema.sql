@@ -229,6 +229,8 @@ alter table empresa_config add column if not exists testemunha2_nome text;
 alter table empresa_config add column if not exists testemunha2_cpf text;
 alter table empresa_config add column if not exists funcionarios_qtd int;
 alter table empresa_config add column if not exists unidades_qtd int;
+-- nomes das unidades que a pessoa disse no cadastro (o quiz monta a escala de cada uma)
+alter table empresa_config add column if not exists unidades_nomes text[];
 alter table empresa_config add column if not exists como_conheceu text;
 alter table empresa_config add column if not exists como_conheceu_outro text;
 alter table empresa_config add column if not exists cadastro_em timestamptz;

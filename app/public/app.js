@@ -477,14 +477,38 @@ function pintaAbas(v, extra) {
 // ================= primeiro acesso: quiz (uma pergunta por tela) =================
 // Vem depois do cadastro da empresa: o tipo de negócio já vem de lá. Monta a unidade, a equipe e a escala.
 let wz = null;
-function wizInicio(soUnidade) {
+// unidades que a pessoa disse no cadastro e ainda não têm escala (o quiz monta uma por vez, na ordem)
+function unidadesFaltando() {
+  const nomes = conta?.papel === 'dono' ? conta.unidades_nomes || [] : [], feitas = new Set(equipes.map(e => semAcentoWz(e.nome)));
+  return nomes.length >= 2 ? nomes.filter(n => !feitas.has(semAcentoWz(n))) : [];
+}
+// ant: o quiz da unidade anterior (várias unidades): os dias, o feriado e as funções já vêm como estavam, com 0 pessoas
+function wizInicio(soUnidade, ant) {
   const base = soUnidade ? (atual?.setor || '') : (conta.segmento || '');
+  const fila = soUnidade ? [] : unidadesFaltando();
   wz = {i: 0, soUnidade, setor: base, temSegmento: !soUnidade && !!conta.segmento, funcoes: [],
-    nomeUn: soUnidade ? '' : (conta.empresa || '')};
+    nomeUn: soUnidade ? '' : (fila[0] || conta.empresa || ''), fila: fila.length ? fila : null,
+    totalUn: (conta.unidades_nomes || []).length, feitas: ant?.feitas || []};
   aplicaSetor(base || 'outro');
   if (!base) wz.setor = '';
+  if (ant?.un && ant.setor === wz.setor) {
+    wz.un = JSON.parse(JSON.stringify(ant.un));
+    const nomesAnt = ant.funcoes.map(f => f.nome), resto = wz.funcoes.filter(f => !nomesAnt.some(n => semAcentoWz(n) === semAcentoWz(f.nome)));
+    wz.funcoes = [...ant.funcoes.map(f => ({nome: f.nome, n: 0, critica: !!f.critica})), ...resto];
+  }
   quizDir = 1;
   wizDesenha();
+}
+// funções que a pessoa criou (no quiz ou em outra unidade): entram sempre como sugestão, com 0 pessoas
+const chaveFnCriadas = () => 'funcoesCriadas:' + (conta?.id || '');
+function funcoesCriadas() { try { return JSON.parse(ler(chaveFnCriadas()) || '[]'); } catch { return []; } }
+function guardaFuncaoCriada(nome) {
+  const l = funcoesCriadas(); if (l.some(n => semAcentoWz(n) === semAcentoWz(nome))) return;
+  gravar(chaveFnCriadas(), JSON.stringify([...l, nome].slice(-40)));
+}
+function funcoesSugeridas() {
+  const das = equipes.flatMap(e => (e.funcoes || []).map(f => f?.nome)).filter(Boolean);
+  const vistos = new Set(); return [...funcoesCriadas(), ...das].filter(n => { const k = semAcentoWz(n); if (!k || vistos.has(k)) return false; vistos.add(k); return true; });
 }
 function aplicaSetor(k) {
   const s = seg(k); wz.setor = k;
@@ -492,6 +516,8 @@ function aplicaSetor(k) {
   // funções do segmento, a que não pode faltar primeiro. A equipe é contada por função, sem digitar nomes.
   const crit = s.criticas.map(c => c.nome), resto = (s.funcoes || []).filter(f => !crit.includes(f));
   wz.funcoes = [...crit, ...resto].map(nome => ({nome, n: 0, critica: crit.includes(nome)}));
+  // as funções criadas antes (outra unidade, outro quiz) aparecem também, para não ter que criar de novo
+  funcoesSugeridas().forEach(nome => { if (!wz.funcoes.some(x => semAcentoWz(x.nome) === semAcentoWz(nome))) wz.funcoes.push({nome, n: 0, critica: false}); });
   if (!wz.funcoes.length) wz.funcoes = [{nome: 'Funcionário(a)', n: 0, critica: false}];
 }
 // "Caixa 1" com cargo Caixa: o nome já diz a função, não repete embaixo
@@ -504,8 +530,10 @@ const comPessoas = () => wz.funcoes.map((f, i) => [f, i]).filter(([f]) => f.n > 
 // a lista de perguntas muda conforme as respostas: cada função com gente tem a jornada e as folgas
 function perguntas() {
   const q = [];
+  // a partir da 2a unidade, uma tela de passagem: a anterior ficou pronta, agora esta
+  if (wz.fila && wz.totalUn - wz.fila.length > 0) q.push('oi');
   if (wz.soUnidade || !wz.temSegmento) q.push('negocio');
-  if (wz.soUnidade || (conta.unidades_qtd || 1) > 1) q.push('nome');
+  if (wz.soUnidade || (!wz.fila && (conta.unidades_qtd || 1) > 1)) q.push('nome');
   q.push('dias', 'feriados', 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
   q.push('regimes');
@@ -589,13 +617,21 @@ function wizDesenha() {
   // "Setores" só entra na lista depois que a equipe tem 2 funções: conta desde o início para o total não mudar no meio (2 de 2 -> 3 de 3)
   const total = base.length + (base.includes('setores') ? 0 : 1), num = cheio.includes(':') ? total : base.indexOf(cheio) + 1;
   const s = seg(wz.setor || 'outro'), u = wz.un, fi = +fiStr, f = wz.funcoes[fi];
-  const local = `${artigo(s)} ${esc(s.local)}`;
+  const local = wz.fila ? `a unidade ${esc(wz.nomeUn)}` : `${artigo(s)} ${esc(s.local)}`;
+  const posUn = wz.fila ? wz.totalUn - wz.fila.length + 1 : 0;
   let corpo = '', botao = 'Continuar', etapa = '', desl = false;
   if (id === 'oi') {
+    const ultimaFeita = wz.feitas[wz.feitas.length - 1]?.unidade || (posUn > 1 ? equipes[equipes.length - 1]?.nome : '');
+    const selo = wz.fila && ultimaFeita ? `Escala da ${esc(ultimaFeita)} pronta` : 'Cadastro salvo';
+    const tit = !wz.fila ? `Agora a <mark>escala 5x2</mark> ${wz.nomeUn ? `da ${esc(wz.nomeUn)}` : 'da sua equipe'}.`
+      : posUn === 1 ? `Agora a escala das <mark>${wz.totalUn} unidades</mark>, uma por vez.` : `Agora a unidade <mark>${esc(wz.nomeUn)}</mark>.`;
+    const txt = !wz.fila ? 'Que dias abre, quantas pessoas em cada função e o nome de cada uma. A escala sai pronta, dentro da nova lei.'
+      : posUn === 1 ? `Começando pela <b>${esc(wz.nomeUn)}</b>: que dias abre, quantas pessoas em cada função e o nome de cada uma. Depois vem ${wz.fila.length === 2 ? `a <b>${esc(wz.fila[1])}</b>` : 'a próxima'}.`
+      : `Unidade ${posUn} de ${wz.totalUn}. Os dias e as funções da anterior já vêm marcados; é só conferir e dizer quem trabalha aqui.`;
     $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi">
-      <span class="q-selo">Cadastro salvo</span><img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc">
-      <h1>Agora a <mark>escala 5x2</mark> ${wz.nomeUn ? `da ${esc(wz.nomeUn)}` : 'da sua equipe'}.</h1>
-      <p>Que dias abre, quantas pessoas em cada função e o nome de cada uma. A escala sai pronta, dentro da nova lei.</p>
+      <span class="q-selo">${selo}</span><img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc">
+      <h1>${tit}</h1>
+      <p>${txt}</p>
       <ul class="q-chips"><li>Uns 2 minutos</li><li>Sem planilha</li><li>Dentro da nova lei</li></ul>
       <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div>
     </div></div>`;
@@ -611,7 +647,7 @@ function wizDesenha() {
   } else if (id === 'nome') {
     etapa = 'Unidade';
     corpo = `<h1>Qual o <mark>nome</mark> ${wz.soUnidade ? 'desta unidade' : 'da primeira unidade'}?</h1>
-      <p class="sub">${wz.soUnidade ? 'Para você saber de qual escala está falando.' : `Você disse que tem ${conta.unidades_qtd} lojas ou unidades. Comece por uma; as outras você cria depois.`}</p>
+      <p class="sub">${wz.soUnidade ? 'Para você saber de qual escala está falando.' : `Você disse que tem ${conta.unidades_qtd} lojas ou unidades. Comece por uma; as outras você cria em Configurações → Unidades e empresas.`}</p>
       <label for="qTxt">Nome da unidade</label><input id="qTxt" class="q-grande" value="${esc(wz.nomeUn)}" placeholder="Ex.: Loja Centro" autocomplete="off">`;
   } else if (id === 'dias') {
     etapa = 'Funcionamento';
@@ -627,7 +663,7 @@ function wizDesenha() {
       <div class="q-ops">${opcao('data-fer', 'abre', 'Abre nos feriados', 'Quem trabalha recebe em dobro ou ganha outra folga', abre)}${opcao('data-fer', 'fecha', 'Fecha nos feriados', 'Todo mundo folga, fora as 2 folgas da semana', !abre)}</div>`;
   } else if (id === 'funcoes') {
     etapa = 'Colaboradores';
-    corpo = `<h1>Quais <mark>funções</mark> existem e quantos colaboradores em cada?</h1><p class="sub">Inclua todos os turnos. Os nomes você coloca na próxima tela.</p>
+    corpo = `<h1>Quais <mark>funções</mark> existem${wz.fila ? ` na unidade ${esc(wz.nomeUn)}` : ''} e quantos colaboradores em cada?</h1><p class="sub">Inclua todos os turnos. Função que não tem aqui, deixe em 0. Os nomes você coloca na próxima tela.</p>
       <div class="fn-lista">${wz.funcoes.map((x, i) => linhaFuncao(x, i)).join('')}</div>
       <div class="fn-nova hide" id="fnNovaBox"><input id="fnNova" maxlength="40" placeholder="Ex.: Entregador" autocomplete="off" aria-label="Nome da função"><button type="button" class="btn pq azul" id="fnNovaOk">Adicionar</button></div>
       <div class="fn-rodape"><button type="button" class="link" id="fnOutra">+ Outra função</button><p class="fn-total" aria-live="polite"><b id="fnTotal">${totalWz()}</b> ${totalWz() === 1 ? 'pessoa' : 'pessoas'}</p></div>
@@ -703,6 +739,7 @@ function wizDesenha() {
   const pular = (id === 'jornada' || id === 'folgas') && comPessoas().some(([, i]) => i > fi)
     ? '<p class="q-cancelar"><button class="link" id="qSugestao" type="button">Usar a sugestão para as outras funções</button></p>' : '';
   if (cheio.includes(':')) etapa = `Ajuste ${ajuste.indexOf(cheio) + 1} de ${ajuste.length} · ${etapa}`;
+  if (wz.fila) etapa = `${esc(wz.nomeUn)} (${posUn} de ${wz.totalUn}) · ${etapa}`;
   $('#v-comecar').innerHTML = quizMoldura({etapa, num, total, minutos: `~${Math.max(1, Math.round(restam * 12 / 60))} min`, corpo, botao, botaoDesligado: desl, resumo: wizResumo(), fase: wz.soUnidade ? 0 : 2,
     rodapeExtra: (wz.soUnidade && wz.i === 0 ? '<p class="q-cancelar"><button class="link" data-ir="unidades">Cancelar</button></p>' : '') + pular});
   const prox = () => { quizDir = 1; if (wz.i >= perguntas().length - 1) return wizGerar(); wz.i++; wizDesenha(); };
@@ -776,7 +813,7 @@ function wizDesenha() {
       if (!nome) return $('#fnNova').focus();
       let i = wz.funcoes.findIndex(x => semAcentoWz(x.nome) === semAcentoWz(nome));
       if (i < 0) {
-        wz.funcoes.push({nome, n: 1, critica: false}); i = wz.funcoes.length - 1;
+        wz.funcoes.push({nome, n: 1, critica: false}); i = wz.funcoes.length - 1; guardaFuncaoCriada(nome);
         $('.fn-lista').insertAdjacentHTML('beforeend', linhaFuncao(wz.funcoes[i], i)); liga($(`.fn-linha[data-i="${i}"]`));
       } else poe(i, wz.funcoes[i].n + 1);
       $('#fnNova').value = ''; $('#fnNovaBox').classList.add('hide'); $('#fnOutra').classList.remove('hide');
@@ -915,11 +952,16 @@ async function wizGerar() {
   try {
     const [r] = await Promise.all([api('/api/onboarding', {method: 'POST', body: {unidade, pessoas, setores, inicio: semanaInicial(), semanas: 4}}), espera]);
     conta = await api('/api/conta');
-    gravar('unidade', r.equipe.id); await carregaEquipes();
+    const feitas = [...wz.feitas, {id: r.equipe.id, unidade: unidade.nome, pessoas: pessoas.length, plantao: pessoas.some(p => Escala.ehCiclo(p.regime))}];
+    gravar('unidade', feitas[0].id); await carregaEquipes();
     if (!r.escala) return telaPagar();
+    // várias unidades: monta a próxima, com os dias e as funções desta já marcados
+    if (!wz.soUnidade && unidadesFaltando().length) { const ant = {...wz, feitas}; return wizInicio(false, ant); }
+    const total = feitas.reduce((a, x) => a + x.pessoas, 0), nomes = feitas.map(x => x.unidade);
     // o total de funcionários da empresa sai da equipe contada no quiz (o cadastro não pergunta mais)
-    if (!wz.soUnidade && !(typeof cd !== 'undefined' && +cd?.funcionarios_qtd)) api('/api/empresa', {method: 'PUT', body: {funcionarios_qtd: pessoas.length}}).catch(() => {});
-    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true; telaFimQuiz({pessoas: pessoas.length, unidade: unidade.nome, plantao: pessoas.some(p => Escala.ehCiclo(p.regime))});
+    if (!wz.soUnidade && !(typeof cd !== 'undefined' && +cd?.funcionarios_qtd)) api('/api/empresa', {method: 'PUT', body: {funcionarios_qtd: total}}).catch(() => {});
+    semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true;
+    telaFimQuiz({pessoas: total, unidade: nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0], plantao: feitas.some(x => x.plantao)});
   } catch (err) {
     wz.i = perguntas().length - 1; wizDesenha(); $('#wzErro').textContent = err.message;
   }
@@ -2695,7 +2737,10 @@ function telaFuncoes() {
   if (!atual) return ir('comecar');
   const ed = podeEditar(), nomes = funcoesDaUnidade();
   const qtd = n => funcs.filter(f => f.cargo === n).length;
-  $('#fnCorpo').innerHTML = `${ed ? `<form class="add-pessoa" id="fnForm"><input id="fnNome" placeholder="Nome da função (ex.: Caixa, Cozinha, Gerente)" maxlength="60" autocomplete="off" aria-label="Nome da nova função"><button class="btn sec">Adicionar</button></form>` : ''}
+  // sugestões: as funções criadas antes ou que existem nas outras unidades, mais as do tipo de negócio
+  const tem = new Set(nomes.map(semAcentoWz)), sugest = [...funcoesSugeridas(), ...(seg(atual?.setor).funcoes || [])].filter(n => !tem.has(semAcentoWz(n)) && tem.add(semAcentoWz(n))).slice(0, 12);
+  $('#fnCorpo').innerHTML = `${ed ? `<form class="add-pessoa" id="fnForm"><input id="fnNome" placeholder="Nome da função (ex.: Caixa, Cozinha, Gerente)" maxlength="60" autocomplete="off" aria-label="Nome da nova função"><button class="btn sec">Adicionar</button></form>
+    ${sugest.length ? `<p class="setor-sug">Sugestões: ${sugest.map(n => `<button type="button" class="chip-sug" data-fn-sug="${esc(n)}">+ ${esc(n)}</button>`).join('')}</p>` : ''}` : ''}
     <ul class="lista fn-l">${nomes.map(n => `<li><div><b>${esc(n)}</b><small>${qtd(n) ? plural(qtd(n), 'colaborador', 'colaboradores') : 'Ninguém nesta função ainda'}</small></div>
       ${ed ? `<span class="fn-acoes"><button type="button" class="btn-mini" data-fn-ren="${esc(n)}">Renomear</button><button type="button" class="btn-mini perigo" data-fn-del="${esc(n)}">Remover</button></span>` : ''}</li>`).join('') || '<li class="lista-vazia"><b>Nenhuma função ainda</b><span class="dica">Escreva a primeira no campo acima.</span></li>'}</ul>
     ${funcs.some(f => !f.cargo) ? `<p class="dica" style="margin-top:12px">${plural(funcs.filter(f => !f.cargo).length, 'colaborador está', 'colaboradores estão')} sem função. Toque no nome em <button type="button" class="link" data-ir="colaboradores">Colaboradores</button> para escolher.</p>` : ''}`;
@@ -2704,8 +2749,12 @@ function telaFuncoes() {
     ev.preventDefault();
     const n = $('#fnNome').value.trim(); if (!n) return $('#fnNome').focus();
     if (nomes.some(x => x.toLowerCase() === n.toLowerCase())) return toast('Essa função já existe.');
-    try { await salvaFuncoes([...nomes, n]); toast(`Função ${n} criada.`); telaFuncoes(); $('#fnNome').focus(); } catch (err) { toast(err.message); }
+    try { await salvaFuncoes([...nomes, n]); guardaFuncaoCriada(n); toast(`Função ${n} criada.`); telaFuncoes(); $('#fnNome').focus(); } catch (err) { toast(err.message); }
   };
+  $$('[data-fn-sug]').forEach(b => b.onclick = async () => {
+    const n = b.dataset.fnSug; b.disabled = true;
+    try { await salvaFuncoes([...nomes, n]); toast(`Função ${n} criada.`); telaFuncoes(); } catch (err) { b.disabled = false; toast(err.message); }
+  });
   $$('[data-fn-ren]').forEach(b => b.onclick = () => {
     const de = b.dataset.fnRen;
     folha(`<h2>Renomear função</h2><label for="fnNovo">Novo nome</label><input id="fnNovo" value="${esc(de)}" maxlength="60">

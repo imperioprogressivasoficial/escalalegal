@@ -82,10 +82,12 @@ function ligaSegmentos(sel, escolher) {
 
 // ================= cadastro completo da empresa =================
 let cd = null, cdI = 0;
-const CD_PASSOS = ['oi', 'cnpj', 'empresa', 'porte', 'responsavel', 'endereco', 'negocio', 'tamanho', 'origem'];
+// quantas unidades vem logo no começo: com 2 ou mais, já pergunta o nome de cada uma (o quiz da escala monta uma por uma)
+const CD_PASSOS = ['oi', 'tamanho', 'unidades', 'cnpj', 'empresa', 'porte', 'responsavel', 'endereco', 'negocio', 'origem'];
 const cdChave = () => 'cadastro:' + conta.id;
 // passos que já vieram respondidos não aparecem: o CNPJ traz da Receita o nome, a razão social, o porte e o endereço; sem CNPJ é MEI
 function cdPula(id) {
+  if (id === 'unidades') return !(+cd.unidades_qtd >= 2);
   if (id === 'empresa') return !!(cd.rf && cd.nome && cd.razao_social);
   if (id === 'porte') return !!(cd.sem_cnpj || (cd.rf && cd.porte));
   if (id === 'endereco') return !!(cd.rf && Cadastro.soNum(cd.cep).length === 8 && cd.uf && cd.cidade);
@@ -102,7 +104,7 @@ async function telaCadastro() {
     nome: c.nome || conta.empresa || '', razao_social: c.razao_social || '', porte: c.porte || '', cnpj: c.cnpj ? Cadastro.mascaraCnpj(c.cnpj) : '', sem_cnpj: !!c.sem_cnpj,
     responsavel: c.responsavel || eu.nome || '', responsavel_cargo: c.responsavel_cargo || '', telefone: Cadastro.mascaraTel(c.telefone || eu.whatsapp || ''),
     cep: c.cep ? Cadastro.mascaraCep(c.cep) : '', endereco: c.endereco || '', uf: c.uf || '', cidade: c.cidade || '',
-    segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || '', unidades_qtd: c.unidades_qtd || 1,
+    segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || '', unidades_qtd: c.unidades_qtd || 1, unidades_nomes: c.unidades_nomes || [],
     como_conheceu: c.como_conheceu || '', como_conheceu_outro: c.como_conheceu_outro || '', ...rascunho,
   };
   cdI = c.cadastro_em ? 1 : 0; quizDir = 1;
@@ -114,7 +116,7 @@ function cdResumo() {
     ['Nome fantasia', cd.nome], ['Razão social', cd.razao_social], ['Porte', P[cd.porte]?.[0]],
     ['CNPJ', cd.sem_cnpj ? 'Ainda não tem' : cd.cnpj], ['Responsável', cd.responsavel && cd.responsavel_cargo ? `${cd.responsavel} · ${cd.responsavel_cargo}` : cd.responsavel],
     ['Telefone', cd.telefone], ['Cidade', cd.cidade && cd.uf ? `${cd.cidade}/${cd.uf}` : ''], ['Negócio', cd.segmento && SEG_CURTO[cd.segmento]],
-    ['Lojas ou unidades', cd.unidades_qtd ? String(cd.unidades_qtd) : ''],
+    ['Lojas ou unidades', +cd.unidades_qtd >= 2 && cd.unidades_nomes?.filter(Boolean).length ? `${cd.unidades_qtd}: ${cd.unidades_nomes.filter(Boolean).join(', ')}` : cd.unidades_qtd ? String(cd.unidades_qtd) : ''],
     ['Conheceu por', O[cd.como_conheceu]?.[0]],
   ], '<p class="qr-nota">Esses dados aparecem no fechamento que vai para o contador. Você muda depois em Dados da empresa.</p>');
 }
@@ -147,7 +149,7 @@ function cdDesenha() {
     desl = !cd.porte;
   } else if (id === 'cnpj') {
     etapa = 'Empresa';
-    corpo = `<h1>Qual o <mark>CNPJ</mark>?</h1><p class="sub">Com o CNPJ, os dados da empresa são preenchidos pela Receita Federal. Vale o CNPJ novo, com letras.</p>
+    corpo = `<h1>Qual o <mark>CNPJ</mark>?</h1><p class="sub">${+cd.unidades_qtd >= 2 ? 'Coloque o CNPJ da empresa principal (a matriz). Se outra unidade tiver CNPJ próprio, você ajusta depois em Configurações → Unidades e empresas.' : 'Com o CNPJ, os dados da empresa são preenchidos pela Receita Federal. Vale o CNPJ novo, com letras.'}</p>
       <label for="cdCnpj">CNPJ</label><input id="cdCnpj" class="q-grande" value="${esc(cd.cnpj)}" placeholder="00.000.000/0000-00" inputmode="text" autocapitalize="characters" autocomplete="off" ${cd.sem_cnpj ? 'disabled' : ''}>
       <p class="q-valida" id="cdCnpjOk"></p><div id="cdCnpjDados" aria-live="polite"></div>
       <label class="q-check"><input type="checkbox" id="cdSemCnpj" ${cd.sem_cnpj ? 'checked' : ''}><span>Ainda não tenho CNPJ<small>Só para MEI que está abrindo agora</small></span></label>`;
@@ -173,12 +175,18 @@ function cdDesenha() {
       ${cartoesSegmento(cd.segmento)}`;
     desl = !cd.segmento;
   } else if (id === 'tamanho') {
-    etapa = 'Seu negócio';
+    etapa = 'Unidades';
     const n = +cd.unidades_qtd || 0, muitas = n >= 4;
-    corpo = `<h1>Quantas <mark>lojas ou unidades</mark> a empresa tem?</h1><p class="sub">Cada uma com a própria escala: filial, loja de shopping ou setor.</p>
+    corpo = `<h1>Quantas <mark>lojas ou unidades</mark> você tem?</h1><p class="sub">Cada uma ganha a própria escala: filial, loja de shopping, setor ou outra empresa.</p>
       <div class="q-ops q-lojas">${[[1, 'Uma só'], [2, 'Duas'], [3, 'Três'], [4, 'Quatro ou mais']].map(([v, t]) => opcao('data-lojas', v, t, v === 1 ? 'A escala de uma equipe' : v === 4 ? 'Você diz quantas' : '', v === 4 ? muitas : n === v)).join('')}</div>
       <div id="cdLojasBox" class="${muitas ? '' : 'hide'}"><label for="cdUnid">Quantas?</label><input id="cdUnid" class="q-grande" inputmode="numeric" value="${muitas ? n : ''}" placeholder="Ex.: 6"></div>`;
     desl = !n;
+  } else if (id === 'unidades') {
+    etapa = 'Unidades';
+    const qtd = Math.min(+cd.unidades_qtd || 2, Cadastro.MAX_NOMES), ex = ['Loja Centro', 'Loja Shopping', 'Filial Feira', 'Loja Bairro'];
+    corpo = `<h1>Qual o <mark>nome</mark> de cada uma?</h1><p class="sub">Do jeito que a equipe chama. Depois a gente monta a escala de cada uma, uma por vez.</p>
+      <div class="q-nomes">${Array.from({length: qtd}, (_, k) => `<label for="cdUn${k}">Unidade ${k + 1}</label><input id="cdUn${k}" class="cd-un" data-k="${k}" maxlength="80" autocomplete="off" autocapitalize="words" value="${esc(cd.unidades_nomes?.[k] || '')}" placeholder="Ex.: ${ex[k % ex.length]}">`).join('')}</div>
+      ${+cd.unidades_qtd > qtd ? `<p class="dica">As outras ${+cd.unidades_qtd - qtd} você cria depois em Configurações → Unidades e empresas.</p>` : ''}`;
   } else if (id === 'origem') {
     etapa = 'Último passo';
     corpo = `<h1>Como você conheceu a <mark>Sua Escala 5x2</mark>?</h1><p class="sub">Última pergunta da empresa. Depois vem a equipe.</p>
@@ -303,6 +311,19 @@ function cdDesenha() {
       prox();
     });
   }
+  if (id === 'unidades') {
+    const campos = $$('.cd-un'), guarda = () => { cd.unidades_nomes = campos.map(c => c.value.replace(/\s+/g, ' ').trim()); const r = $('.quiz-resumo'); if (r) r.innerHTML = cdResumo(); };
+    campos.forEach((c, k) => { c.oninput = guarda; c.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); if (campos[k + 1]) campos[k + 1].focus(); else $('#qOk').click(); } }; });
+    foco('#cdUn0');
+    if ($('#qOk')) $('#qOk').onclick = () => {
+      guarda();
+      const vazio = campos.find(c => !c.value.trim());
+      if (vazio) return erro(`Escreva o nome da unidade ${+vazio.dataset.k + 1}.`), vazio.focus();
+      const vistos = new Set(), rep = campos.find(c => { const k = c.value.trim().toLowerCase(); if (vistos.has(k)) return true; vistos.add(k); return false; });
+      if (rep) return erro('Duas unidades com o mesmo nome. Diferencie, ex.: Loja Centro e Loja Shopping.'), rep.focus();
+      prox();
+    };
+  }
   if (id === 'origem') {
     $$('[data-origem]').forEach(b => b.onclick = () => {
       cd.como_conheceu = b.dataset.origem; $$('[data-origem]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
@@ -312,6 +333,7 @@ function cdDesenha() {
     ok(async () => {
       if (!cd.como_conheceu) return erro('Escolha uma opção.');
       cd.como_conheceu_outro = $('#cdOutro').value.trim();
+      cd.unidades_nomes = +cd.unidades_qtd >= 2 ? (cd.unidades_nomes || []).slice(0, Math.min(+cd.unidades_qtd, Cadastro.MAX_NOMES)) : [];
       const b = $('#qOk'); b.disabled = true;
       try {
         await api('/api/empresa/cadastro', { method: 'POST', body: cd });
@@ -323,7 +345,7 @@ function cdDesenha() {
         b.disabled = false;
         // volta para o passo do campo com problema
         const passo = { nome: 'empresa', razao_social: 'empresa', porte: 'porte', cnpj: 'cnpj', responsavel: 'responsavel', responsavel_cargo: 'responsavel', telefone: 'responsavel',
-          cep: 'endereco', uf: 'endereco', cidade: 'endereco', segmento: 'negocio', funcionarios_qtd: 'tamanho', unidades_qtd: 'tamanho' }[err.campo];
+          cep: 'endereco', uf: 'endereco', cidade: 'endereco', segmento: 'negocio', funcionarios_qtd: 'tamanho', unidades_qtd: 'tamanho', unidades_nomes: 'unidades' }[err.campo];
         if (passo) { quizDir = -1; cdI = CD_PASSOS.indexOf(passo); cdDesenha(); }
         $('#wzErro').textContent = err.message;
       }
@@ -406,7 +428,7 @@ async function telaInicio() {
   const v = $('#v-inicio'), dono = conta.papel === 'dono', cont = conta.papel === 'contador';
   const [p, extras] = await Promise.all([api('/api/inicio'), api('/api/extras').catch(() => []), carregaJornada()]);
   progresso = p;
-  const ps = proximoPasso();
+  let ps = proximoPasso();
   // faixa de banners em imagem
   // novidades do app (aparecem primeiro, até a data em NOVO_ATE); arte em marketing/banners-novidades
   const NOVO_ATE = '2027-01-15', novo = hojeIso() <= NOVO_ATE;
@@ -433,6 +455,10 @@ async function telaInicio() {
       <div class="bn-ctl"><span id="bnN" aria-live="polite">1/${bannersImg.length}</span><button type="button" id="bnAnt" aria-label="Destaque anterior">‹</button><button type="button" id="bnProx" aria-label="Próximo destaque">›</button></div>
     </section>`;
   // um cartão de próximo passo, com a capa do passo
+  // várias unidades no cadastro e alguma ainda sem escala: o passo é montar a próxima
+  const faltam = dono && typeof unidadesFaltando === 'function' ? unidadesFaltando() : [];
+  if (faltam.length) ps = { tit: `Falta a escala da ${esc(faltam[0])}`, txt: `Você cadastrou ${(conta.unidades_nomes || []).length} unidades. ${faltam.length === 1 ? 'Só falta esta.' : `Faltam ${faltam.length}: ${esc(faltam.join(', '))}.`} São as mesmas perguntas, uma unidade por vez.`,
+    btn: 'Montar agora', ir: 'comecar', capa: 'gerar' };
   const passo = ps ? `<section class="prox" aria-labelledby="tProx"><span class="prox-capa">${capa('passo-' + ps.capa, true)}</span>
       <div class="prox-txt"><em class="nf-etq">Próximo passo</em><h2 id="tProx">${ps.tit}</h2><p>${ps.txt}</p><button class="btn" data-ir="${ps.ir}">${ps.btn} <span aria-hidden="true">→</span></button></div></section>` : '';
   // Aulas: o vídeo do app e as 8 da nova lei

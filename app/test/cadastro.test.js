@@ -26,7 +26,7 @@ test('CNPJ numérico e alfanumérico, máscaras e estado pelo CEP', () => {
 const completo = {
   nome: 'Mercadinho Bom Preço', razao_social: 'Bom Preço Comércio de Alimentos LTDA', porte: 'me', cnpj: '11.222.333/0001-81',
   responsavel: 'Maria dos Santos', responsavel_cargo: 'Dono(a) ou sócio(a)', telefone: '(71) 98888-7777',
-  cep: '40010-000', endereco: 'Rua da Paz, 100', uf: 'BA', cidade: 'Salvador', segmento: 'mercado', funcionarios_qtd: 12, unidades_qtd: 2, como_conheceu: 'instagram',
+  cep: '40010-000', endereco: 'Rua da Paz, 100', uf: 'BA', cidade: 'Salvador', segmento: 'mercado', funcionarios_qtd: 12, unidades_qtd: 2, unidades_nomes: ['Loja Centro', 'Loja Shopping'], como_conheceu: 'instagram',
 };
 
 test('confere o cadastro: campos obrigatórios e CNPJ opcional só no MEI', () => {
@@ -35,6 +35,10 @@ test('confere o cadastro: campos obrigatórios e CNPJ opcional só no MEI', () =
   assert.equal(C.confere({ ...completo, cnpj: '' }).campo, 'cnpj');
   assert.equal(C.confere({ ...completo, cnpj: '', sem_cnpj: true }).campo, 'cnpj', 'sem CNPJ só vale para MEI');
   assert.ok(C.confere({ ...completo, porte: 'mei', cnpj: '', sem_cnpj: true }).dados);
+  // 2 ou mais unidades: o nome de cada uma é obrigatório, sem repetir
+  assert.equal(C.confere({ ...completo, unidades_nomes: ['Loja Centro'] }).campo, 'unidades_nomes');
+  assert.equal(C.confere({ ...completo, unidades_nomes: ['Loja Centro', ' loja centro '] }).campo, 'unidades_nomes');
+  assert.deepEqual(C.confere({ ...completo, unidades_qtd: 1, unidades_nomes: [] }).dados.unidades_nomes, []);
   for (const campo of ['nome', 'razao_social', 'porte', 'responsavel', 'responsavel_cargo', 'telefone', 'cep', 'cidade', 'segmento', 'unidades_qtd', 'como_conheceu'])
     assert.equal(C.confere({ ...completo, [campo]: '' }).campo, campo, campo);
   // o total de funcionários vem do quiz da escala: no cadastro é opcional, mas se vier tem que fazer sentido
@@ -94,7 +98,7 @@ test('só cria conta de empresa quem comprou; contador continua grátis; cadastr
   r = await chama('/api/empresa/cadastro', { method: 'POST', cookie: s, body: completo });
   assert.equal(r.status, 200);
   const conta = (await chama('/api/conta', { cookie: s })).json;
-  assert.equal(conta.cadastro_ok, true); assert.equal(conta.empresa, 'Mercadinho Bom Preço'); assert.equal(conta.segmento, 'mercado'); assert.equal(conta.unidades_qtd, 2);
+  assert.equal(conta.cadastro_ok, true); assert.equal(conta.empresa, 'Mercadinho Bom Preço'); assert.equal(conta.segmento, 'mercado'); assert.equal(conta.unidades_qtd, 2); assert.deepEqual(conta.unidades_nomes, ['Loja Centro', 'Loja Shopping']);
   const emp = (await chama('/api/empresa', { cookie: s })).json;
   assert.deepEqual([emp.nome, emp.razao_social, emp.cnpj, emp.porte, emp.telefone, emp.responsavel, emp.responsavel_cargo, emp.cep, emp.uf, emp.cidade, emp.funcionarios_qtd, emp.unidades_qtd, emp.como_conheceu],
     ['Mercadinho Bom Preço', 'Bom Preço Comércio de Alimentos LTDA', '11222333000181', 'me', '71988887777', 'Maria dos Santos', 'Dono(a) ou sócio(a)', '40010000', 'BA', 'Salvador', 12, 2, 'instagram']);

@@ -140,7 +140,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   app.get('/api/conta', L, erro(async (req, res) => {
     const [c, logo_em] = await Promise.all([configDe(req.conta.id), logo.logoEm(req.conta.id).catch(() => null)]);
     res.json({ ...req.conta, logo_em, papel_nome: PAPEL_NOME[req.conta.papel], ctx: ctxFeriados(c), porte: c.porte || null, uf: c.uf || null,
-      segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null, cor_marca: c.cor_marca || null, cor_folga: c.cor_folga || null });
+      segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null, unidades_nomes: c.unidades_nomes || [], cor_marca: c.cor_marca || null, cor_folga: c.cor_folga || null });
   }));
 
   // ---------- equipes ----------
@@ -1053,7 +1053,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json({ nome: c.nome || '', razao_social: c.razao_social || '', cnpj: c.cnpj || '', porte: c.porte || '', uf: c.uf || '', cidade: c.cidade || '',
       feriados_locais: c.feriados_locais || [], portes: PORTES, ufs: UFS,
       sem_cnpj: !!c.sem_cnpj, telefone: c.telefone || '', responsavel: c.responsavel || '', responsavel_cargo: c.responsavel_cargo || '',
-      cep: c.cep || '', endereco: c.endereco || '', segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || null, unidades_qtd: c.unidades_qtd || null,
+      cep: c.cep || '', endereco: c.endereco || '', segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || null, unidades_qtd: c.unidades_qtd || null, unidades_nomes: c.unidades_nomes || [],
       como_conheceu: c.como_conheceu || '', como_conheceu_outro: c.como_conheceu_outro || '', cadastro_em: c.cadastro_em || null,
       testemunha1_nome: c.testemunha1_nome || '', testemunha1_cpf: c.testemunha1_cpf || '', testemunha2_nome: c.testemunha2_nome || '', testemunha2_cpf: c.testemunha2_cpf || '' });
   }));
@@ -1079,6 +1079,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       cep: (b.cep === undefined ? atual.cep : Cadastro.soNum(b.cep).slice(0, 8)) || null,
       segmento: SETORES[b.segmento] ? b.segmento : (atual.segmento || null),
       funcionarios_qtd: num('funcionarios_qtd', 100000), unidades_qtd: num('unidades_qtd', 1000),
+      unidades_nomes: b.unidades_nomes === undefined ? (atual.unidades_nomes || null) : Cadastro.nomesUnidades(b.unidades_nomes),
       como_conheceu: Cadastro.ORIGENS[b.como_conheceu] ? b.como_conheceu : (atual.como_conheceu || null), como_conheceu_outro: txt('como_conheceu_outro', 80),
       sem_cnpj: b.sem_cnpj === undefined ? !!atual.sem_cnpj : !!b.sem_cnpj && !cnpj,
       testemunha1_nome: txt('testemunha1_nome', 80), testemunha1_cpf: cpfT('testemunha1_cpf'),
@@ -1086,7 +1087,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     };
   };
   const CAMPOS = ['razao_social', 'cnpj', 'porte', 'uf', 'cidade', 'feriados_locais', 'telefone', 'responsavel', 'responsavel_cargo', 'cep', 'endereco',
-    'segmento', 'funcionarios_qtd', 'unidades_qtd', 'como_conheceu', 'como_conheceu_outro', 'sem_cnpj',
+    'segmento', 'funcionarios_qtd', 'unidades_qtd', 'unidades_nomes', 'como_conheceu', 'como_conheceu_outro', 'sem_cnpj',
     'testemunha1_nome', 'testemunha1_cpf', 'testemunha2_nome', 'testemunha2_cpf'];
   async function salvaEmpresa(contaId, v, concluir = false) {
     await q(`insert into empresa_config (conta_id, ${CAMPOS.join(', ')}, cadastro_em) values ($1, ${CAMPOS.map((_, i) => '$' + (i + 2)).join(', ')}, ${concluir ? 'now()' : 'null'})
