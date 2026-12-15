@@ -109,6 +109,39 @@ module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CI
     }
     return linhas.join('\n').slice(0, 14000);
   }
+  // conversas guardadas (lista estilo Claude): só as da pessoa, na empresa aberta
+  const tituloDe = msgs => { const p = msgs.find(m => m.de === 'eu')?.t || 'Nova conversa'; const t = p.replace(/\s+/g, ' ').trim(); return t.length > 60 ? t.slice(0, 57).replace(/\s\S*$/, '') + '…' : t; };
+  const historicoTxt = msgs => msgs.slice(-16).map(m => `${m.de === 'eu' ? 'Pessoa' : 'Escalinha'}: ${String(m.t).slice(0, 1500)}`).join('\n').slice(-14000);
+  // memória entre conversas: o que a pessoa perguntou nas outras conversas recentes
+  async function memoria(uid, contaId, atualId) {
+    const { rows } = await q(`select titulo, msgs, atualizado_em from escalinha_conversas where usuario_id=$1 and conta_id=$2 and id<>$3 order by atualizado_em desc limit 8`, [uid, contaId, atualId]);
+    return rows.map(r => {
+      const pedidos = (r.msgs || []).filter(m => m.de === 'eu').slice(-3).map(m => String(m.t).replace(/\s+/g, ' ').slice(0, 200));
+      return `- ${br(new Date(r.atualizado_em).toISOString())}: ${r.titulo}${pedidos.length > 1 ? ` (também: ${pedidos.slice(1).join(' | ')})` : ''}`;
+    }).join('\n').slice(0, 4000);
+  }
+  const libera = async (req, res) => {
+    const { rows: [eu] } = await q('select email, escalinha from usuarios where id=$1', [req.u.id]);
+    if (liberadaPara(eu, E)) return true;
+    res.status(403).json({ erro: 'A Escalinha chega em breve para a sua conta.', bloqueada: true }); return false;
+  };
+  const idConv = v => String(v || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  app.get('/api/escalinha/conversas', ...L, erro(async (req, res) => {
+    if (!await libera(req, res)) return;
+    const { rows } = await q(`select id, titulo, atualizado_em from escalinha_conversas where usuario_id=$1 and conta_id=$2 order by atualizado_em desc limit 60`, [req.u.id, req.conta.id]);
+    res.json({ conversas: rows });
+  }));
+  app.get('/api/escalinha/conversas/:id', ...L, erro(async (req, res) => {
+    if (!await libera(req, res)) return;
+    const { rows: [c] } = await q('select id, titulo, msgs from escalinha_conversas where usuario_id=$1 and conta_id=$2 and id=$3', [req.u.id, req.conta.id, idConv(req.params.id)]);
+    if (!c) return res.status(404).json({ erro: 'Conversa não encontrada.' });
+    res.json(c);
+  }));
+  app.delete('/api/escalinha/conversas/:id', ...L, erro(async (req, res) => {
+    if (!await libera(req, res)) return;
+    await q('delete from escalinha_conversas where usuario_id=$1 and conta_id=$2 and id=$3', [req.u.id, req.conta.id, idConv(req.params.id)]);
+    res.json({ ok: true });
+  }));
   app.post('/api/escalinha/mensagem', ...L, limite(60), erro(async (req, res) => {
     const { rows: [eu] } = await q('select email, escalinha from usuarios where id=$1', [req.u.id]);
     if (!liberadaPara(eu, E)) return res.status(403).json({ erro: 'A Escalinha chega em breve para a sua conta.', bloqueada: true });
@@ -117,11 +150,20 @@ module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CI
     const url = urlDo(E, 'chat');
     if (!url) return res.status(503).json({ erro: 'A Escalinha não está disponível agora.' });
     const conversa = String(req.body?.conversa_id || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'geral';
+    // a conversa vem do banco: a Escalinha lembra o que já foi dito nela, mesmo depois de reiniciar
+    const { rows: [atualConv] } = await q('select msgs from escalinha_conversas where usuario_id=$1 and id=$2', [req.u.id, conversa]);
+    const antes = Array.isArray(atualConv?.msgs) ? atualConv.msgs : [];
     try {
-      const r = await chamaN8n(url, { conversa_id: `${req.u.id}-${req.conta.id}-${conversa}`, mensagem, contexto: await contexto(req.conta.id, req.conta.empresa), conhecimento: require('./suporte/escalinha-conhecimento.js').conhecimento() }, E, 60000);
+      const r = await chamaN8n(url, { conversa_id: `${req.u.id}-${req.conta.id}-${conversa}`, mensagem, contexto: await contexto(req.conta.id, req.conta.empresa),
+        historico: historicoTxt(antes), memoria: await memoria(req.u.id, req.conta.id, conversa),
+        conhecimento: require('./suporte/escalinha-conhecimento.js').conhecimento() }, E, 60000);
       const resposta = String(r?.resposta || '').slice(0, 8000).trim();
       if (!resposta) throw new Error('vazio');
-      res.json({ resposta });
+      const msgs = [...antes, { de: 'eu', t: mensagem.slice(0, 6000) }, { de: 'ela', t: resposta }].slice(-80);
+      const titulo = tituloDe(msgs);
+      await q(`insert into escalinha_conversas (usuario_id, id, conta_id, titulo, msgs) values ($1,$2,$3,$4,$5::jsonb)
+        on conflict (usuario_id, id) do update set msgs=excluded.msgs, titulo=excluded.titulo, atualizado_em=now()`, [req.u.id, conversa, req.conta.id, titulo, JSON.stringify(msgs)]);
+      res.json({ resposta, titulo });
     } catch (e) {
       console.error('[escalinha chat]', e.message);
       res.status(503).json({ erro: 'A Escalinha não conseguiu responder agora. Tente de novo em instantes.' });

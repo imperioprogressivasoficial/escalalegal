@@ -2417,23 +2417,51 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 .fim-esh{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
 @media(max-width:480px){.fim-comp-res{grid-template-columns:1fr}}
 /* Escalinha: conversa estilo chat */
-body.pg-escalinha #principal{max-width:860px}
-.eshc-chat{display:flex;flex-direction:column;height:calc(100dvh - 130px);min-height:420px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;overflow:hidden}
+body.pg-escalinha #principal{max-width:1180px}
+.eshc-wrap{position:relative;display:grid;grid-template-columns:250px minmax(0,1fr);gap:0;height:calc(100dvh - 130px);min-height:420px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;overflow:hidden}
+.eshc-lado{display:flex;flex-direction:column;background:#f4f7fb;border-right:1px solid #e3e8f0;min-height:0}
+.eshc-nova{display:flex;align-items:center;gap:8px;margin:12px;padding:10px 12px;border:1px solid #cdd6e4;border-radius:10px;background:#fff;color:#1351b4;font:inherit;font-weight:600;cursor:pointer}
+.eshc-nova:hover{background:#eef3fb}.eshc-nova svg,.eshc-nova2 svg,.eshc-hist svg{width:18px;height:18px}
+.eshc-lista{flex:1;overflow-y:auto;padding:0 8px 12px}
+.eshc-grupo{font-size:.74rem;color:#5b6475;margin:12px 8px 4px;font-weight:600}
+.eshc-semconv{font-size:.85rem;color:#5b6475;margin:8px}
+.eshc-it{display:flex;align-items:center;border-radius:8px}
+.eshc-it:hover,.eshc-it.sel{background:#e4ebf6}
+.eshc-it>button:first-child{flex:1;min-width:0;text-align:left;background:none;border:0;padding:8px 10px;font:inherit;font-size:.88rem;color:#1b2230;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.eshc-apaga{flex:none;width:30px;height:30px;border:0;background:none;color:#5b6475;border-radius:6px;cursor:pointer;opacity:0;display:grid;place-items:center}
+.eshc-apaga svg{width:14px;height:14px}
+.eshc-it:hover .eshc-apaga,.eshc-it.sel .eshc-apaga,.eshc-apaga:focus{opacity:1}
+.eshc-apaga:hover{background:#d5deec;color:#b42318}
+.eshc-chat{display:flex;flex-direction:column;min-height:0;min-width:0;background:#fff}
+.eshc-hist,.eshc-nova2{display:none;flex:none;width:38px;height:38px;border:0;border-radius:10px;background:#eef3fb;color:#1351b4;place-items:center;cursor:pointer}
+.eshc-tt{min-width:0}.eshc-tt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eshc-bal{display:flex;flex-direction:column;gap:6px;min-width:0;align-items:flex-start}
+.eshc-bal>div:first-child{padding:10px 14px;border-radius:16px;border-bottom-left-radius:4px;line-height:1.5;font-size:.96rem;word-wrap:break-word;background:#fff;border:1px solid #e3e8f0;color:#1b2230;max-width:100%}
+.eshc-bal>div.erro{border-color:#f2c1c1;background:#fff6f6}
+.eshc-acoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;width:100%;max-width:560px}
+.eshc-acao{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid #cdd6e4;border-radius:12px;background:#fff;font:inherit;cursor:pointer;color:#1b2230}
+.eshc-acao:hover{border-color:#1351b4;background:#f4f8ff}.eshc-acao:disabled{opacity:.6;cursor:progress}
+.eshc-acao img{width:30px;height:30px;flex:none}
+.eshc-acao b{display:block;font-size:.9rem}.eshc-acao small{display:block;font-size:.76rem;color:#5b6475}
+.eshc-acao.ir{color:#1351b4}.eshc-acao.ir span{flex:1}.eshc-acao.ir i{font-style:normal;font-size:1.3rem}
+.eshc-copia{background:none;border:0;padding:2px 4px;font:inherit;font-size:.78rem;color:#5b6475;cursor:pointer}
+.eshc-copia:hover{color:#1351b4;text-decoration:underline}
+@media (max-width:900px){.eshc-wrap{grid-template-columns:minmax(0,1fr)}.eshc-lado{position:absolute;z-index:5;inset:0 auto 0 0;width:min(300px,86%);transform:translateX(-102%);transition:transform .2s;box-shadow:4px 0 24px rgba(16,24,40,.15)}
+  .eshc-wrap.lista-on .eshc-lado{transform:none}.eshc-wrap.lista-on::after{content:"";position:absolute;inset:0;background:rgba(16,24,40,.3);z-index:4}
+  .eshc-hist,.eshc-nova2{display:grid}.eshc-nova2{margin-left:auto}.eshc-apaga{opacity:1}}
 .eshc-topo{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #eef1f6}
 .eshc-topo img{width:34px;height:34px}
 .eshc-topo b{font-family:Archivo,sans-serif;font-size:1.05rem}
 .eshc-topo small{display:block;color:#5b6475;font-size:.78rem}
-.eshc-topo button{margin-left:auto;white-space:nowrap}
+
 body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 .eshc-msgs{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:14px;background:#f7f9fc}
 .eshc-m{display:flex;gap:8px;align-items:flex-end;max-width:84%}
-.eshc-m>div{padding:10px 14px;border-radius:16px;line-height:1.5;font-size:.96rem;word-wrap:break-word;min-width:0}
-.eshc-m img{width:28px;height:28px;flex:none}
+.eshc-m.eu>div{padding:10px 14px;border-radius:16px;line-height:1.5;font-size:.96rem;word-wrap:break-word;min-width:0}
+.eshc-m>img{width:28px;height:28px;flex:none}
 .eshc-m.eu{align-self:flex-end}
 .eshc-m.eu>div{background:#1351b4;color:#fff;border-bottom-right-radius:4px}
 .eshc-m.ela{align-self:flex-start}
-.eshc-m.ela>div{background:#fff;border:1px solid #e3e8f0;color:#1b2230;border-bottom-left-radius:4px}
-.eshc-m.ela>div.erro{border-color:#f2c1c1;background:#fff6f6}
 .eshc-m ul{margin:6px 0 0 18px;padding:0}
 .eshc-m p{margin:0 0 6px}.eshc-m p:last-child{margin:0}
 .eshc-dig{display:flex;gap:4px;padding:14px!important}
@@ -2455,7 +2483,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 .eshc-env:disabled{opacity:.45;cursor:default}
 .eshc-aviso{font-size:.78rem;color:#5b6475;text-align:center;padding:0 12px 8px;background:#fff}
 @keyframes eshPulso{50%{box-shadow:0 0 0 8px rgba(217,48,37,.18)}}
-@media (max-width:700px){.eshc-chat{height:calc(100dvh - 96px);border-radius:0;border-left:0;border-right:0}.eshc-m{max-width:94%}}
+@media (max-width:700px){.eshc-wrap{height:calc(100dvh - 96px);border-radius:0;border-left:0;border-right:0}.eshc-m{max-width:96%}}
 @media (prefers-reduced-motion:reduce){.eshc-mic.on,.eshc-dig i{animation:none}}
 </style>
 </head>
@@ -2833,7 +2861,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
 <script src="/app.js?v=119"></script>
-<script src="/escalinha.js?v=2"></script>
+<script src="/escalinha.js?v=3"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=2"></script>
 <script src="/teste.js?v=1"></script>

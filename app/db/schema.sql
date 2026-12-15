@@ -473,3 +473,16 @@ alter table equipes add column if not exists cidade text;
 -- modelo da escala da unidade: 5x2 (nova lei, padrão) ou 6x1 (1 folga por semana, a pedido do cliente; a análise avisa que está fora da lei)
 alter table equipes add column if not exists modelo text not null default '5x2';
 alter table escalas add column if not exists modelo text;
+
+-- Escalinha (conversa): cada conversa fica guardada para a pessoa voltar nela em qualquer aparelho
+create table if not exists escalinha_conversas (
+  usuario_id integer not null references usuarios(id) on delete cascade,
+  id text not null,
+  conta_id integer not null,
+  titulo text not null default '',
+  msgs jsonb not null default '[]',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  primary key (usuario_id, id)
+);
+create index if not exists escalinha_conversas_recentes on escalinha_conversas (usuario_id, conta_id, atualizado_em desc);
