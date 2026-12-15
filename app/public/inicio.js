@@ -130,8 +130,8 @@ function cdDesenha() {
       <span class="q-selo">Pagamento confirmado</span>
       <img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc" width="96" height="96">
       <h1>Boas-vindas, ${esc(nomeCurto(eu.nome))}! Em <mark>3 minutos</mark> sua escala sai pronta.</h1>
-      <p>Algumas perguntas rápidas, uma por tela. No fim a escala 5x2 da sua equipe já está montada, dentro da nova lei.</p>
-      <ol class="oi-passos"><li><b>1</b>Empresa<small>com o CNPJ a gente preenche quase tudo</small></li><li><b>2</b>Equipe<small>que dias abre e quem trabalha</small></li><li><b>3</b>Escala pronta<small>folgas e domingos dentro da lei</small></li></ol>
+      <p>Conte como a sua equipe trabalha <b>hoje</b>, do jeito que é agora (6x1, folga fixa, quem trabalha no domingo). A gente transforma na escala 5x2 da nova lei.</p>
+      <ol class="oi-passos"><li><b>1</b>Empresa<small>com o CNPJ a gente preenche quase tudo</small></li><li><b>2</b>Como é hoje<small>dias que abre, quem trabalha e as folgas de agora</small></li><li><b>3</b>Escala nova pronta<small>5x2, folgas e domingos dentro da lei</small></li></ol>
       <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div>
     </div></div>`;
     $('#qOk').onclick = () => { quizDir = 1; cdI = 1; cdDesenha(); };
@@ -185,7 +185,9 @@ function cdDesenha() {
     etapa = 'Unidades';
     const qtd = Math.min(+cd.unidades_qtd || 2, Cadastro.MAX_NOMES), ex = ['Loja Centro', 'Loja Shopping', 'Filial Feira', 'Loja Bairro'];
     corpo = `<h1>Qual o <mark>nome</mark> de cada uma?</h1><p class="sub">Do jeito que a equipe chama. Depois a gente monta a escala de cada uma, uma por vez.</p>
-      <div class="q-nomes">${Array.from({length: qtd}, (_, k) => `<label for="cdUn${k}">Unidade ${k + 1}</label><input id="cdUn${k}" class="cd-un" data-k="${k}" maxlength="80" autocomplete="off" autocapitalize="words" value="${esc(cd.unidades_nomes?.[k] || '')}" placeholder="Ex.: ${ex[k % ex.length]}">`).join('')}</div>
+      <div class="q-unids">${Array.from({length: qtd}, (_, k) => `<div class="q-unid"><b>Unidade ${k + 1}</b>
+        <label for="cdUn${k}">Nome</label><input id="cdUn${k}" class="cd-un" data-k="${k}" maxlength="80" autocomplete="off" autocapitalize="words" value="${esc(cd.unidades_nomes?.[k] || '')}" placeholder="Ex.: ${ex[k % ex.length]}">
+        <label for="cdUc${k}">CNPJ desta unidade <small>(se tiver um próprio)</small></label><input id="cdUc${k}" class="cd-uc" data-k="${k}" inputmode="text" autocapitalize="characters" autocomplete="off" value="${esc(cd.unidades_cnpj?.[k] ? Cadastro.mascaraCnpj(cd.unidades_cnpj[k]) : '')}" placeholder="Em branco = o mesmo da empresa"><p class="q-valida" data-ucok="${k}"></p></div>`).join('')}</div>
       ${+cd.unidades_qtd > qtd ? `<p class="dica">As outras ${+cd.unidades_qtd - qtd} você cria depois em Configurações → Unidades e empresas.</p>` : ''}`;
   } else if (id === 'origem') {
     etapa = 'Último passo';
@@ -312,7 +314,12 @@ function cdDesenha() {
     });
   }
   if (id === 'unidades') {
-    const campos = $$('.cd-un'), guarda = () => { cd.unidades_nomes = campos.map(c => c.value.replace(/\s+/g, ' ').trim()); const r = $('.quiz-resumo'); if (r) r.innerHTML = cdResumo(); };
+    const campos = $$('.cd-un'), cnpjs = $$('.cd-uc');
+    const guarda = () => { cd.unidades_nomes = campos.map(c => c.value.replace(/\s+/g, ' ').trim()); cd.unidades_cnpj = cnpjs.map(c => Cadastro.soCnpj(c.value)); const r = $('.quiz-resumo'); if (r) r.innerHTML = cdResumo(); };
+    const confUc = c => { const v = Cadastro.soCnpj(c.value), st = $(`[data-ucok="${c.dataset.k}"]`); st.className = 'q-valida';
+      st.textContent = !v ? '' : v.length < 14 ? `${14 - v.length} caracteres faltando` : Cadastro.cnpjValido(v) ? 'CNPJ confere' : 'Esse CNPJ não confere';
+      if (v.length === 14) st.classList.add(Cadastro.cnpjValido(v) ? 'ok' : 'ruim'); };
+    cnpjs.forEach(c => { c.oninput = () => { c.value = Cadastro.mascaraCnpj(c.value); confUc(c); guarda(); }; confUc(c); });
     campos.forEach((c, k) => { c.oninput = guarda; c.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); if (campos[k + 1]) campos[k + 1].focus(); else $('#qOk').click(); } }; });
     foco('#cdUn0');
     if ($('#qOk')) $('#qOk').onclick = () => {
@@ -321,6 +328,8 @@ function cdDesenha() {
       if (vazio) return erro(`Escreva o nome da unidade ${+vazio.dataset.k + 1}.`), vazio.focus();
       const vistos = new Set(), rep = campos.find(c => { const k = c.value.trim().toLowerCase(); if (vistos.has(k)) return true; vistos.add(k); return false; });
       if (rep) return erro('Duas unidades com o mesmo nome. Diferencie, ex.: Loja Centro e Loja Shopping.'), rep.focus();
+      const ruim = cnpjs.find(c => { const v = Cadastro.soCnpj(c.value); return v && !(v.length === 14 && Cadastro.cnpjValido(v)); });
+      if (ruim) return erro(`O CNPJ da unidade ${+ruim.dataset.k + 1} não confere. Corrija ou deixe em branco.`), ruim.focus();
       prox();
     };
   }
@@ -334,6 +343,7 @@ function cdDesenha() {
       if (!cd.como_conheceu) return erro('Escolha uma opção.');
       cd.como_conheceu_outro = $('#cdOutro').value.trim();
       cd.unidades_nomes = +cd.unidades_qtd >= 2 ? (cd.unidades_nomes || []).slice(0, Math.min(+cd.unidades_qtd, Cadastro.MAX_NOMES)) : [];
+      cd.unidades_cnpj = +cd.unidades_qtd >= 2 ? (cd.unidades_cnpj || []).slice(0, cd.unidades_nomes.length) : [];
       const b = $('#qOk'); b.disabled = true;
       try {
         await api('/api/empresa/cadastro', { method: 'POST', body: cd });
@@ -345,7 +355,7 @@ function cdDesenha() {
         b.disabled = false;
         // volta para o passo do campo com problema
         const passo = { nome: 'empresa', razao_social: 'empresa', porte: 'porte', cnpj: 'cnpj', responsavel: 'responsavel', responsavel_cargo: 'responsavel', telefone: 'responsavel',
-          cep: 'endereco', uf: 'endereco', cidade: 'endereco', segmento: 'negocio', funcionarios_qtd: 'tamanho', unidades_qtd: 'tamanho', unidades_nomes: 'unidades' }[err.campo];
+          cep: 'endereco', uf: 'endereco', cidade: 'endereco', segmento: 'negocio', funcionarios_qtd: 'tamanho', unidades_qtd: 'tamanho', unidades_nomes: 'unidades', unidades_cnpj: 'unidades' }[err.campo];
         if (passo) { quizDir = -1; cdI = CD_PASSOS.indexOf(passo); cdDesenha(); }
         $('#wzErro').textContent = err.message;
       }
@@ -712,7 +722,7 @@ function telaUnidades() {
   // uma lista só: as unidades desta empresa, as outras empresas e os botões de criar
   v.innerHTML = `<button class="voltar" data-ir="configuracoes">‹ Configurações</button><h1>Unidades e empresas</h1>
     <p class="sub">Cada unidade tem os próprios colaboradores e a própria escala. Toque para abrir.</p>
-    <ul class="menu un-lista">${mc ? '' : equipes.map(e => item(`data-un="${e.id}"`, esc(e.nome), `${esc(conta.empresa || 'Sua empresa')} · ${plural(+e.total || 0, 'colaborador', 'colaboradores')}${e.id === atual?.id ? ' · aberta agora' : ''}`, marca(e))).join('')}
+    <ul class="menu un-lista">${mc ? '' : equipes.map(e => item(`data-un="${e.id}"`, esc(e.nome), `${esc(conta.empresa || 'Sua empresa')}${e.cnpj ? ' · CNPJ ' + Cadastro.mascaraCnpj(e.cnpj) : ''} · ${plural(+e.total || 0, 'colaborador', 'colaboradores')}${e.id === atual?.id ? ' · aberta agora' : ''}`, marca(e))).join('')}
       ${outras.map(c => item(`data-conta="${c.id}"`, esc(c.id === eu.id && eu.contador && !eu.empresa ? 'Meu escritório' : c.empresa || 'Minha empresa'), `Outra empresa · ${PAPEL[c.papel]}`, `<span class="un-mini emp">${esc(iniciaisDe(c.empresa || 'E'))}</span>`)).join('')}
       ${!mc && ed ? item('data-ir="comecar/unidade"', 'Nova unidade', 'Outra loja ou filial desta empresa', '<span class="un-mini mais">+</span>') : ''}
       ${item('id="unOutra"', 'Cadastrar outra empresa', 'Outro CNPJ ou a empresa de um cliente', '<span class="un-mini mais">+</span>')}</ul>`;

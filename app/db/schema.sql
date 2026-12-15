@@ -231,6 +231,12 @@ alter table empresa_config add column if not exists funcionarios_qtd int;
 alter table empresa_config add column if not exists unidades_qtd int;
 -- nomes das unidades que a pessoa disse no cadastro (o quiz monta a escala de cada uma)
 alter table empresa_config add column if not exists unidades_nomes text[];
+-- CNPJ de cada unidade que tem o próprio (vazio = usa o da empresa)
+alter table empresa_config add column if not exists unidades_cnpj text[];
+alter table equipes add column if not exists cnpj text;
+-- folgas da semana separadas (ex.: terça e sexta) em vez de seguidas; a empresa escolhe no quiz ou em Funcionamento
+alter table equipes add column if not exists folgas_separadas boolean not null default false;
+alter table escalas add column if not exists folgas_separadas boolean;
 alter table empresa_config add column if not exists como_conheceu text;
 alter table empresa_config add column if not exists como_conheceu_outro text;
 alter table empresa_config add column if not exists cadastro_em timestamptz;

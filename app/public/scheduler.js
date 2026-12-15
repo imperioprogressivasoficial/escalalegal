@@ -257,7 +257,7 @@
   // horas por semana, na média do ciclo (h = horas por dia de trabalho)
   const mediaSemanal = (r, h) => { const c = CICLOS[r]; return c ? Math.round(c.trab / c.ciclo * 7 * (c.horasDia || h) * 10) / 10 : null; };
   const ehCiclo = r => !!CICLOS[r];
-  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], feriadosAbertos = [], anteriores, inicio, aPartirDe, semRodizio }) {
+  function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], feriadosAbertos = [], anteriores, inicio, aPartirDe, semRodizio, folgasSeparadas }) {
     const n = funcionarios.length;
     const plantao = funcionarios.map(f => ehCiclo(f.regime) ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
     const e12 = f => plantao[f] !== null;
@@ -356,7 +356,8 @@
           const folga = sobra(f, d);
           candidatos.push({ dias: [d], folga });
           const d2 = (d + 1) % 7;
-          if (falta >= 2 && d2 !== 0 && d2 !== trava && abertos[d2] && semana[f][d2] === 'T') {
+          // folgas separadas (escolha da empresa): não oferece o par de dias seguidos
+          if (!folgasSeparadas && falta >= 2 && d2 !== 0 && d2 !== trava && abertos[d2] && semana[f][d2] === 'T') {
             candidatos.push({ dias: [d, d2], folga: Math.min(folga, sobra(f, d2)) + 0.5 });
           }
         }
@@ -372,10 +373,13 @@
             && !(guardaDomingo && !c.dias.includes(6) && falta - c.dias.length < 1));
           if (cedo) cedo.dias.forEach(d => { folgaEm(f, d); falta--; });
         }
-        for (const c of candidatos) {
+        // folgas separadas: primeiro tenta dias que não encostam em outra folga da pessoa; se não der, aceita encostado
+        const encosta = d => (d > 0 && semana[f][d - 1] === 'F') || (d < 6 && semana[f][d + 1] === 'F');
+        for (const passo of folgasSeparadas ? [0, 1] : [1]) for (const c of candidatos) {
           if (falta <= 0) break;
           if (c.dias.length > falta) continue;
           if (c.dias.some(d => semana[f][d] !== 'T')) continue;
+          if (!passo && c.dias.some(encosta)) continue;
           c.dias.forEach(d => { folgaEm(f, d); falta--; });
         }
         if (precisaDomingo && pref.length && !pref.includes(6) && semana[f][6] === 'F') {

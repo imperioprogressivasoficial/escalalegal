@@ -1369,6 +1369,7 @@ table.tabela-escala.tab-mes{min-width:980px}
 .tab-mes th{white-space:nowrap}
 .tab-mes td.sem{background:transparent;color:#b7bec9}
 .tab-mes td.tot-folgas,.tab-mes th.tot-folgas{background:var(--sup2);font-weight:800;text-align:center}
+.tabela-escala td.tot-horas,.tabela-escala th.tot-horas{background:var(--sup2);font-weight:800;text-align:center;white-space:nowrap;min-width:56px}
 /* quadro do mês em blocos cheios: trabalho na cor da empresa (azul), folga em verde */
 .cores-mes .tab-mes tbody td.T,.cores-mes .tab-mes tbody td.F{padding:3px 2px}
 .cores-mes .tab-mes tbody td.T .cel-c,.cores-mes .tab-mes tbody td.F .cel-c{display:block;border-radius:5px;padding:4px 5px;font-size:.6875rem;line-height:1.2;font-weight:800;text-align:center;white-space:nowrap}
@@ -2322,6 +2323,31 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
   .guia{flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px}
   .guia .btn.btn{width:100%}
 }
+.fala-topo{display:flex;align-items:center;gap:14px}.fala-topo img{flex:none;width:64px;height:64px}.fala-topo h1{margin:0}
+.fala-dicas{margin:10px 0 14px;padding-left:20px;color:var(--cinza-tx,#5b6475);display:grid;gap:4px}
+.fala-mic{display:flex;align-items:center;gap:14px;width:100%;border:2px dashed var(--borda-campo);background:var(--sup2);border-radius:18px;padding:14px 16px;cursor:pointer;font-weight:800;font-size:1.05rem;color:var(--azul-tx);margin:6px 0 14px}
+.fala-bola{width:56px;height:56px;border-radius:50%;background:#1351b4;color:#fff;display:grid;place-items:center;flex:none}.fala-bola svg{width:28px;height:28px}
+.fala-mic.on{border-style:solid;border-color:#c62828;color:#c62828}.fala-mic.on .fala-bola{background:#c62828;animation:falaPulsa 1.2s ease-in-out infinite}
+@keyframes falaPulsa{50%{box-shadow:0 0 0 10px rgba(198,40,40,.15)}}
+@media(prefers-reduced-motion:reduce){.fala-mic.on .fala-bola{animation:none}}
+#falaTxt{width:100%;min-height:130px;font:inherit;font-size:1rem;padding:12px;border-radius:14px}
+.fala-rev{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}.fala-rev li{border:1px solid var(--linha);border-radius:14px;padding:10px 14px}.fala-rev small{display:block;color:var(--cinza-tx,#5b6475);margin-top:2px}
+.q-nt{display:grid;gap:10px;margin-top:6px}.q-nt-l{border:1px solid var(--linha);border-radius:14px;padding:10px 12px;display:grid;gap:8px}.q-nt-l .fg-dias{margin:0}
+.q-unids{display:grid;gap:12px;margin-top:6px}.q-unid{border:1px solid var(--linha);border-radius:16px;padding:14px 16px;display:grid;gap:4px}.q-unid>b{font-family:Archivo,sans-serif}.q-unid label{margin-top:6px}.q-unid small{font-weight:400;color:var(--cinza-tx,#5b6475)}
+/* onboarding no computador: cartão mais largo, listas em 2 colunas, botão fixo com fundo sólido, sem a bolinha de ajuda */
+@media(min-width:1024px){
+  body.modo-foco .sp-fab{display:none}
+  main.quiz-pg{padding-top:28px}
+  .quiz-wrap{grid-template-columns:minmax(0,820px)}
+  .quiz-wrap.com-resumo{grid-template-columns:minmax(0,820px) 320px}
+  .quiz-card{padding:34px 44px 0}.q-rodape{margin:10px -44px 0;padding:16px 44px 26px;position:sticky;background:var(--sup)!important;border-top:1px solid var(--linha)}
+  .quiz-oi .q-rodape{border-top:0}
+  .quiz-card h1{font-size:2.1rem}
+  .fn-lista,.q-nomes-fn,.q-reg{grid-template-columns:1fr 1fr;column-gap:12px}
+  .q-nomes-fn .jn-tit{grid-column:1/-1}
+  .q-unids{grid-template-columns:1fr 1fr}
+  .q-reg-l{flex-direction:column;align-items:stretch}.q-reg-l select{width:100%;max-width:100%}
+}
 </style>
 </head>
 <body>
@@ -2447,6 +2473,8 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
         <div class="un-logo-linha"><div class="un-logo" id="cfLogo" aria-hidden="true"></div><div class="un-logo-tx"><b>Logomarca da unidade</b><small>Sai no topo da escala desta unidade. PNG, JPG ou WebP.</small>
           <div class="un-logo-bts"><label class="btn-mini" for="cfLogoArq">Escolher imagem</label><input type="file" id="cfLogoArq" accept="image/png,image/jpeg,image/webp" hidden><button type="button" class="btn-mini perigo" id="cfLogoTira" hidden>Tirar</button></div><p class="erro" id="cfLogoErro"></p></div></div>
         <label for="cfNome">Nome da unidade</label><input id="cfNome">
+        <label for="cfCnpj">CNPJ desta unidade <small class="dica">(se for diferente do da empresa)</small></label><input id="cfCnpj" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Em branco = o mesmo da empresa">
+        <label for="cfFolgas">As 2 folgas da semana</label><select id="cfFolgas"><option value="juntas">Juntas, dias seguidos (ex.: segunda e terça)</option><option value="separadas">Separadas (ex.: terça e sexta)</option></select>
         <label for="cfSetor">Tipo de negócio</label><select id="cfSetor"></select>
         <div class="form-linha">
           <div><label for="cfAbre">Abre às</label><input id="cfAbre" type="time"></div>
@@ -2681,17 +2709,17 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 
 <script src="/rastreio.js" defer></script>
 <script src="/scheduler.js?v=51"></script>
-<script src="/cadastro.js?v=38"></script>
+<script src="/cadastro.js?v=39"></script>
 <script src="/ooxml.js?v=37"></script>
 <script src="/exportar.js?v=55"></script>
 <script src="/aula.js?v=39"></script>
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=2"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=121"></script>
+<script src="/inicio.js?v=122"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=101"></script>
+<script src="/app.js?v=102"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=2"></script>
 <script src="/teste.js?v=1"></script>

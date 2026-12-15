@@ -39,6 +39,8 @@ test('confere o cadastro: campos obrigatórios e CNPJ opcional só no MEI', () =
   assert.equal(C.confere({ ...completo, unidades_nomes: ['Loja Centro'] }).campo, 'unidades_nomes');
   assert.equal(C.confere({ ...completo, unidades_nomes: ['Loja Centro', ' loja centro '] }).campo, 'unidades_nomes');
   assert.deepEqual(C.confere({ ...completo, unidades_qtd: 1, unidades_nomes: [] }).dados.unidades_nomes, []);
+  assert.equal(C.confere({ ...completo, unidades_cnpj: ['11222333000181', '123'] }).campo, 'unidades_cnpj');
+  assert.deepEqual(C.confere({ ...completo, unidades_cnpj: ['', '11.222.333/0001-81'] }).dados.unidades_cnpj, ['', '11222333000181']);
   for (const campo of ['nome', 'razao_social', 'porte', 'responsavel', 'responsavel_cargo', 'telefone', 'cep', 'cidade', 'segmento', 'unidades_qtd', 'como_conheceu'])
     assert.equal(C.confere({ ...completo, [campo]: '' }).campo, campo, campo);
   // o total de funcionários vem do quiz da escala: no cadastro é opcional, mas se vier tem que fazer sentido

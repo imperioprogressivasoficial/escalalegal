@@ -66,6 +66,9 @@
       .filter(x => x && !vistos.has(x.toLowerCase()) && vistos.add(x.toLowerCase())).slice(0, MAX_NOMES);
   }
 
+  // CNPJ de cada unidade, na mesma ordem dos nomes ('' = usa o da empresa)
+  const cnpjsUnidades = lista => (Array.isArray(lista) ? lista : []).slice(0, MAX_NOMES).map(x => { const c = soCnpj(x); return c.length === 14 && cnpjValido(c) ? c : ''; });
+
   // confere o cadastro completo. Devolve { erro, campo } ou { dados } normalizados.
   function confere(b) {
     b = b || {};
@@ -77,7 +80,7 @@
       cep: soNum(b.cep).slice(0, 8), endereco: t(b.endereco, 160) || null, uf: t(b.uf, 2).toUpperCase(), cidade: t(b.cidade, 80),
       segmento: t(b.segmento, 20), funcionarios_qtd: +b.funcionarios_qtd ? Math.round(+b.funcionarios_qtd) : null, unidades_qtd: Math.round(+b.unidades_qtd),
       como_conheceu: ORIGENS[b.como_conheceu] ? b.como_conheceu : null, como_conheceu_outro: t(b.como_conheceu_outro, 80) || null,
-      unidades_nomes: nomesUnidades(b.unidades_nomes),
+      unidades_nomes: nomesUnidades(b.unidades_nomes), unidades_cnpj: cnpjsUnidades(b.unidades_cnpj),
     };
     if (d.sem_cnpj) d.cnpj = null;
     const falha = (campo, erro) => ({ campo, erro });
@@ -97,9 +100,10 @@
     if (d.funcionarios_qtd != null && !(d.funcionarios_qtd >= 1 && d.funcionarios_qtd <= 100000)) return falha('funcionarios_qtd', 'Quantos funcionários a empresa tem? Pelo menos 1.');
     if (!(d.unidades_qtd >= 1 && d.unidades_qtd <= 1000)) return falha('unidades_qtd', 'Quantas lojas ou unidades? Pelo menos 1.');
     if (d.unidades_qtd >= 2 && d.unidades_nomes.length < Math.min(d.unidades_qtd, MAX_NOMES)) return falha('unidades_nomes', 'Escreva o nome de cada loja ou unidade.');
+    if ((Array.isArray(b.unidades_cnpj) ? b.unidades_cnpj : []).some(x => soCnpj(x) && !cnpjValido(soCnpj(x)))) return falha('unidades_cnpj', 'O CNPJ de uma das unidades não confere. Veja se algum número ficou trocado.');
     if (!d.como_conheceu) return falha('como_conheceu', 'Conte como conheceu a Sua Escala 5x2.');
     return { dados: d };
   }
 
-  return { cnpjValido, mascaraCnpj, mascaraTel, mascaraCep, ufDoCep, soCnpj, soNum, confere, nomesUnidades, MAX_NOMES, PORTES, CARGOS, ORIGENS };
+  return { cnpjValido, mascaraCnpj, mascaraTel, mascaraCep, ufDoCep, soCnpj, soNum, confere, nomesUnidades, cnpjsUnidades, MAX_NOMES, PORTES, CARGOS, ORIGENS };
 });

@@ -534,9 +534,14 @@ function perguntas() {
   if (wz.fila && wz.totalUn - wz.fila.length > 0) q.push('oi');
   if (wz.soUnidade || !wz.temSegmento) q.push('negocio');
   if (wz.soUnidade || (!wz.fila && (conta.unidades_qtd || 1) > 1)) q.push('nome');
-  q.push('dias', 'feriados', 'funcoes', 'nomes');
+  // falar com a Escalinha (áudio ou texto) ou responder pergunta por pergunta; pela fala, as perguntas vêm preenchidas para conferir
+  q.push('como');
+  if (wz.como === 'audio') q.push('audio', 'revisao');
+  q.push('dias', 'feriados', 'jeito', 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
   q.push('regimes');
+  // dias certos de não trabalhar: só para quem está em 5x2 (plantão e fim de semana revezado já têm os dias definidos)
+  if (comPessoas().some(([x, fi2]) => Array.from({length: x.n}, (_, k) => wz.regimes?.[fi2 + ':' + k]).some(r => !Escala.ehCiclo(r) && r !== 'fds'))) q.push('naotrab');
   if (wz.ajustar) comPessoas().forEach(([, i]) => q.push('jornada:' + i, 'folgas:' + i));
   return q;
 }
@@ -550,6 +555,43 @@ function linhaFuncao(f, i) {
       <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="200" value="${f.n}" aria-label="Pessoas em ${r}">
       <button type="button" data-mais aria-label="Uma pessoa a mais em ${r}">+</button></div>
   </div>`;
+}
+
+// o que a Escalinha entendeu da fala vira as respostas do quiz (a pessoa confere na revisão ou pergunta por pergunta).
+// A fala descreve a escala de HOJE: horário que passa do limite da nova lei volta para a sugestão (8h por dia) e avisa.
+function aplicaFala(d) {
+  const u = wz.un; wz.fala = d; wz.falaAjustes = [];
+  if (d.abertos) {
+    u.abertos = d.abertos;
+    u.minimo = u.minimo.map((m, i) => u.abertos[i] ? (m || Math.max(...u.minimo, 1)) : 0);
+    u.criticas.forEach(c => c.minimo = c.minimo.map((m, i) => u.abertos[i] ? (m || Math.max(...c.minimo, 1)) : 0));
+  }
+  if (d.feriados) u.feriados = d.feriados;
+  if (d.folgas_separadas != null) u.folgas_separadas = d.folgas_separadas;
+  if (d.abre) u.abre = d.abre; if (d.fecha) u.fecha = d.fecha;
+  wz.funcoes.forEach(f => { f.n = 0; f.nomes = []; f.dias = 0; });
+  wz.regimes = {}; wz.naoTrab = {}; wz.ajustar = false;
+  (d.funcoes || []).forEach(df => {
+    const chave = n => semAcentoWz(rotuloFuncao(n));
+    let i = wz.funcoes.findIndex(x => chave(x.nome) === chave(df.nome) || semAcentoWz(x.nome) === semAcentoWz(df.nome));
+    if (i < 0) { wz.funcoes.push({nome: df.nome, n: 0, critica: false}); i = wz.funcoes.length - 1; guardaFuncaoCriada(df.nome); }
+    const f = wz.funcoes[i];
+    f.n = Math.min(200, df.pessoas.length); f.nomes = df.pessoas.map(p => p.nome || '');
+    sugereFuncao(f);
+    if (df.entrada && df.saida) {
+      const antes = {entrada: f.entrada, saida: f.saida, intervalo: f.intervalo};
+      Object.assign(f, {entrada: df.entrada, saida: df.saida, intervalo: df.intervalo ?? 60});
+      if (jornadaDe(f).bloqueia.length) {
+        Object.assign(f, antes);
+        wz.falaAjustes.push(`${rotuloFuncao(f.nome)}: hoje ${df.entrada}–${df.saida} passa do limite da nova lei. Na escala nova fica ${f.entrada}–${f.saida} (8h por dia, 5 dias). Dá para mudar em Colaboradores.`);
+      }
+    }
+    f.minMudou = false; f.minimo = minimoSugerido(f);
+    df.pessoas.forEach((p, k) => {
+      if (p.regime) wz.regimes[i + ':' + k] = p.regime;
+      if (p.nao_trabalha?.length && !Escala.ehCiclo(p.regime)) wz.naoTrab[i + ':' + k] = p.nao_trabalha.filter(x => u.abertos[x]).slice(0, 2);
+    });
+  });
 }
 
 // ---- jornada: horas dentro da lei ----
@@ -606,7 +648,7 @@ function wizResumo() {
   const extra = fs.length ? `<ul class="qr-funcs">${fs.map(f => `<li><b>${esc(f.nome)}</b><span>${plural(f.n, 'pessoa', 'pessoas')}${f.dias ? ` · ${f.dias} dias · ${Escala.hm(jornadaDe(f).dia / 60)}` : ''}</span></li>`).join('')}</ul>
     <p class="qr-nota">Cada um com 2 folgas por semana, dentro da nova lei.</p>` : '';
   return resumoLinhas('Sua escala', [
-    ['Negócio', wz.setor ? SEG_CURTO[wz.setor] : ''], ['Unidade', wz.nomeUn], ['Abre', wz.i > perguntas().indexOf('dias') ? dias : ''],
+    ['Negócio', wz.setor ? SEG_CURTO[wz.setor] : ''], ['Unidade', wz.nomeUn], ['Abre', (wz.i > perguntas().indexOf('dias') || wz.fala?.abertos) ? dias : ''],
     ['Equipe', n ? plural(n, 'pessoa', 'pessoas') : ''],
   ], extra);
 }
@@ -661,6 +703,52 @@ function wizDesenha() {
     const abre = feriadoAbreWz();
     corpo = `<h1>Nos <mark>feriados</mark>, ${local} abre?</h1><p class="sub">Natal, Ano Novo, Carnaval... Dá para mudar um feriado de cada vez depois, em Configurações.</p>
       <div class="q-ops">${opcao('data-fer', 'abre', 'Abre nos feriados', 'Quem trabalha recebe em dobro ou ganha outra folga', abre)}${opcao('data-fer', 'fecha', 'Fecha nos feriados', 'Todo mundo folga, fora as 2 folgas da semana', !abre)}</div>`;
+  } else if (id === 'como') {
+    etapa = 'Como prefere';
+    corpo = `<h1>Como você quer <mark>contar</mark> como é a equipe hoje?</h1><p class="sub">Do jeito que é agora, mesmo que seja 6x1. A gente transforma na escala 5x2 da nova lei.</p>
+      <div class="q-ops">${opcao('data-como', 'audio', 'Falar com a Escalinha', 'Você conta em um áudio e ela preenche tudo. Depois é só conferir.', wz.como === 'audio')}${opcao('data-como', 'manual', 'Responder pergunta por pergunta', 'Uma pergunta por tela, com toques. Uns 2 minutos.', wz.como === 'manual')}</div>`;
+  } else if (id === 'audio') {
+    etapa = 'Escalinha';
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    corpo = `<div class="fala-topo"><img src="/img/mascote.svg?v=20261115b" alt="" width="64" height="64"><h1>Me conta como a equipe <mark>trabalha hoje</mark>${wz.fila ? ` na ${esc(wz.nomeUn)}` : ''}.</h1></div>
+      <p class="sub">Fale do seu jeito. Por exemplo: <i>"Abre de segunda a sábado, das 8 às 18. Tenho 3 caixas, a Ana, o João e a Bia, e 2 repositores, o Carlos e o Davi. A Ana folga sempre na quarta. Fecha nos feriados."</i></p>
+      <ul class="fala-dicas"><li>Que dias abre e o horário</li><li>Quantas pessoas em cada função e o nome delas</li><li>Quem folga em dia certo, quem faz plantão 12x36</li><li>Se abre nos feriados</li></ul>
+      ${SR ? `<button type="button" class="fala-mic" id="falaMic" aria-pressed="false"><span class="fala-bola" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span id="falaMicTxt">Tocar para falar</span></button>`
+        : '<p class="nota info">Este navegador não grava aqui. Escreva abaixo ou use o microfone do teclado do celular.</p>'}
+      <label for="falaTxt">${SR ? 'O que a Escalinha ouviu (dá para corrigir)' : 'Conte aqui'}</label>
+      <textarea id="falaTxt" rows="6" maxlength="6000" placeholder="Abre de segunda a sábado, das 8 às 18. Tenho 3 caixas...">${esc(wz.falaTexto || '')}</textarea>`;
+    botao = 'Montar com a Escalinha';
+  } else if (id === 'revisao') {
+    etapa = 'Escalinha';
+    const d = wz.fala || {}, pad = u.abertos.join('');
+    const diasTxt = DIAS_OP.find(o => o[0] === pad)?.[1] || DIAS.filter((_, i) => u.abertos[i]).join(', ');
+    const linhas = comPessoas().map(([x, fi2]) => `<li><b>${esc(x.nome)}</b> · ${plural(x.n, 'pessoa', 'pessoas')}${x.dias ? ` · ${x.entrada}–${x.saida}` : ''}
+      <small>${Array.from({length: x.n}, (_, k) => { const nm = (x.nomes?.[k] || '').trim() || `${rotuloFuncao(x.nome)} ${k + 1}`, ch = fi2 + ':' + k, r = wz.regimes?.[ch], nt = wz.naoTrab?.[ch] || [];
+        return esc(nm) + (Escala.ehCiclo(r) ? ` (${Escala.CICLOS[r].curto})` : '') + (nt.length ? ` (não trabalha ${nt.map(i => DIAS[i]).join(' e ')})` : ''); }).join(', ')}</small></li>`).join('');
+    corpo = `<div class="fala-topo"><img src="/img/mascote.svg?v=20261115b" alt="" width="64" height="64"><h1>Entendi assim. <mark>Confere?</mark></h1></div>
+      ${d.resumo ? `<p class="sub">${esc(d.resumo)}</p>` : ''}
+      <ul class="fala-rev"><li><b>Abre</b> · ${esc(diasTxt)}</li><li><b>Feriados</b> · ${feriadoAbreWz() ? 'abre' : 'fecha'}</li><li><b>Folgas da semana</b> · ${u.folgas_separadas ? 'separadas' : 'juntas'}</li>${linhas}</ul>
+      ${(wz.falaAjustes || []).map(t => `<div class="nota info">${esc(t)}</div>`).join('')}
+      ${(d.duvidas || []).length ? `<div class="nota"><b>Ficou em dúvida:</b> ${esc(d.duvidas.join(' · '))}. Confira pergunta por pergunta.</div>` : ''}
+      <p class="dica">A escala nova sai em 5x2, com 2 folgas por semana e o domingo em rodízio, dentro da nova lei. Quem tem dia certo de folga continua com ele.</p>
+      <p class="q-cancelar"><button type="button" class="link" id="falaConferir">Conferir pergunta por pergunta</button> · <button type="button" class="link" id="falaDeNovo">Falar de novo</button></p>`;
+    botao = 'Gerar a escala nova';
+    desl = !totalWz();
+  } else if (id === 'jeito') {
+    etapa = 'Folgas';
+    const sep = !!u.folgas_separadas;
+    corpo = `<h1>As 2 folgas da semana ficam <mark>juntas</mark> ou <mark>separadas</mark>?</h1><p class="sub">Vale para todos${wz.fila ? ` da unidade ${esc(wz.nomeUn)}` : ''}. Dá para mudar depois em Configurações → Funcionamento.</p>
+      <div class="q-ops">${opcao('data-jeito', 'juntas', 'Juntas, em dias seguidos', 'Ex.: segunda e terça. Descansa 2 dias de uma vez.', !sep)}${opcao('data-jeito', 'separadas', 'Separadas', 'Ex.: terça e sexta. Nunca duas folgas coladas, quando der.', sep)}</div>`;
+  } else if (id === 'naotrab') {
+    etapa = 'Folgas';
+    const ps = comPessoas().flatMap(([x, fi2]) => Array.from({length: x.n}, (_, k) => ({x, ch: fi2 + ':' + k, nm: (x.nomes?.[k] || '').trim() || `${rotuloFuncao(x.nome)} ${k + 1}`})))
+      .filter(p => !Escala.ehCiclo(wz.regimes?.[p.ch]) && wz.regimes?.[p.ch] !== 'fds');
+    wz.naoTrab ||= {};
+    corpo = `<h1>Alguém <mark>não trabalha</mark> em algum dia certo?</h1><p class="sub">Ex.: a Maria nunca trabalha na quarta. Marque até 2 dias por pessoa. Quem não tem dia certo, deixe em branco e o app faz o rodízio.</p>
+      ${ps.length ? `<div class="q-nt">${ps.map(p => `<div class="q-nt-l"><b>${esc(p.nm)}</b><div class="fg-dias">${DIAS.map((d, i) => `<button type="button" data-nt="${p.ch}" data-d="${i}" class="${(wz.naoTrab[p.ch] || []).includes(i) ? 'on' : ''}" aria-pressed="${(wz.naoTrab[p.ch] || []).includes(i)}" ${u.abertos[i] ? '' : 'disabled'}>${d}</button>`).join('')}</div></div>`).join('')}</div>`
+        : '<p class="dica">Todos estão em plantão ou fim de semana revezado: os dias deles já estão definidos.</p>'}
+      <p class="dica">A lei do domingo continua valendo: se precisar, o app troca um desses dias pelo domingo de folga e avisa.</p>`;
+    botao = ultima ? 'Gerar escala' : 'Continuar';
   } else if (id === 'funcoes') {
     etapa = 'Colaboradores';
     corpo = `<h1>Quais <mark>funções</mark> existem${wz.fila ? ` na unidade ${esc(wz.nomeUn)}` : ''} e quantos colaboradores em cada?</h1><p class="sub">Inclua todos os turnos. Função que não tem aqui, deixe em 0. Os nomes você coloca na próxima tela.</p>
@@ -759,6 +847,53 @@ function wizDesenha() {
     if (!v) return erro('Dê um nome. Ex.: Loja Centro.');
     wz.nomeUn = v; prox();
   });
+  if (id === 'como') {
+    escolheESegue($$('[data-como]'), b => { wz.como = b.dataset.como; }, prox);
+    ok(() => wz.como ? prox() : erro('Escolha um jeito.'));
+  }
+  if (id === 'audio') {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, txt = $('#falaTxt'), mic = $('#falaMic');
+    let rec = null, gravando = false, base = '';
+    const para = () => { gravando = false; try { rec?.stop(); } catch {} if (mic) { mic.classList.remove('on'); mic.setAttribute('aria-pressed', 'false'); $('#falaMicTxt').textContent = 'Tocar para falar'; } };
+    if (mic) mic.onclick = () => {
+      if (gravando) return para();
+      rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
+      base = txt.value.trim() ? txt.value.trim() + ' ' : '';
+      rec.onresult = ev => { let fim = '', meio = ''; for (const r of ev.results) (r.isFinal ? (fim += r[0].transcript + ' ') : (meio += r[0].transcript)); txt.value = (base + fim + meio).replace(/\s+/g, ' ').trimStart(); wz.falaTexto = txt.value; };
+      rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { erro('Libere o microfone para o app ou escreva abaixo.'); para(); } };
+      // o Chrome para sozinho depois de um silêncio: continua gravando até a pessoa tocar de novo
+      rec.onend = () => { if (gravando) { base = txt.value.trim() ? txt.value.trim() + ' ' : ''; try { rec.start(); } catch { para(); } } };
+      try { rec.start(); gravando = true; mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); $('#falaMicTxt').textContent = 'Ouvindo… toque para parar'; erro(''); } catch { erro('Não deu para usar o microfone. Escreva abaixo.'); }
+    };
+    txt.oninput = () => { wz.falaTexto = txt.value; };
+    ok(async () => {
+      para(); wz.falaTexto = txt.value.trim();
+      if (wz.falaTexto.length < 15) return erro('Conte um pouco mais: que dias abre, quantas pessoas em cada função e as folgas de hoje.');
+      const b = $('#qOk'); b.disabled = true; b.firstChild.textContent = 'A Escalinha está montando…';
+      try {
+        const d = await api('/api/onboarding/fala', {method: 'POST', body: {texto: wz.falaTexto, setor: wz.setor || conta.segmento || 'outro', unidade: wz.nomeUn, funcoes: wz.funcoes.map(f => f.nome)}});
+        aplicaFala(d); prox();
+      } catch (err) { b.disabled = false; b.firstChild.textContent = 'Montar com a Escalinha'; erro(err.message); }
+    });
+  }
+  if (id === 'revisao') {
+    $('#falaConferir').onclick = () => { quizDir = 1; wz.i++; wizDesenha(); };
+    $('#falaDeNovo').onclick = () => { quizDir = -1; wz.i--; wizDesenha(); };
+    ok(() => { if (!totalWz()) return erro('A Escalinha não achou ninguém da equipe. Fale de novo ou confira pergunta por pergunta.'); comPessoas().forEach(([x]) => sugereFuncao(x)); wizGerar(); });
+  }
+  if (id === 'jeito') {
+    escolheESegue($$('[data-jeito]'), b => { u.folgas_separadas = b.dataset.jeito === 'separadas'; }, prox);
+    ok(prox);
+  }
+  if (id === 'naotrab') {
+    $$('[data-nt]').forEach(b => b.onclick = () => {
+      const ch = b.dataset.nt, d = +b.dataset.d, l = (wz.naoTrab[ch] ||= []), k = l.indexOf(d);
+      if (k >= 0) l.splice(k, 1); else { if (l.length >= 2) l.shift(); l.push(d); }
+      l.sort((a, c) => a - c);
+      $$(`[data-nt="${ch}"]`).forEach(x => { const on = l.includes(+x.dataset.d); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    });
+    ok(() => prox());
+  }
   if (id === 'feriados') {
     escolheESegue($$('[data-fer]'), b => { u.feriados = b.dataset.fer; }, prox);
     ok(() => { u.feriados ||= feriadoAbreWz() ? 'abre' : 'fecha'; prox(); });
@@ -939,9 +1074,11 @@ function dadosDoQuiz() {
   };
   const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({sem_feriado: !!wz.semFeriado?.[fiDe(f) + ':' + i], nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
     entrada: f.entrada, saida: f.saida, intervalo_min: f.intervalo,
-    folga_fixa: f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : [], ...regDe(f, i)}))).slice(0, 200);
+    folga_fixa: wz.naoTrab?.[fiDe(f) + ':' + i]?.length ? wz.naoTrab[fiDe(f) + ':' + i].slice(0, 2) : f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : [], ...regDe(f, i)}))).slice(0, 200);
   const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? minF.get(f) : 0)})) : [];
-  return {setores, unidade: {...u, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
+  // CNPJ próprio da unidade, informado no cadastro junto com o nome
+  const iUn = (conta.unidades_nomes || []).findIndex(n => semAcentoWz(n) === semAcentoWz(wz.nomeUn)), cnpjUn = iUn >= 0 ? (conta.unidades_cnpj || [])[iUn] || null : null;
+  return {setores, unidade: {...u, cnpj: cnpjUn, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
     abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
 }
 async function wizGerar() {
@@ -1208,11 +1345,28 @@ async function telaEscala() {
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
 // no celular a célula mostra o código curto (T, F, AT...) e a legenda aparece embaixo
 const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>T trabalha</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
+// horas trabalhadas: horas de um dia de trabalho da pessoa (entrada e saída do cadastro menos o intervalo;
+// plantão pelas horas do plantão; senão as horas do setor ou da unidade) e o total de dias T vezes isso
+function horasDiaPessoa(f) {
+  const c = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
+  if (c.entrada && c.saida) {
+    const m = s => { const [h, mi] = String(s).split(':').map(Number); return h * 60 + (mi || 0); };
+    let t = m(c.saida) - m(c.entrada); if (t <= 0) t += 1440;
+    t -= c.intervalo_min == null ? (t > 360 ? 60 : 0) : +c.intervalo_min;
+    if (t > 0) return t / 60;
+  }
+  const ciclo = Escala.CICLOS[c.regime];
+  if (ciclo?.horasDia) return ciclo.horasDia;
+  const st = typeof setoresU !== 'undefined' ? setoresU.find(s => s.id === c.setor_id) : null;
+  return +st?.horas_dia || +atual?.horas_dia || 8;
+}
+const horasTrab = (f, linha) => (linha || []).filter(c => c === 'T').length * horasDiaPessoa(f);
+const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
-    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}</tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? CURTO[c] || '' : '–'}</span></td>`).join('')}</tr>`).join('')}
-    <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}</tr>
+    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? CURTO[c] || '' : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l))}</b></td></tr>`).join('')}
+    <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
 }
 // Mês: o mês com mais dias no período de 4 semanas a partir da semana aberta.
@@ -1251,15 +1405,15 @@ function htmlQuadroMes(q, soCobertura) {
   const diaSem = data => DIA_LONGO[(new Date(data + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
   const conf = soCobertura ? conferenciaMes(q, null, true) : null;
   return `<div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas"><table class="tabela-escala tab-mes">
-    <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.feriado ? `<i class="fer-ico" aria-hidden="true">${icoFer(d.feriado)}</i>` : ''}${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th></tr></thead>
+    <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.feriado ? `<i class="fer-ico" aria-hidden="true">${icoFer(d.feriado)}</i>` : ''}${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th><th class="tot-horas">Horas</th></tr></thead>
     <tbody>${q.funcs.map((f, fi) => `<tr><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}</span></td>${q.linhas[fi].map((c, i) => {
       const fc = q.dias[i]?.feriado ? ' fer-col' : '';
       if (c === null) return `<td class="sem${fc}">–</td>`;
       if (c === 'X') return `<td class="fc${fc}">–</td>`;
       return `<td class="${COD[c] ? 'A' : c}${fc}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(mesSigla ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
-    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td></tr>`).join('')}</tbody>
+    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td><td class="tot-horas" title="Horas trabalhadas no mês"><b>${fmtH(horasTrab(f, q.linhas[fi]))}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? `<td${d.feriado ? ' class="fer-col"' : ''}>–</td>` : d.ferFechado ? '<td class="fer-col" title="Feriado: unidade fechada">–</td>'
-      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : d.feriado ? 'fer-col' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td></tr></tfoot></table></div>
+      : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : d.feriado ? 'fer-col' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td><td></td></tr></tfoot></table></div>
     ${conf ? `<p class="conf-mes ${conf.ok ? 'ok' : 'ruim'}">${conf.ok ? '✓ Tudo certo na cobertura' : esc(conf.problemas.slice(0, 3).join(' · ')) + (conf.problemas.length > 3 ? ` e mais ${conf.problemas.length - 3}` : '')}</p>` : ''}`;
 }
 async function desenhaMes() {
@@ -1353,7 +1507,7 @@ function desenhaSemana() {
       if (!naVisao(f)) return '';
       const dias = sem[fi], folgas = dias.map((c, d) => c === 'F' && e.abertos[d] ? DIA_LONGO[d].toLowerCase() : null).filter(Boolean);
       const fora = [...new Set(dias.map(c => COD[c]).filter(Boolean))];
-      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'}</span></div>
+      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'} · ${fmtH(horasTrab(f, dias))} na semana</span></div>
         <div class="sem">${dias.map((c, d) => `<span class="c-${e.abertos[d] && c !== 'P' ? c : '0'}">${DIAS[d].slice(0, 3)}<br>${!e.abertos[d] || c === 'P' ? '–' : c === 'T' ? 'trab.' : c === 'F' ? 'folga' : CURTO[c]}</span>`).join('')}</div></li>`;
     }).join('')}</ul>`;
   } else {
@@ -1901,7 +2055,7 @@ function telaPessoas() {
   const fs = funcoesDaUnidade();
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasDiaPessoa(f) * (f.dias_semana || 5)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -2099,7 +2253,9 @@ function desenhaConfig() {
     feriados_config: {abre: [...(fc.abre || [])], fecha: [...(fc.fecha || [])], removidos: [...(fc.removidos || [])], extras: (fc.extras || []).map(x => ({...x})), ...(fc.padrao && {padrao: fc.padrao})}};
   ferMes = hojeIso().slice(0, 7);
   $('#cfSetor').innerHTML = SEG_ORDEM.map(k => `<option value="${k}">${esc(seg(k).nome)}</option>`).join('');
-  $('#cfNome').value = atual.nome; $('#cfSetor').value = atual.setor; $('#cfHoras').value = +atual.horas_dia || 8;
+  $('#cfNome').value = atual.nome; $('#cfCnpj').value = atual.cnpj ? Cadastro.mascaraCnpj(atual.cnpj) : '';
+  $('#cfCnpj').oninput = e => { e.target.value = Cadastro.mascaraCnpj(e.target.value); };
+  $('#cfFolgas').value = atual.folgas_separadas ? 'separadas' : 'juntas'; $('#cfSetor').value = atual.setor; $('#cfHoras').value = +atual.horas_dia || 8;
   $('#cfAbre').value = atual.abre || seg(atual.setor).abre; $('#cfFecha').value = atual.fecha || seg(atual.setor).fecha;
   diasConfig();
 }
@@ -2158,7 +2314,7 @@ $('#btnSalvarCfg').onclick = async () => {
   if (atual.publicada && Math.abs((+$('#cfHoras').value || 8) - (+atual.horas_dia || 8)) > 0.01 && !await avisoArt468()) return;
   if ($('#folha').open) fechaFolha();
   try {
-    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
+    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
     await carregaEquipes(); atual = equipes.find(x => x.id === e.id) || atual; pintaTopo(); semana = null;
     toast('Salvo. A escala das próximas semanas se ajusta sozinha.'); ir('escala');
   } catch (err) { toast(err.message); }
@@ -2706,7 +2862,7 @@ function htmlSemanaAgenda(e, sem) {
 // Mês › Por colaborador: o calendário do mês de cada pessoa, com as folgas marcadas
 function htmlMesPessoas(q) {
   const pad = (new Date(q.dias[0].data + 'T12:00:00').getDay() + 6) % 7;
-  return `<div class="mp-grade">${q.funcs.map((f, fi) => `<div class="cartao mp"><div class="mp-top">${avc(f.nome)}<b>${esc(f.nome)}</b><span>${plural(q.folgas[fi], 'folga', 'folgas')}</span></div>
+  return `<div class="mp-grade">${q.funcs.map((f, fi) => `<div class="cartao mp"><div class="mp-top">${avc(f.nome)}<b>${esc(f.nome)}</b><span>${plural(q.folgas[fi], 'folga', 'folgas')} · ${fmtH(horasTrab(f, q.linhas[fi]))}</span></div>
     <div class="mp-cal">${DIAS.map(d => `<small>${d.slice(0, 1)}</small>`).join('')}${'<i></i>'.repeat(pad)}${q.linhas[fi].map((c, k) => `<i class="mc-${c === null ? 'n' : c === 'X' ? 'x' : COD[c] ? 'A' : c}${q.dias[k].data === hojeIso() ? ' hoje' : ''}" title="${esc(br(q.dias[k].data) + ': ' + (c === null ? 'sem escala' : c === 'X' ? 'fechado' : situacao(c)))}">${Number(q.dias[k].data.slice(8))}</i>`).join('')}</div></div>`).join('')}</div>
     <p class="legenda"><span><i class="mc-T"></i>Trabalha</span><span><i class="mc-F"></i>Folga</span><span><i class="mc-A"></i>Ausência</span><span><i class="mc-x"></i>Fechado</span></p>`;
 }
