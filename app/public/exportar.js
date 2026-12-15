@@ -684,7 +684,7 @@ async function agendaDoMes(f, ano, mes) {
     const fer = d.feriado || null;
     let tipo, rot, sub = '';
     if (c === null || c === undefined) { tipo = 'nada'; rot = ''; }
-    else if (c === 'T') { tipo = 'T'; rot = 'Trabalha'; sub = f.horario || ''; }
+    else if (c === 'T') { tipo = 'T'; rot = 'Trabalha'; sub = f.horarios?.[(new Date(d.data + 'T12:00:00').getDay() + 6) % 7] || (f.hora_base !== undefined ? f.hora_base : f.horario) || ''; }
     else if (c === 'F') { tipo = 'F'; rot = 'Folga'; }
     else if (c === 'X' || c === 'P') { tipo = 'X'; rot = fer ? 'Feriado' : 'Fechado'; }
     else { tipo = 'A'; rot = COD[c] || c; }
@@ -695,7 +695,7 @@ const resumoAgenda = ds => ({ trab: ds.filter(d => d.tipo === 'T').length, folga
 function textoAgenda(f, ano, mes, ds) {
   const r = resumoAgenda(ds), folgas = ds.filter(d => d.tipo === 'F').map(d => d.data.slice(8, 10) + '/' + d.data.slice(5, 7));
   const linhas = [`Olá, ${nomeCurto(f.nome)}! Segue sua agenda de ${MES_NOME[mes - 1]}${conta?.empresa ? ' na ' + conta.empresa : ''}${atual ? ' (' + atual.nome + ')' : ''}.`, '',
-    `Trabalha ${r.trab} ${r.trab === 1 ? 'dia' : 'dias'}${f.horario ? ', das ' + f.horario.replace('–', ' às ') : ''}.`,
+    `Trabalha ${r.trab} ${r.trab === 1 ? 'dia' : 'dias'}${(b => b ? ', das ' + b.replace('–', ' às ') : '')(f.hora_base !== undefined ? f.hora_base : f.horario)}${Object.entries(f.horarios || {}).map(([d, t]) => `; ${['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'][d]}, das ${t.replace('–', ' às ')}`).join('')}.`,
     folgas.length ? `*Folgas:* ${folgas.join(', ')}` : 'Sem folga registrada neste mês.'];
   const aus = ds.filter(d => d.tipo === 'A'); if (aus.length) linhas.push(`*${aus[0].rot}:* ${aus.map(d => d.data.slice(8, 10) + '/' + d.data.slice(5, 7)).join(', ')}`);
   const fer = ds.filter(d => d.fer); if (fer.length) linhas.push(`Feriados: ${fer.map(d => `${d.data.slice(8, 10)}/${d.data.slice(5, 7)} ${d.fer}`).join(', ')}`);

@@ -117,18 +117,25 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     return { ...escala, dados };
   }
   // "08:00–14:00" quando a pessoa tem entrada e saída no cadastro (meio período, turno)
-  const horarioDe = f => f && f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null;
+  // dias com horário diferente (ex.: sábado 08:00–12:00) entram depois: "08:00–17:00 · Sáb 08:00–12:00"
+  const DIA_CURTO = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  const horariosDe = f => { const h = f?.horarios_dia || {}, o = {};
+    for (let d = 0; d < 7; d++) { const x = h[d]; if (x && x.entrada && x.saida) o[d] = `${x.entrada}–${x.saida}`; }
+    return Object.keys(o).length ? o : null; };
+  const horarioDe = f => { if (!f) return null; const base = f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, h = horariosDe(f);
+    const extra = h ? Object.entries(h).map(([d, t]) => `${DIA_CURTO[d]} ${t}`).join(' · ') : '';
+    return [base, extra].filter(Boolean).join(' · ') || null; };
   async function escalasComOcorrencias(escalas) {
     if (!escalas.length) return escalas;
     const ids = [...new Set(escalas.flatMap(e => e.funcionarios.map(f => f.id)))];
     const de = escalas.reduce((a, e) => (e.inicio < a ? e.inicio : a), escalas[0].inicio);
     const ate = escalas.reduce((a, e) => { const f = somaDias(e.inicio, e.semanas * 7 - 1); return f > a ? f : a; }, de);
     const [mapa, { rows: hs }] = await Promise.all([ocorrenciasDe(ids, de, ate).then(mapaOcorrencias),
-      q('select id, nome, cargo, entrada, saida, regime from funcionarios where id = any($1)', [ids])]);
+      q('select id, nome, cargo, entrada, saida, horarios_dia, regime from funcionarios where id = any($1)', [ids])]);
     // nome e cargo de hoje: trocar "Caixa 1" pelo nome da pessoa vale também na escala já salva
     const vivo = new Map(hs.map(h => [h.id, h]));
     return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => { const v = vivo.get(f.id);
-      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2' }), horario: horarioDe(v) }; }) }; });
+      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2' }), horario: horarioDe(v), horarios: horariosDe(v), hora_base: v?.entrada && v?.saida ? `${v.entrada}–${v.saida}` : null }; }) }; });
   }
 
   // ---------- conta: empresas que a pessoa acessa ----------
@@ -240,6 +247,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     matricula: limpa(f.matricula, 30) || null, admissao: dataValida(f.admissao), telefone: limpa(f.telefone, 20).replace(/\D/g, '') || null,
     cpf: cpfLimpo(f.cpf), salario_mensal: salarioNum(f.salario_mensal),
     sexo: sexoValido(f.sexo), entrada: horaFunc(f.entrada), saida: horaFunc(f.saida),
+    horarios_dia: (() => { const o = {}; const h = f.horarios_dia && typeof f.horarios_dia === 'object' ? f.horarios_dia : {};
+      for (let d = 0; d < 7; d++) { const x = h[d]; const e = horaFunc(x?.entrada), s = horaFunc(x?.saida); if (e && s) o[d] = { entrada: e, saida: s }; }
+      return Object.keys(o).length ? o : null; })(),
     intervalo_min: f.intervalo_min == null || f.intervalo_min === '' ? null : Math.max(0, Math.min(240, Math.round(+f.intervalo_min) || 0)),
     regime: ehCiclo(f.regime) ? f.regime : '5x2', plantao_inicio: ehCiclo(f.regime) ? dataValida(f.plantao_inicio) || hojeBR() : null,
     fds_alterna: !ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1 || f.fds_alterna === '0' || f.fds_alterna === '1') ? +f.fds_alterna : null,
@@ -310,12 +320,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       cpf=case when $23 then $24 else f.cpf end, salario_mensal=case when $25 then $26::numeric else f.salario_mensal end,
       fds_alterna=case when $27 then $28::smallint when $14 and $15 <> '5x2' then null else f.fds_alterna end,
       por_ultimo=case when $29 then $30 else f.por_ultimo end,
-      sem_feriado=case when $31 then $32 else f.sem_feriado end
+      sem_feriado=case when $31 then $32 else f.sem_feriado end,
+      horarios_dia=case when $33 then $34::jsonb else f.horarios_dia end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
       'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
-      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo, 'sem_feriado' in b, !!b.sem_feriado]);
+      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo, 'sem_feriado' in b, !!b.sem_feriado, 'horarios_dia' in b, f.horarios_dia ? JSON.stringify(f.horarios_dia) : null]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     // folga fixa nova é a decisão mais recente do dono: as trocas à mão dessa pessoa nas semanas que vêm saem,
     // senão o refazer reaplica a troca antiga (ex.: domingo de trabalho) por cima da folga fixa nova
@@ -601,7 +612,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       values ($1,$2,$3,$4,$5,$6,$7) returning *`, [fr[0].id, tipo, inicio, fim, horas, limpa(b.obs, 300) || null, req.u.id]);
     // folga de compensação: desconta do banco as horas dos dias de folga (jornada do cadastro; sem horário, as horas/dia da unidade)
     if (tipo === 'folga_extra' && b.compensa_banco) {
-      const hd = await horasDoDia(fr[0].id), dias = diasEntre(inicio, fim) + 1, desconto = -Math.round(hd * dias * 100) / 100;
+      const dias = diasEntre(inicio, fim) + 1;
+      let soma = 0; for (let i = 0; i < dias; i++) soma += await horasDoDia(fr[0].id, somaDias(inicio, i));
+      const desconto = -Math.round(soma * 100) / 100;
       await q(`insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por, vinculo) values ($1,'banco_horas',$2,$2,$3,$4,$5,$6)`,
         [fr[0].id, inicio, desconto, `Folga de compensação (${dias} ${dias === 1 ? 'dia' : 'dias'})`, req.u.id, rows[0].id]);
       rows[0].desconto_banco = desconto;
@@ -672,14 +685,17 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
 
   // ---------- banco de horas ----------
   // horas de um dia de trabalho da pessoa: entrada/saída menos o almoço; sem horário, as horas/dia da unidade (padrão 8)
-  async function horasDoDia(fid) {
-    const { rows } = await q(`select f.entrada, f.saida, f.intervalo_min, e.horas_dia from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1`, [fid]);
+  async function horasDoDia(fid, data) {
+    const { rows } = await q(`select f.entrada, f.saida, f.horarios_dia, f.intervalo_min, e.horas_dia from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1`, [fid]);
     const r = rows[0] || {};
     const min = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
-    const ent = min(r.entrada), sai = min(r.saida);
+    // dia com horário diferente (ex.: sábado mais curto)
+    const dd = data ? r.horarios_dia?.[(new Date(data + 'T12:00:00Z').getUTCDay() + 6) % 7] : null;
+    const ent = min(dd?.entrada || r.entrada), sai = min(dd?.saida || r.saida);
     if (ent != null && sai != null) {
       let tot = sai - ent; if (tot <= 0) tot += 24 * 60;
-      tot -= +r.intervalo_min || 0;
+      // dia curto com horário próprio (ex.: sábado 08:00–12:00): até 4h sem intervalo, até 6h 15 min (CLT, art. 71)
+      tot -= dd && tot <= 360 ? Math.min(+r.intervalo_min || 0, tot > 240 ? 15 : 0) : +r.intervalo_min || 0;
       if (tot > 0 && tot <= 16 * 60) return Math.round(tot / 60 * 100) / 100;
     }
     return +r.horas_dia > 0 ? +r.horas_dia : 8;
@@ -1336,7 +1352,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // cada pessoa leva a "versao" (resumo dos dias dela): mudou um dia, muda a versão e a ciência pede nova confirmação
   async function escalaDaEquipe(e) {
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
-    const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
+    const { rows: fs } = await q('select id, nome, cargo, entrada, saida, horarios_dia from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = ctxDaUnidade(await ctxDe(e.usuario_id), e);
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
@@ -1344,7 +1360,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const ds = dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; });
       // a versão só olha de hoje em diante: o dia que passou não pede nova ciência
       const futuro = dias.map((d, i) => d.data >= hoje && ds[i] ? d.data + ds[i] : '').filter(Boolean).join(',');
-      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), dias: ds,
+      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), horarios: horariosDe(f), hora_base: f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, dias: ds,
         versao: futuro ? crypto.createHash('sha1').update(futuro).digest('base64url').slice(0, 16) : '' };
     });
     return { empresa: e.empresa, equipe: e.nome, hoje, dias, pessoas };

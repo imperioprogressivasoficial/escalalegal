@@ -349,6 +349,8 @@ alter table funcionarios add column if not exists plantao_inicio date;
 alter table funcionarios add column if not exists fds_alterna smallint;
 -- true = não trabalha nos feriados em que a unidade abre (folga no feriado, fora as 2 da semana)
 alter table funcionarios add column if not exists sem_feriado boolean not null default false;
+-- horário diferente em algum dia da semana (ex.: sábado sai mais cedo): {"5": {"entrada": "08:00", "saida": "12:00"}}, 0 = segunda
+alter table funcionarios add column if not exists horarios_dia jsonb;
 -- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros
 alter table funcionarios add column if not exists por_ultimo boolean not null default false;
 

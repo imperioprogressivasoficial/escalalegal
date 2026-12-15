@@ -26,6 +26,7 @@ const II_TEXTO = {
   prazo: 'Tempo para compensar as horas do banco: 6 meses com acordo individual por escrito, 12 meses só com acordo ou convenção coletiva (CLT, art. 59). Hora não compensada no prazo é paga como hora extra.',
   feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
   descontar: 'Marcado: vira FB (folga banco) e as horas do dia saem do banco de horas. Desmarcado: fica FX (folga extra), uma folga a mais sem desconto.',
+  horaDif: 'Para quem entra ou sai em outro horário em algum dia, como o sábado que fecha mais cedo. A escala, as horas da semana, o PDF e o link do colaborador mostram o horário certo de cada dia. Nos outros dias vale a entrada e a saída de cima.',
   jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. Plantão (12x36, 12x60, 24x48, 24x72, 24x96): um plantão e depois os dias de descanso. Ciclos (2x2, 3x3, 4x2, 6x2, 5x1): dias seguidos de trabalho e de folga, contados do primeiro dia. Quem faz plantão de 12 horas precisa estar numa jornada de plantão; na 5x2 a escala acusa fora da lei.',
   folgaFixa: 'O dia que a pessoa sempre folga, se vocês combinaram. O app monta a outra folga em volta. Mudar aqui refaz a escala a partir da semana que vem.',
   ultimo: 'Coloca a pessoa no fim da lista da escala, por exemplo o gerente.',
@@ -635,7 +636,7 @@ const fmtMin = m => m < 60 ? `${m} minutos` : Escala.hm(m / 60);
 const limiteWz = () => Escala.limiteSemanal(soma(hojeIso(), 60));
 function jornadaDe(f) {
   let bruto = minDe(f.saida) - minDe(f.entrada); if (bruto <= 0) bruto += 1440;
-  const dia = Math.max(0, bruto - f.intervalo), semana = dia * f.dias / 60, lim = limiteWz();
+  const dia = Math.max(0, bruto - f.intervalo), semana = f.semanaMin != null ? f.semanaMin / 60 : dia * f.dias / 60, lim = limiteWz();
   const bloqueia = [], avisa = [];
   if (semana > lim) bloqueia.push(`Passa de ${lim}h por semana. Diminua ${fmtMin(Math.ceil((semana - lim) * 60 / f.dias / 5) * 5)} por dia${f.dias > 1 ? ' ou tire um dia' : ''}.`);
   if (dia > 600) bloqueia.push('Passa de 10h por dia, o máximo mesmo com hora extra (CLT, art. 59).');
@@ -1454,12 +1455,24 @@ async function telaEscala() {
 const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>8h horas de trabalho no dia</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
 // horas trabalhadas: horas de um dia de trabalho da pessoa (entrada e saída do cadastro menos o intervalo;
 // plantão pelas horas do plantão; senão as horas do setor ou da unidade) e o total de dias T vezes isso
-function horasDiaPessoa(f) {
+// dia com horário diferente no cadastro (ex.: sábado sai mais cedo): {entrada, saida} daquele dia
+function horaDoDia(f, d) {
   const c = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
+  const x = d == null ? null : c.horarios_dia?.[d];
+  if (x?.entrada && x?.saida) return x;
+  const t = d == null ? null : f?.horarios?.[d];
+  if (t && t.includes('–')) { const [entrada, saida] = t.split('–'); return {entrada, saida}; }
+  return null;
+}
+function horasDiaPessoa(f, d) {
+  const c0 = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
+  const hd = horaDoDia(f, d), c = {...c0, ...(hd || {})};
   if (c.entrada && c.saida) {
     const m = s => { const [h, mi] = String(s).split(':').map(Number); return h * 60 + (mi || 0); };
     let t = m(c.saida) - m(c.entrada); if (t <= 0) t += 1440;
-    t -= c.intervalo_min == null ? (t > 360 ? 60 : 0) : +c.intervalo_min;
+    const intv = c.intervalo_min == null ? (t > 360 ? 60 : 0) : +c.intervalo_min;
+    // dia curto com horário próprio: até 4h sem intervalo, até 6h 15 min (CLT, art. 71)
+    t -= hd && t <= 360 ? Math.min(intv, t > 240 ? 15 : 0) : intv;
     if (t > 0) return t / 60;
   }
   const ciclo = Escala.CICLOS[c.regime];
@@ -1468,21 +1481,27 @@ function horasDiaPessoa(f) {
   return +st?.horas_dia || +atual?.horas_dia || 8;
 }
 // entrada e saída do dia: do cadastro da pessoa; sem cadastro, da abertura da unidade + horas do dia + intervalo
-function horarioPessoa(f) {
+function horarioPessoa(f, d) {
+  const hd = horaDoDia(f, d);
+  if (hd) return [String(hd.entrada).slice(0, 5), String(hd.saida).slice(0, 5)];
   const c = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
   if (c.entrada && c.saida) return [String(c.entrada).slice(0, 5), String(c.saida).slice(0, 5)];
-  if (f?.horario && f.horario.includes('–')) return f.horario.split('–');
+  const base = f?.hora_base || f?.horario;
+  if (base && /^\d\d:\d\d–\d\d:\d\d$/.test(base)) return base.split('–');
   if ((Escala.CICLOS[c.regime]?.horasDia || 0) >= 24) return null;
-  const ini = minDe(String(atual?.abre || '08:00').slice(0, 5)), h = horasDiaPessoa(f);
+  const ini = minDe(String(atual?.abre || '08:00').slice(0, 5)), h = horasDiaPessoa(f, d);
   if (!Number.isFinite(ini) || !h) return null;
   return [horaDe(ini), horaDe(ini + Math.round(h * 60) + (h > 6 ? 60 : h > 4 ? 15 : 0))];
 }
-const horasTrab = (f, linha) => (linha || []).filter(c => c === 'T').length * horasDiaPessoa(f);
+const diaSemDe = data => (new Date(data + 'T12:00:00').getDay() + 6) % 7;
+// horário de um dia só quando a pessoa tem horário no cadastro (sem cadastro não inventa na lista do dia)
+const horarioDe1 = (f, d) => horaDoDia(f, d) || (funcs.find(x => x.id === f?.id) || f)?.entrada ? horarioPessoa(f, d) : null;
+const horasTrab = (f, linha, datas) => (linha || []).reduce((t, c, i) => c === 'T' ? t + horasDiaPessoa(f, Array.isArray(datas) ? (datas[i] ? diaSemDe(datas[i]) : null) : i % 7) : t, 0);
 const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f])) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f]))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l))}</b></td></tr>`).join('')}
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d)) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
 }
@@ -1528,7 +1547,7 @@ function htmlQuadroMes(q, soCobertura) {
       if (c === null) return `<td class="sem${fc}">–</td>`;
       if (c === 'X') return `<td class="fc${fc}">–</td>`;
       return `<td class="${COD[c] ? 'A' : c}${fc}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(mesSigla ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
-    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td><td class="tot-horas" title="Horas trabalhadas no mês"><b>${fmtH(horasTrab(f, q.linhas[fi]))}</b></td></tr>`).join('')}</tbody>
+    }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td><td class="tot-horas" title="Horas trabalhadas no mês"><b>${fmtH(horasTrab(f, q.linhas[fi], q.dias.map(x => x.data)))}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? `<td${d.feriado ? ' class="fer-col"' : ''}>–</td>` : d.ferFechado ? '<td class="fer-col" title="Feriado: unidade fechada">–</td>'
       : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : d.feriado ? 'fer-col' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td><td></td></tr></tfoot></table></div>
     ${conf ? `<p class="conf-mes ${conf.ok ? 'ok' : 'ruim'}">${conf.ok ? '✓ Tudo certo na cobertura' : esc(conf.problemas.slice(0, 3).join(' · ')) + (conf.problemas.length > 3 ? ` e mais ${conf.problemas.length - 3}` : '')}</p>` : ''}`;
@@ -1625,7 +1644,7 @@ function desenhaSemana() {
       const dias = sem[fi], folgas = dias.map((c, d) => c === 'F' && e.abertos[d] ? DIA_LONGO[d].toLowerCase() : null).filter(Boolean);
       const fora = [...new Set(dias.map(c => COD[c]).filter(Boolean))];
       return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'} · ${fmtH(horasTrab(f, dias))} na semana</span></div>
-        <div class="sem sem-h">${dias.map((c, d) => { const fe = !e.abertos[d] || c === 'P'; return `<span class="c-${fe ? '0' : c}"><em>${DIAS[d].slice(0, 3)} <small>${dm(soma(semData, d))}</small></em>${fe ? '<b>–</b><i>fechado</i>' : c === 'T' ? `<b>${fmtH(horasDiaPessoa(f))}</b><i>de trabalho</i>${(hp => hp ? `<i class="sem-hr">${hp[0]}<br>${hp[1]}</i>` : '')(horarioPessoa(f))}` : c === 'F' ? '<b>Folga</b>' : `<b>${esc(CURTO[c] || '')}</b><i>${esc(COD[c] || '')}</i>`}</span>`; }).join('')}</div></li>`;
+        <div class="sem sem-h">${dias.map((c, d) => { const fe = !e.abertos[d] || c === 'P'; return `<span class="c-${fe ? '0' : c}"><em>${DIAS[d].slice(0, 3)} <small>${dm(soma(semData, d))}</small></em>${fe ? '<b>–</b><i>fechado</i>' : c === 'T' ? `<b>${fmtH(horasDiaPessoa(f, d))}</b><i>de trabalho</i>${(hp => hp ? `<i class="sem-hr">${hp[0]}<br>${hp[1]}</i>` : '')(horarioPessoa(f, d))}` : c === 'F' ? '<b>Folga</b>' : `<b>${esc(CURTO[c] || '')}</b><i>${esc(COD[c] || '')}</i>`}</span>`; }).join('')}</div></li>`;
     }).join('')}</ul>`;
   } else {
     const d = diaSel, data = soma(semData, d), fer = Escala.feriado(data, ctxU());
@@ -1633,7 +1652,7 @@ function desenhaSemana() {
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');
-      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? e.funcionarios[o.f]?.horario : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
+      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? (hp => hp ? hp.join('–') : '')(horarioDe1(e.funcionarios[o.f], d)) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
       corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T.length >= minV[d] ? 'ok' : 'baixo'}">${T.length} trabalhando · mínimo ${minV[d]}</span></div>
         ${fer ? (ferF(d) ? `<div class="nota info" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade fecha e todos folgam. Para abrir, marque em Funcionamento.</div>`
           : `<div class="nota" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade abre: quem trabalha hoje recebe em dobro ou ganha outra folga (Lei 605/49).</div>`) : ''}
@@ -2204,6 +2223,9 @@ function folhaFunc(f) {
       <p class="dica" style="margin-top:4px" id="efCicloDica"></p><p class="dica" id="efPlantaoPar" style="margin-top:4px"></p></div>
     <div class="lado"><div><label for="efEnt">Entrada</label><input id="efEnt" type="time" value="${esc(f.entrada || '')}"></div><div><label for="efSai">Saída</label><input id="efSai" type="time" value="${esc(f.saida || '')}"></div></div>
     <label for="efAlm">Almoço (intervalo)</label><select id="efAlm">${opcoesAlmoco(f.intervalo_min)}</select>
+    <div id="efDifBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias com horário diferente ${ii('horaDif')}</label>
+      <p class="dica" style="margin:2px 0 6px">Ex.: no sábado sai às 12:00. Toque no dia.</p>
+      <div class="dias-chip" id="efDif"></div><div id="efDifHoras"></div></div>
     <p class="dica" id="efJornada" style="margin-top:4px" aria-live="polite"></p>
     <div id="efFixaBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram) ${ii('folgaFixa')}</label><div class="dias-chip" id="efFixa"></div></div>
     ${atual.abertos[5] && atual.abertos[6] ? (() => { const sg = segundaDe(hojeIso()), at = f.fds_alterna === 0 || f.fds_alterna === 1 ? Escala.folgaFdsNa(f.fds_alterna, sg) : null;
@@ -2226,6 +2248,15 @@ function folhaFunc(f) {
     <button class="btn cheio" id="efSalvar">Salvar</button>
     <button class="btn cheio perigo" id="efTirar" style="margin-top:8px">Tirar ${esc(nomeCurto(f.nome))} da equipe</button>`);
   const pref = [...(f.folga_pref || [])];
+  // dias com horário diferente: {d: {entrada, saida}}
+  const difs = JSON.parse(JSON.stringify(f.horarios_dia || {}));
+  const pintaDif = () => {
+    $('#efDif').innerHTML = DIAS.map((d, i) => `<button type="button" data-d="${i}" class="${difs[i] ? 'on' : ''}" ${atual.abertos[i] ? '' : 'disabled title="A unidade fecha neste dia"'}>${d}</button>`).join('');
+    $('#efDifHoras').innerHTML = Object.keys(difs).sort().map(d => `<div class="dif-lin"><b>${DIA_LONGO[d]}</b><div class="lado"><div><label for="efDE${d}">Entrada</label><input id="efDE${d}" type="time" value="${esc(difs[d].entrada || '')}"></div>
+      <div><label for="efDS${d}">Saída</label><input id="efDS${d}" type="time" value="${esc(difs[d].saida || '')}"></div></div></div>`).join('');
+    $$('#efDif button').forEach(b => b.onclick = () => { const d = +b.dataset.d; if (difs[d]) delete difs[d]; else difs[d] = {entrada: $('#efEnt').value || atual.abre || '08:00', saida: $('#efSai').value || atual.fecha || '17:00'}; pintaDif(); contaJornada(); });
+    Object.keys(difs).forEach(d => { $('#efDE' + d).oninput = () => { difs[d].entrada = $('#efDE' + d).value; contaJornada(); }; $('#efDS' + d).oninput = () => { difs[d].saida = $('#efDS' + d).value; contaJornada(); }; });
+  };
   const chips = () => {
     // B5: dia em que a unidade fecha não pode ser folga fixa nem preferida — a pessoa já folga ali
     const btn = (d, i, on) => `<button type="button" data-d="${i}" class="${on ? 'on' : ''}" ${atual.abertos[i] ? '' : 'disabled title="A unidade fecha neste dia"'}>${d}</button>`;
@@ -2244,11 +2275,19 @@ function folhaFunc(f) {
   const contaJornada = () => {
     const ent = $('#efEnt').value, sai = $('#efSai').value, alm = $('#efAlm').value;
     if (!ent || !sai || Escala.ehCiclo($('#efRegime').value)) { $('#efJornada').innerHTML = ''; return; }
-    const j = jornadaDe({entrada: ent, saida: sai, intervalo: alm ? +alm : 0, dias: f.dias_semana || 5});
-    const msgs = [...j.bloqueia, ...j.avisa];
-    $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia · ${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
+    // com dias de horário diferente, a semana conta os dias mais longos que a pessoa pode trabalhar (o pior caso)
+    const intv = alm ? +alm : 0, nDias = +$('#efDias')?.value || f.dias_semana || 5;
+    // dia curto (até 6h, ex.: sábado 08:00–12:00) não tem o almoço de 1h: até 4h sem intervalo, de 4h a 6h 15 min (CLT, art. 71)
+    const minDoDia = (e2, s2) => { let b = minDe(s2) - minDe(e2); if (b <= 0) b += 1440; return Math.max(0, b - (b <= 360 ? Math.min(intv, b > 240 ? 15 : 0) : intv)); };
+    const base = minDoDia(ent, sai), ok = Object.entries(difs).filter(([, x]) => x.entrada && x.saida);
+    const porDia = DIAS.map((_, d) => !atual.abertos[d] ? null : difs[d]?.entrada && difs[d]?.saida ? minDoDia(difs[d].entrada, difs[d].saida) : base).filter(x => x != null).sort((a, b) => b - a);
+    const j = jornadaDe({entrada: ent, saida: sai, intervalo: intv, dias: nDias, ...(ok.length && {semanaMin: porDia.slice(0, nDias).reduce((a, b) => a + b, 0)})});
+    const longo = ok.filter(([, x]) => minDoDia(x.entrada, x.saida) > 600).map(([d]) => DIA_LONGO[d]);
+    const msgs = [...j.bloqueia, ...(longo.length ? [`${longo.join(' e ')}: passa de 10h no dia (CLT, art. 59).`] : []), ...j.avisa];
+    const extra = ok.map(([d, x]) => `${DIAS[d]} ${Escala.hm(minDoDia(x.entrada, x.saida) / 60)}`).join(' · ');
+    $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia${extra ? ' · ' + esc(extra) : ''} · ${ok.length ? 'até ' : ''}${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length || longo.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
   };
-  ['#efEnt', '#efSai', '#efAlm'].forEach(k => { $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); contaJornada();
+  ['#efEnt', '#efSai', '#efAlm', '#efDias'].forEach(k => { if (!$(k)) return; $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); pintaDif(); contaJornada();
   const dicaCiclo = () => { const r = $('#efRegime').value, c = Escala.CICLOS[r]; $('#efPlantaoRot').textContent = Escala.ehPlantao(r) ? 'Dia de um plantão' : 'Primeiro dia de trabalho do ciclo';
     if (!c) { $('#efCicloDica').textContent = ''; return; }
     const med = Escala.mediaSemanal(r, +atual?.horas_dia || 8), lim = Escala.limiteSemanal(hojeIso());
@@ -2256,7 +2295,7 @@ function folhaFunc(f) {
       : `${c.nome}, contado dessa data. Precisa estar no acordo ou na convenção coletiva da categoria.`)
       + ` Dá ${Escala.hm(med)} por semana na média${med > lim + 1e-9 ? `, acima de ${lim}h: só vale se a convenção coletiva autorizar. Confirme com o contador.` : '.'}`; };
   dicaCiclo();
-  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
+  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efDifBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const ciclo = Escala.ehCiclo(regime);
@@ -2264,9 +2303,10 @@ function folhaFunc(f) {
       folga_pref: ciclo ? [] : pref, dias_semana: ciclo ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
       sem_feriado: !$('#efFeriado').checked,
       ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
-      por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value};
+      por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value,
+      horarios_dia: ciclo ? null : Object.fromEntries(Object.entries(difs).filter(([, x]) => x.entrada && x.saida))};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
-    const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
+    const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || JSON.stringify(f.horarios_dia || {}) !== JSON.stringify(body.horarios_dia || {}) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
       || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana
       || (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;
@@ -2864,13 +2904,15 @@ let agFiltro = new Set(); // funções escondidas na legenda
 const AG_COR = [['#1351b4', '#e8f0fb'], ['#168821', '#e3f5e1'], ['#8a6400', '#fff5c2'], ['#4b2a9a', '#ece7fb'], ['#0b7a8a', '#dff4f6'], ['#c2571a', '#fde9dc'], ['#566173', '#eef1f5']];
 const minDia = t => { if (!t) return null; const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-function turnoDe(fid) {
-  const f = funcs.find(x => x.id === fid) || {}, fn = (atual.funcoes || []).find(x => x.nome === f.cargo) || {};
-  let ini = minDia(f.entrada || fn.entrada || atual.abre) ?? 480, fim = minDia(f.saida || fn.saida);
+function turnoDe(fid, d) {
+  const f = funcs.find(x => x.id === fid) || {}, fn = (atual.funcoes || []).find(x => x.nome === f.cargo) || {}, hd = horaDoDia(f, d) || {};
+  let ini = minDia(hd.entrada || f.entrada || fn.entrada || atual.abre) ?? 480, fim = minDia(hd.saida || f.saida || fn.saida);
   const intervalo = +(f.intervalo_min ?? fn.intervalo ?? 60) || 0;
   if (fim == null) fim = ini + Math.round((+atual.horas_dia || 8) * 60) + intervalo;
   if (fim <= ini) fim += 1440;
-  return { ini, fim: Math.min(fim, ini + 16 * 60), intervalo };
+  // dia curto com horário próprio: até 4h sem intervalo, até 6h 15 min
+  const iv = hd.entrada && fim - ini <= 360 ? Math.min(intervalo, fim - ini > 240 ? 15 : 0) : intervalo;
+  return { ini, fim: Math.min(fim, ini + 16 * 60), intervalo: iv };
 }
 function htmlAgenda(e, sem) {
   const hoje = hojeIso(), funcoes = [...new Set(e.funcionarios.map(f => f.cargo || 'Equipe'))];
@@ -2887,7 +2929,7 @@ function htmlAgenda(e, sem) {
     const cab = `<div class="ag-cab ${data === hoje ? 'hoje' : ''}"><small>${d}</small><b>${Number(data.slice(8))}</b>${fer ? `<em title="${esc(fer)}">feriado</em>` : ''}</div>`;
     if (!e.abertos[k]) return { cab, dia: '<p class="ag-folgas">Fechado</p>', blocos: '<div class="ag-fechado">Fechado</div>' };
     const folgas = turnos.filter(t => sem[t.i][k] === 'F').map(t => esc(t.nome));
-    const doDia = turnos.filter(t => sem[t.i][k] === 'T' || COD[sem[t.i][k]]).sort((a, b) => a.ini - b.ini || a.fim - b.fim);
+    const doDia = turnos.map(t => ({...t, ...turnoDe(t.id, k)})).filter(t => sem[t.i][k] === 'T' || COD[sem[t.i][k]]).sort((a, b) => a.ini - b.ini || a.fim - b.fim);
     // turnos que se sobrepõem ficam lado a lado (como na agenda do Google)
     let grupo = [], fimGrupo = -1;
     const fecha = () => { const n = Math.max(...grupo.map(t => t.lane)) + 1; grupo.forEach(t => t.n = n); grupo = []; };
@@ -2974,12 +3016,12 @@ function htmlDiaPessoas(e, sem, d, minV) {
   const ordem = {T: 0, F: 1}, T = vis.filter(o => sem[o.i][d] === 'T').length;
   vis.sort((a, b) => (ordem[sem[a.i][d]] ?? 2) - (ordem[sem[b.i][d]] ?? 2));
   return `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T >= minV[d] ? 'ok' : 'baixo'}">${T} trabalhando · mínimo ${minV[d]}</span></div>
-    <ul class="vp-lista">${vis.map(({f, i}) => { const c = sem[i][d], t = turnoDe(f.id); return `<li><button type="button" data-f="${i}">${avc(f.nome)}<span class="vp-nome"><b>${esc(f.nome)}</b><small>${esc(cargoVisivel(f) || '')}</small></span>
+    <ul class="vp-lista">${vis.map(({f, i}) => { const c = sem[i][d], t = turnoDe(f.id, d); return `<li><button type="button" data-f="${i}">${avc(f.nome)}<span class="vp-nome"><b>${esc(f.nome)}</b><small>${esc(cargoVisivel(f) || '')}</small></span>
       <span class="vp-st st-${COD[c] ? 'A' : c}">${esc(situacao(c))}</span><span class="vp-h">${c === 'T' ? `${hhmm(t.ini % 1440)}–${hhmm(t.fim % 1440)}` : ''}</span></button></li>`; }).join('')}</ul>`;
 }
 // Dia › Agenda: a linha do tempo do dia, uma barra por pessoa (como uma agenda deitada)
 function htmlDiaAgenda(e, sem, d) {
-  const data = soma(semData, d), vis = e.funcionarios.map((f, i) => ({f, i, ...turnoDe(f.id)})).filter(o => naVisao(o.f));
+  const data = soma(semData, d), vis = e.funcionarios.map((f, i) => ({f, i, ...turnoDe(f.id, d)})).filter(o => naVisao(o.f));
   const trab = vis.filter(o => sem[o.i][d] === 'T' || COD[sem[o.i][d]]).sort((a, b) => a.ini - b.ini || a.f.nome.localeCompare(b.f.nome));
   const folgam = vis.filter(o => sem[o.i][d] === 'F');
   const h0 = Math.floor(Math.min(...trab.map(t => t.ini), minDia(atual.abre) ?? 480) / 60) * 60, h1 = Math.ceil(Math.max(...trab.map(t => t.fim), h0 + 8 * 60) / 60) * 60;
@@ -2999,7 +3041,7 @@ function htmlSemanaAgenda(e, sem) {
     const data = soma(semData, d), fer = Escala.feriado(data, ctxU());
     const cab = `<div class="ags-cab"><small>${dn}</small><b>${Number(data.slice(8))}</b></div>`;
     if (!e.abertos[d]) return `<div class="ags-col fechado${data === hoje ? ' hoje' : ''}" role="listitem">${cab}<p class="ags-vazio">Fechado</p></div>`;
-    const t = vis.filter(o => sem[o.i][d] === 'T').sort((a, b) => a.ini - b.ini || a.f.nome.localeCompare(b.f.nome));
+    const t = vis.filter(o => sem[o.i][d] === 'T').map(o => ({...o, ...turnoDe(o.f.id, d)})).sort((a, b) => a.ini - b.ini || a.f.nome.localeCompare(b.f.nome));
     const f = vis.filter(o => sem[o.i][d] === 'F'), a = vis.filter(o => COD[sem[o.i][d]]);
     return `<div class="ags-col${data === hoje ? ' hoje' : ''}" role="listitem">${cab}${fer ? `<p class="ags-fer">${icoFer(fer)}<span>${esc(fer)}</span></p>` : ''}
       <div class="ags-trab">${t.map(o => `<button type="button" class="ags-p" data-ag="${o.i}:${d}">${avc(o.f.nome, 'pq')}<span><b>${esc(nomeCurto(o.f.nome))}</b><small>${hhmm(o.ini % 1440)}–${hhmm(o.fim % 1440)}</small></span></button>`).join('') || '<p class="ags-vazio">Ninguém trabalha</p>'}</div>
@@ -3009,7 +3051,7 @@ function htmlSemanaAgenda(e, sem) {
 // Mês › Por colaborador: o calendário do mês de cada pessoa, com as folgas marcadas
 function htmlMesPessoas(q) {
   const pad = (new Date(q.dias[0].data + 'T12:00:00').getDay() + 6) % 7;
-  return `<div class="mp-grade">${q.funcs.map((f, fi) => `<div class="cartao mp"><div class="mp-top">${avc(f.nome)}<b>${esc(f.nome)}</b><span>${plural(q.folgas[fi], 'folga', 'folgas')} · ${fmtH(horasTrab(f, q.linhas[fi]))}</span></div>
+  return `<div class="mp-grade">${q.funcs.map((f, fi) => `<div class="cartao mp"><div class="mp-top">${avc(f.nome)}<b>${esc(f.nome)}</b><span>${plural(q.folgas[fi], 'folga', 'folgas')} · ${fmtH(horasTrab(f, q.linhas[fi], q.dias.map(x => x.data)))}</span></div>
     <div class="mp-cal">${DIAS.map(d => `<small>${d.slice(0, 1)}</small>`).join('')}${'<i></i>'.repeat(pad)}${q.linhas[fi].map((c, k) => `<i class="mc-${c === null ? 'n' : c === 'X' ? 'x' : COD[c] ? 'A' : c}${q.dias[k].data === hojeIso() ? ' hoje' : ''}" title="${esc(br(q.dias[k].data) + ': ' + (c === null ? 'sem escala' : c === 'X' ? 'fechado' : situacao(c)))}">${Number(q.dias[k].data.slice(8))}</i>`).join('')}</div></div>`).join('')}</div>
     <p class="legenda"><span><i class="mc-T"></i>Trabalha</span><span><i class="mc-F"></i>Folga</span><span><i class="mc-A"></i>Ausência</span><span><i class="mc-x"></i>Fechado</span></p>`;
 }
