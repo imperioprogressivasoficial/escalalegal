@@ -1512,7 +1512,7 @@ function gradeSemana(w0, comToque = true) {
   // feriado ou dia em que a unidade fechou só naquela data também conta como fechado
   const w = {...w0, abertos: DIAS.map((_, i) => !!w0.abertos[i] && !Escala.feriadoFechado(soma(w0.inicio, i), ctxU()))};
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
-    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); const ed = comToque && podeEditar(); return `<th class="${f ? 'fer' : ''}${ed ? ' cab-dia' : ''}"${f ? ` title="Feriado: ${esc(f)}"` : ''}${ed ? ` data-dia-un="${data}" data-aberto="${w.abertos[i] ? 1 : 0}" role="button" tabindex="0"` : ''}>${d}<small>${dm(data)}${f ? ' · ' + esc(f) : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small>${ed ? `<span class="cab-acao">${w.abertos[i] ? 'Fechar dia' : 'Abrir dia'}</span>` : ''}</th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
+    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); const ed = comToque && podeEditar(); return `<th class="${f ? 'fer' : ''}${ed ? ' cab-dia' : ''}"${f ? ` title="Feriado: ${esc(f)}"` : ''}${ed ? ` data-dia-un="${data}" data-aberto="${w.abertos[i] ? 1 : 0}" role="button" tabindex="0"` : ''}>${d}<small>${dm(data)}${f ? ' · ' + esc(f) : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small>${ed ? cadeadoDia(w.abertos[i], f) : ''}</th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
     <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr${w.funcionarios[f].oculto ? ' class="oculto-lin"' : ''}><td><span class="nm-olho">${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}${olho(w.funcionarios[f])}</span></td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
@@ -3137,6 +3137,15 @@ document.addEventListener('click', async ev => {
     toast(oc ? `${nomeCurto(nome)} não aparece mais na escala enviada. Continua trabalhando normalmente.` : `${nomeCurto(nome)} volta a aparecer na escala enviada.`);
   } catch (err) { toast(err.message); }
 });
+// cadeado no cabeçalho do dia: aberto (cinza) = a unidade abre, fechado (vermelho) = fechada no dia.
+// Feriado com a unidade aberta ganha o cadeado em amarelo e "Fechar?", para lembrar que dá para fechar.
+const CAD_ABERTO = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>';
+const CAD_FECHADO = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
+function cadeadoDia(aberto, fer) {
+  const cls = aberto ? (fer ? 'cad-dia sugere' : 'cad-dia') : 'cad-dia fechado';
+  const txt = aberto ? (fer ? 'Fechar?' : '') : 'Fechada';
+  return `<span class="${cls}" title="${aberto ? 'Fechar a unidade neste dia' : 'Unidade fechada neste dia. Toque para abrir'}"><svg viewBox="0 0 24 24" aria-hidden="true">${aberto ? CAD_ABERTO : CAD_FECHADO}</svg>${txt ? `<b>${txt}</b>` : ''}<i class="sr">${aberto ? 'Fechar a unidade neste dia' : 'Abrir a unidade neste dia'}</i></span>`;
+}
 // fechar ou abrir a unidade num dia só: toque no cabeçalho do dia (Semana)
 function folhaDiaUnidade(data, aberto) {
   const f = Escala.feriado(data, ctxU()), nomeDia = `${dataLonga(data)}${f ? ' · ' + f : ''}`;

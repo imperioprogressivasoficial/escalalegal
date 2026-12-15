@@ -2433,8 +2433,13 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
 /* Escalinha: conversa estilo chat */
 body.pg-escalinha #principal{max-width:1180px}
 .tabela-escala th.cab-dia{cursor:pointer}.tabela-escala th.cab-dia:hover{background:#eef3fb}
-.cab-acao{display:block;margin-top:3px;font-size:.68rem;font-weight:600;color:#1351b4;text-decoration:underline;text-underline-offset:2px}
-@media print{.cab-acao{display:none}}
+.cad-dia{display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 6px;border-radius:99px;color:#8a94a6;border:1px solid transparent;font-size:.66rem;line-height:1}
+.cad-dia svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cad-dia .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tabela-escala th.cab-dia:hover .cad-dia{color:#1351b4;border-color:#cdd6e4;background:#fff}
+.cad-dia.fechado{color:#b42318;background:#fdecea;border-color:#f5c2bd}
+.cad-dia.sugere{color:#7a5a00;background:#fff4c2;border-color:#f3d36b}
+@media print{.cad-dia{display:none}}
 .eshc-wrap{position:relative;display:grid;grid-template-columns:250px minmax(0,1fr);gap:0;height:calc(100dvh - 130px);min-height:420px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;overflow:hidden}
 .eshc-lado{display:flex;flex-direction:column;background:#f4f7fb;border-right:1px solid #e3e8f0;min-height:0}
 .eshc-nova{display:flex;align-items:center;gap:8px;margin:12px;padding:10px 12px;border:1px solid #cdd6e4;border-radius:10px;background:#fff;color:#1351b4;font:inherit;font-weight:600;cursor:pointer}
@@ -2877,7 +2882,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 <script src="/inicio.js?v=126"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=121"></script>
+<script src="/app.js?v=122"></script>
 <script src="/escalinha.js?v=3"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=2"></script>
