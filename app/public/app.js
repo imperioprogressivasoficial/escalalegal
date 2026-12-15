@@ -2567,7 +2567,11 @@ function feriadosConfig() {
     ${lista.some(f => f.abre && !f.removido) ? '<div class="nota" style="margin-top:8px">Quem trabalha no feriado recebe em dobro ou ganha outra folga (Lei 605/49).</div>' : ''}
     <details class="fer-add"><summary class="link">Adicionar outro feriado</summary>
       <div class="lado"><div><label for="ferData">Data</label><input id="ferData" type="date" value="${de}"></div><div><label for="ferNome">Nome</label><input id="ferNome" placeholder="Ex.: Padroeiro da cidade"></div></div>
-      <button type="button" class="btn sec" id="ferAdd" style="margin-top:8px">Adicionar</button></details>`;
+      <button type="button" class="btn sec" id="ferAdd" style="margin-top:8px">Adicionar</button></details>
+    <details class="fer-add"><summary class="link">Recesso de fim de ano (a unidade fecha alguns dias)</summary>
+      <p class="dica" style="margin-top:6px">Nos dias do recesso a unidade fica fechada e todos folgam. Some na escala e no link da equipe.</p>
+      <div class="lado"><div><label for="recDe">De</label><input id="recDe" type="date" value="${a}-12-24"></div><div><label for="recAte">Até</label><input id="recAte" type="date" value="${a + 1}-01-01"></div></div>
+      <button type="button" class="btn sec" id="recAdd" style="margin-top:8px">Fechar nesses dias</button></details>`;
   const tira = (l, d) => { const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); };
   $('#ferPadrao').onchange = () => { fc.padrao = $('#ferPadrao').value; fc.abre = []; fc.fecha = []; feriadosConfig(); };
   $('#ferAnt').onclick = () => { if (a > a0) { ferMes = (a - 1) + '-01'; feriadosConfig(); } };
@@ -2579,6 +2583,23 @@ function feriadosConfig() {
   $$('[data-fer-tira]').forEach(b => b.onclick = () => { const d = b.dataset.ferTira, ex = fc.extras.findIndex(x => x.data === d); tira(fc.abre, d);
     if (ex >= 0) fc.extras.splice(ex, 1); else fc.removidos.push(d); feriadosConfig(); });
   $$('[data-fer-volta]').forEach(b => b.onclick = () => { tira(fc.removidos, b.dataset.ferVolta); feriadosConfig(); });
+  // recesso: cada dia do período vira um dia fechado da unidade (feriado de nome "Recesso", ou o feriado que já existe naquele dia)
+  $('#recAdd').onclick = () => {
+    const de = $('#recDe').value, ate = $('#recAte').value;
+    if (!de || !ate || ate < de) return toast('Escolha o primeiro e o último dia do recesso.');
+    if (Escala.diasEntre ? Escala.diasEntre(de, ate) > 45 : false) return toast('O recesso pode ter até 45 dias.');
+    fc.fecha ||= [];
+    let n = 0;
+    for (let d = de; d <= ate && n < 46; d = soma(d, 1), n++) {
+      tira(fc.removidos, d); tira(fc.abre, d);
+      const ja = Escala.feriado(d, {uf: ctxU().uf, locais: ctxU().locais});
+      fc.extras = fc.extras.filter(x => x.data !== d);
+      if (!ja) fc.extras.push({data: d, nome: 'Recesso'});
+      if (padrao && !fc.fecha.includes(d)) fc.fecha.push(d);
+    }
+    ferMes = de.slice(0, 7); feriadosConfig();
+    toast(`Recesso marcado: ${dm(de)} a ${dm(ate)}. Toque em Salvar para valer na escala.`);
+  };
   $('#ferAdd').onclick = () => {
     const d = $('#ferData').value, nome = $('#ferNome').value.trim();
     if (!d) return $('#ferData').focus();

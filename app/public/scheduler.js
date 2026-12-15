@@ -127,7 +127,7 @@
   function facultativos(ano) {
     if (facultCache[ano]) return facultCache[ano];
     const p = pascoa(ano), d = n => { const x = new Date(p); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
-    return (facultCache[ano] = { [d(-48)]: 'Carnaval (segunda)', [d(-47)]: 'Carnaval (terça)', [d(60)]: 'Corpus Christi' });
+    return (facultCache[ano] = { [d(-48)]: 'Carnaval (segunda)', [d(-47)]: 'Carnaval (terça)', [d(60)]: 'Corpus Christi', [`${ano}-12-24`]: 'Véspera de Natal', [`${ano}-12-31`]: 'Véspera de Ano Novo' });
   }
   // outras datas do ano que não são feriado: pontos facultativos (Carnaval, Quarta de Cinzas até 14h, Corpus Christi)
   // e datas fortes do comércio (movimento maior: vale reforçar a escala). A loja abre normalmente.
