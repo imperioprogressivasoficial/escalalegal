@@ -1656,6 +1656,13 @@ body:not(.modo-foco) #telaApp .lateral{background:#1351b4;padding:14px 10px 10px
 #telaApp .lateral .lat-grupo:not(.aberto)>.lat-g.dentro{background:rgba(255,255,255,.1)}
 #telaApp .lateral .lat-pe .lat-txt{display:block;color:inherit;word-break:normal}
 #telaApp .lateral .lat-pe .lat-item.sub span{display:inline;color:inherit;word-break:normal}
+.nm-olho{display:inline-flex;align-items:center;gap:4px}
+.olho{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;margin-left:2px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--mut);cursor:pointer;vertical-align:middle}
+.olho svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.olho:hover{background:var(--cinza);color:var(--tinta)}
+.olho.fechado{color:#b42318}
+.oculto-lin>td{opacity:.45}.oculto-lin>td:first-child{opacity:1}.oculto-lin>td:first-child .nm-olho,.oculto-lin>td:first-child .nm-av{opacity:.6}
+@media print{.olho{display:none!important}.oculto-lin{display:none!important}}
 #telaApp .lateral .lat-grupo:not(.aberto)>.lat-g.dentro{font-weight:800}
 #telaApp .lateral .lat-sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
 #telaApp .lateral .lat-grupo.aberto .lat-sub{grid-template-rows:1fr}
@@ -2804,7 +2811,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 <script src="/scheduler.js?v=53"></script>
 <script src="/cadastro.js?v=39"></script>
 <script src="/ooxml.js?v=37"></script>
-<script src="/exportar.js?v=57"></script>
+<script src="/exportar.js?v=58"></script>
 <script src="/aula.js?v=39"></script>
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=2"></script>
@@ -2812,7 +2819,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 <script src="/inicio.js?v=126"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=115"></script>
+<script src="/app.js?v=116"></script>
 <script src="/escalinha.js?v=2"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=2"></script>

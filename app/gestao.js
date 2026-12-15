@@ -133,11 +133,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const de = escalas.reduce((a, e) => (e.inicio < a ? e.inicio : a), escalas[0].inicio);
     const ate = escalas.reduce((a, e) => { const f = somaDias(e.inicio, e.semanas * 7 - 1); return f > a ? f : a; }, de);
     const [mapa, { rows: hs }] = await Promise.all([ocorrenciasDe(ids, de, ate).then(mapaOcorrencias),
-      q('select id, nome, cargo, entrada, saida, horarios_dia, horarios_data, regime, confianca from funcionarios where id = any($1)', [ids])]);
+      q('select id, nome, cargo, entrada, saida, horarios_dia, horarios_data, regime, confianca, oculto from funcionarios where id = any($1)', [ids])]);
     // nome e cargo de hoje: trocar "Caixa 1" pelo nome da pessoa vale também na escala já salva
     const vivo = new Map(hs.map(h => [h.id, h]));
     return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => { const v = vivo.get(f.id);
-      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2', confianca: !!v.confianca }), horario: horarioDe(v), horarios: horariosDe(v), horarios_datas: datasDe(v), hora_base: v?.entrada && v?.saida ? `${v.entrada}–${v.saida}` : null }; }) }; });
+      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2', confianca: !!v.confianca, oculto: !!v.oculto }), horario: horarioDe(v), horarios: horariosDe(v), horarios_datas: datasDe(v), hora_base: v?.entrada && v?.saida ? `${v.entrada}–${v.saida}` : null }; }) }; });
   }
 
   // ---------- conta: empresas que a pessoa acessa ----------
@@ -358,6 +358,14 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     else datas[data] = { entrada: ent, saida: sai };
     const { rows } = await q('update funcionarios set horarios_dia=$2, horarios_data=$3 where id=$1 returning *', [fr[0].id,
       Object.keys(dias).length ? JSON.stringify(dias) : null, Object.keys(datas).length ? JSON.stringify(datas) : null]);
+    res.json(rows[0]);
+  }));
+  // olhinho: esconde a pessoa da escala enviada (ela continua trabalhando e contando na cobertura)
+  app.put('/api/funcionarios/:fid/oculto', LE, erro(async (req, res) => {
+    const { rows } = await q(`update funcionarios f set oculto=$3 from equipes e where e.id=f.equipe_id and f.id=$1 and e.usuario_id=$2 returning f.id, f.nome, f.oculto`,
+      [+req.params.fid || 0, req.conta.id, !!req.body?.oculto]);
+    if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    auditar(req, `${rows[0].oculto ? 'Escondeu' : 'Mostrou de novo'} ${rows[0].nome} na escala enviada`);
     res.json(rows[0]);
   }));
   app.put('/api/funcionarios/:fid', LE, erro(async (req, res) => {
@@ -1417,7 +1425,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // cada pessoa leva a "versao" (resumo dos dias dela): mudou um dia, muda a versão e a ciência pede nova confirmação
   async function escalaDaEquipe(e) {
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
-    const { rows: fs } = await q('select id, nome, cargo, entrada, saida, horarios_dia, horarios_data from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
+    const { rows: fs } = await q('select id, nome, cargo, entrada, saida, horarios_dia, horarios_data, oculto from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = ctxDaUnidade(await ctxDe(e.usuario_id), e);
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
@@ -1425,7 +1433,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const ds = dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; });
       // a versão só olha de hoje em diante: o dia que passou não pede nova ciência
       const futuro = dias.map((d, i) => d.data >= hoje && ds[i] ? d.data + ds[i] : '').filter(Boolean).join(',');
-      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), horarios: horariosDe(f), horarios_datas: datasDe(f), hora_base: f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, dias: ds,
+      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), horarios: horariosDe(f), horarios_datas: datasDe(f), hora_base: f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, dias: ds, ...(f.oculto && { oculto: true }),
         versao: futuro ? crypto.createHash('sha1').update(futuro).digest('base64url').slice(0, 16) : '' };
     });
     return { empresa: e.empresa, equipe: e.nome, hoje, dias, pessoas };
@@ -1569,7 +1577,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const ds = r.dias.slice(s * 7, s * 7 + 7);
       L.push([`Semana de ${dm(ds[0].data)} a ${dm(ds[6].data)}`]);
       L.push(['Pessoa', ...ds.map(d => `${d.dia} ${dm(d.data)}${d.feriado ? ' (feriado)' : ''}`)]);
-      for (const p of r.pessoas) L.push([p.horario ? `${p.nome} (${p.horario})` : p.nome, ...p.dias.slice(s * 7, s * 7 + 7).map((x, i) => !ds[i].aberto ? 'Fechado' : x === 'T' ? 'Trabalha' : x === 'F' ? 'FOLGA' : COD_NOME[x] || '')]);
+      for (const p of r.pessoas.filter(x => !x.oculto)) L.push([p.horario ? `${p.nome} (${p.horario})` : p.nome, ...p.dias.slice(s * 7, s * 7 + 7).map((x, i) => !ds[i].aberto ? 'Fechado' : x === 'T' ? 'Trabalha' : x === 'F' ? 'FOLGA' : COD_NOME[x] || '')]);
       L.push([]);
     }
     L.push(['Feita na Sua Escala 5x2, dentro da nova lei. Feriado trabalhado: pague em dobro ou dê outra folga.']);

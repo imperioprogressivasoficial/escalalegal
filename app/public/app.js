@@ -1508,7 +1508,7 @@ const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr${w.funcionarios[f].oculto ? ' class="oculto-lin"' : ''}><td><span class="nm-olho">${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}${olho(w.funcionarios[f])}</span></td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
 }
@@ -1549,7 +1549,7 @@ function htmlQuadroMes(q, soCobertura) {
   const conf = soCobertura ? conferenciaMes(q, null, true) : null;
   return `<div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas"><table class="tabela-escala tab-mes">
     <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.feriado ? `<i class="fer-ico" aria-hidden="true">${icoFer(d.feriado)}</i>` : ''}${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th><th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${q.funcs.map((f, fi) => `<tr><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}</span></td>${q.linhas[fi].map((c, i) => {
+    <tbody>${q.funcs.map((f, fi) => `<tr${f.oculto ? ' class="oculto-lin"' : ''}><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}${olho(f)}</span></td>${q.linhas[fi].map((c, i) => {
       const fc = q.dias[i]?.feriado ? ' fer-col' : '';
       if (c === null) return `<td class="sem${fc}">–</td>`;
       if (c === 'X') return `<td class="fc${fc}">–</td>`;
@@ -3094,6 +3094,23 @@ const ICO_VER = {
 };
 // foto do colaborador: as iniciais num círculo, com uma cor fixa para cada nome
 // escudo do cargo de confiança (gerente), ao lado do nome
+// olhinho ao lado do nome: esconde a pessoa da escala enviada (imagem, PDF, planilha, link da equipe); ela continua trabalhando
+const OLHO_ABERTO = '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>';
+const OLHO_FECHADO = '<path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.7M6.3 7.6C3.9 9.3 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.7 0 3.2-.5 4.4-1.2M9.9 10a3 3 0 0 0 4.2 4.2"/>';
+const olho = f => !f?.id || !podeEditar() ? '' : `<button type="button" class="olho${f.oculto ? ' fechado' : ''}" data-olho="${f.id}" aria-pressed="${!!f.oculto}" title="${f.oculto ? 'Escondido da escala enviada. Toque para mostrar' : 'Esconder da escala enviada'}" aria-label="${f.oculto ? 'Mostrar' : 'Esconder'} ${esc(f.nome)} na escala enviada"><svg viewBox="0 0 24 24" aria-hidden="true">${f.oculto ? OLHO_FECHADO : OLHO_ABERTO}</svg></button>`;
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-olho]'); if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const fid = +b.dataset.olho, oc = b.getAttribute('aria-pressed') !== 'true';
+  try {
+    await api(`/api/funcionarios/${fid}/oculto`, {method: 'PUT', body: {oculto: oc}});
+    const marca = l => (l || []).forEach(x => { if (x?.id === fid) x.oculto = oc; });
+    marca(semana?.escala?.funcionarios); marca(funcs); (semsMes || []).forEach(w => marca(w.funcionarios)); (mesTodasDados || []).forEach(u => (u.sems || []).forEach(w => marca(w.funcionarios)));
+    const nome = (funcs || []).find(x => x.id === fid)?.nome || semana?.escala?.funcionarios?.find(x => x.id === fid)?.nome || '';
+    if (modoEsc === 'mes') desenhaMes(); else desenhaSemana();
+    toast(oc ? `${nomeCurto(nome)} não aparece mais na escala enviada. Continua trabalhando normalmente.` : `${nomeCurto(nome)} volta a aparecer na escala enviada.`);
+  } catch (err) { toast(err.message); }
+});
 const escudo = f => f?.confianca ? `<svg class="escudo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cargo de confiança"><title>Cargo de confiança</title><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>` : '';
 function avc(nome, cls = '') {
   let h = 0; for (const ch of String(nome || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;

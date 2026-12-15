@@ -186,13 +186,13 @@ function desenha() {
   $('#conteudo').innerHTML = `
     <div class="cartao">
       <label for="quem">Quem é você?</label>
-      <select id="quem"><option value="">Escolha seu nome</option>${dados.pessoas.map(x => `<option ${x.nome === eu ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
+      <select id="quem"><option value="">Escolha seu nome</option>${dados.pessoas.filter(x => !x.oculto || x.nome === eu).map(x => `<option ${x.nome === eu ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
       ${p ? (meu || `<div class="minhas">${resumo || '<p>Ainda não tem escala para as próximas semanas.</p>'}</div>`) + htmlCiencia(p) : ''}
     </div>
     <div class="cartao">
       ${semanas.length ? `<div class="abas">${semanas.map(s => `<button data-s="${s}" class="${s === semana ? 'on' : ''}">Semana de ${dm(dados.dias[s * 7].data)}</button>`).join('')}</div>
       <div class="rol"><table><thead><tr><th></th>${dados.dias.slice(ini, ini + 7).map(d => `<th class="${d.feriado ? 'fer' : ''} ${d.data === dados.hoje ? 'hoje' : ''}">${d.dia}<small>${dm(d.data)}${d.feriado ? ' · feriado' : ''}</small></th>`).join('')}</tr></thead>
-      <tbody>${dados.pessoas.map(x => `<tr class="${x.nome === eu ? 'eu' : ''}"><td>${esc(x.nome)}${x.horario ? `<br><small>${esc(x.horario)}</small>` : ''}</td>${x.dias.slice(ini, ini + 7).map((c, i) => {
+      <tbody>${dados.pessoas.filter(x => !x.oculto || x.nome === eu).map(x => `<tr class="${x.nome === eu ? 'eu' : ''}"><td>${esc(x.nome)}${x.horario ? `<br><small>${esc(x.horario)}</small>` : ''}</td>${x.dias.slice(ini, ini + 7).map((c, i) => {
         const d = dados.dias[ini + i];
         if (!d.aberto) return '<td class="X">fechado</td>';
         if (COD[c]) return `<td class="A">${esc(COD[c])}</td>`;

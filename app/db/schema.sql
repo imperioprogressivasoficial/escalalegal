@@ -355,6 +355,8 @@ alter table funcionarios add column if not exists horarios_dia jsonb;
 alter table funcionarios add column if not exists horarios_data jsonb;
 -- cargo de confiança (gerente, CLT art. 62, II): fora do controle de jornada; pode trabalhar 6 dias, com o descanso semanal (Lei 605/49)
 alter table funcionarios add column if not exists confianca boolean not null default false;
+-- olhinho: a pessoa continua na escala, mas não sai na escala enviada (imagem, PDF, planilha, link da equipe)
+alter table funcionarios add column if not exists oculto boolean not null default false;
 -- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros
 alter table funcionarios add column if not exists por_ultimo boolean not null default false;
 

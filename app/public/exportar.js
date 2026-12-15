@@ -2,7 +2,7 @@
 // Tudo é gerado no próprio aparelho, sem biblioteca de fora. Usa as variáveis do app.js (atual, conta, semana, semData...).
 
 // ---------- o período: 4 semanas a partir da semana aberta ----------
-async function carregaPeriodo(n = 4) {
+async function carregaPeriodo(n = 4, todos = false) {
   const sems = [];
   for (let k = 0; k < n; k++) {
     const d = soma(semData, 7 * k);
@@ -10,11 +10,14 @@ async function carregaPeriodo(n = 4) {
     if (!r.escala) break;
     const e = r.escala;
     // com um setor escolhido na Escala, publica só o setor (e o mínimo dele)
-    const idx = e.funcionarios.map((_, i) => i).filter(i => typeof naVisao !== 'function' || naVisao(e.funcionarios[i]));
+    // olhinho: quem foi escondido não sai na escala enviada (a escala individual ainda pode mandar para a pessoa)
+    const idx = e.funcionarios.map((_, i) => i).filter(i => (typeof naVisao !== 'function' || naVisao(e.funcionarios[i])) && (todos || !e.funcionarios[i].oculto));
     sems.push({inicio: d, funcionarios: idx.map(i => e.funcionarios[i]), abertos: e.abertos, minimo: typeof minVisto === 'function' ? minVisto(e.minimo) : e.minimo, linhas: idx.map(i => e.dados[r.semana][i]), ajustes: e.ajustes || []});
   }
   return sems;
 }
+// tira das semanas quem está com o olhinho fechado (só para a escala enviada)
+const semOcultos = sems => (sems || []).map(w => { const k = w.funcionarios.map((f, i) => f?.oculto ? -1 : i).filter(i => i >= 0); return k.length === w.funcionarios.length ? w : {...w, funcionarios: k.map(i => w.funcionarios[i]), linhas: k.map(i => w.linhas[i])}; });
 const rotuloCel = (c, aberto) => c === 'P' ? '–' : !aberto ? 'Fechado' : c === 'T' ? 'Trabalha' : c === 'F' ? 'FOLGA' : (COD[c] || '');
 const fimSemana = w => soma(w.inicio, 6);
 
@@ -505,11 +508,13 @@ async function pdfDaEscala(sems) {
   const emMes = typeof modoEsc !== 'undefined' && modoEsc === 'mes' && typeof semsMes !== 'undefined' && semsMes && semsMes.length && typeof quadroMesAtual !== 'undefined' && quadroMesAtual;
   if (emMes && typeof mesTodasDados !== 'undefined' && mesTodasDados && mesTodasDados.length) {
     // todas as unidades: uma página por unidade
-    for (const u of mesTodasDados) paginas.push(await canvasQuadroMes(u.q, u.sems, u.nome, u.id !== atual.id));
-    paginas.push(await canvasLei(semsMes));
+    const {ano, mes} = mesDoPeriodo();
+    for (const u of mesTodasDados) { const ss = semOcultos(u.sems); paginas.push(await canvasQuadroMes(quadroMes(ss, ano, mes), ss, u.nome, u.id !== atual.id)); }
+    paginas.push(await canvasLei(semOcultos(semsMes)));
   } else if (emMes) {
-    paginas.push(await canvasQuadroMes(quadroMesAtual, semsMes));
-    paginas.push(await canvasLei(semsMes));
+    const {ano, mes} = mesDoPeriodo(), ss = semOcultos(semsMes);
+    paginas.push(await canvasQuadroMes(quadroMes(ss, ano, mes), ss));
+    paginas.push(await canvasLei(ss));
   } else {
     for (const w of sems) paginas.push(await canvasDaEscala([w], false));
     paginas.push(await canvasLei(sems));
@@ -756,7 +761,7 @@ async function canvasAgenda(f, ano, mes, ds) {
 // escolher o colaborador
 async function folhaIndividual() {
   let sems;
-  try { sems = await carregaPeriodo(); } catch (err) { return toast(err.message); }
+  try { sems = await carregaPeriodo(4, true); } catch (err) { return toast(err.message); }
   if (!sems.length) return toast('Ainda não tem escala para enviar.');
   const pessoas = sems[0].funcionarios.filter(f => typeof naVisao !== 'function' || naVisao(f));
   folha(`<h2>Escala individual</h2><p class="dica" style="margin-top:4px">Escolha o colaborador. Ele recebe a agenda do mês, só com os dias dele.</p>
