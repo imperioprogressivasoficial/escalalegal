@@ -88,10 +88,24 @@ const cdChave = () => 'cadastro:' + conta.id;
 // passos que já vieram respondidos não aparecem: o CNPJ traz da Receita o nome, a razão social, o porte e o endereço; sem CNPJ é MEI
 function cdPula(id) {
   if (id === 'unidades') return !(+cd.unidades_qtd >= 2);
+  if (id === 'cnpj') return +cd.unidades_qtd >= 2 && !cd.sem_cnpj && Cadastro.cnpjValido(Cadastro.soCnpj(cd.cnpj || '')) && cnpjDasUnidades() === Cadastro.soCnpj(cd.cnpj);
   if (id === 'empresa') return !!(cd.rf && cd.nome && cd.razao_social);
   if (id === 'porte') return !!(cd.sem_cnpj || (cd.rf && cd.porte));
   if (id === 'endereco') return !!(cd.rf && Cadastro.soNum(cd.cep).length === 8 && cd.uf && cd.cidade);
   return false;
+}
+// o primeiro CNPJ válido digitado nas unidades vale como o CNPJ da empresa (não pergunta de novo)
+const cnpjDasUnidades = () => (cd.unidades_cnpj || []).find(v => v && v.length === 14 && Cadastro.cnpjValido(v)) || '';
+// busca o CNPJ na Receita e preenche o que ainda estiver em branco (tudo continua editável nos próximos passos)
+async function cdReceita(v) {
+  const d = await api('/api/cnpj/' + v);
+  const poe = (k, val) => { if (val && !cd[k]) cd[k] = val; };
+  cd.rf = true; poe('razao_social', d.razao_social); poe('nome', d.nome_fantasia || d.razao_social); poe('porte', d.porte);
+  poe('cep', d.cep ? Cadastro.mascaraCep(d.cep) : ''); poe('uf', d.uf); poe('cidade', d.cidade); poe('endereco', d.endereco);
+  if (d.segmento && d.segmento !== 'outro') poe('segmento', d.segmento);
+  poe('telefone', d.telefone ? Cadastro.mascaraTel(d.telefone) : '');
+  gravar(cdChave(), JSON.stringify(cd));
+  return d;
 }
 const cdVisiveis = () => CD_PASSOS.slice(1).filter(x => !cdPula(x));
 async function telaCadastro() {
@@ -233,14 +247,8 @@ function cdDesenha() {
       if (cd.sem_cnpj || v.length < 14 || !Cadastro.cnpjValido(v) || busca.ultimo === v) return;
       busca.ultimo = v; box.innerHTML = '<p class="dica">Buscando dados do CNPJ…</p>';
       try {
-        const d = await api('/api/cnpj/' + v);
         if (Cadastro.soCnpj(inp.value) !== v) return;
-        const poe = (k, val) => { if (val && !cd[k]) cd[k] = val; };
-        cd.rf = true; poe('razao_social', d.razao_social); poe('nome', d.nome_fantasia || d.razao_social); poe('porte', d.porte);
-        poe('cep', d.cep ? Cadastro.mascaraCep(d.cep) : ''); poe('uf', d.uf); poe('cidade', d.cidade); poe('endereco', d.endereco);
-        if (d.segmento && d.segmento !== 'outro') poe('segmento', d.segmento);
-        poe('telefone', d.telefone ? Cadastro.mascaraTel(d.telefone) : '');
-        gravar(cdChave(), JSON.stringify(cd));
+        const d = await cdReceita(v);
         box.innerHTML = `<div class="nota ok"><b>${esc(d.nome_fantasia || d.razao_social)}</b><br>Dados preenchidos pela Receita Federal. Confira e altere se precisar.</div>`
           + (d.situacao && d.situacao !== 'ATIVA' ? `<div class="nota">Situação cadastral na Receita: <b>${esc(d.situacao)}</b>. Confira se é o CNPJ certo.</div>` : '');
         const r = $('.quiz-resumo'); if (r) r.innerHTML = cdResumo();
@@ -322,7 +330,7 @@ function cdDesenha() {
     cnpjs.forEach(c => { c.oninput = () => { c.value = Cadastro.mascaraCnpj(c.value); confUc(c); guarda(); }; confUc(c); });
     campos.forEach((c, k) => { c.oninput = guarda; c.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); if (campos[k + 1]) campos[k + 1].focus(); else $('#qOk').click(); } }; });
     foco('#cdUn0');
-    if ($('#qOk')) $('#qOk').onclick = () => {
+    if ($('#qOk')) $('#qOk').onclick = async () => {
       guarda();
       const vazio = campos.find(c => !c.value.trim());
       if (vazio) return erro(`Escreva o nome da unidade ${+vazio.dataset.k + 1}.`), vazio.focus();
@@ -330,6 +338,11 @@ function cdDesenha() {
       if (rep) return erro('Duas unidades com o mesmo nome. Diferencie, ex.: Loja Centro e Loja Shopping.'), rep.focus();
       const ruim = cnpjs.find(c => { const v = Cadastro.soCnpj(c.value); return v && !(v.length === 14 && Cadastro.cnpjValido(v)); });
       if (ruim) return erro(`O CNPJ da unidade ${+ruim.dataset.k + 1} não confere. Corrija ou deixe em branco.`), ruim.focus();
+      const v = cnpjDasUnidades();
+      if (v && !cd.sem_cnpj && Cadastro.soCnpj(cd.cnpj || '') !== v) {
+        cd.cnpj = Cadastro.mascaraCnpj(v); $('#qOk').disabled = true; erro('Buscando os dados do CNPJ…');
+        try { await cdReceita(v); } catch {}
+      }
       prox();
     };
   }
