@@ -50,3 +50,13 @@ test('motor: folgas separadas nunca ficam em dias seguidos na semana', () => {
 test('cadastro: CNPJ de cada unidade é opcional, mas se vier tem de ser válido', () => {
   assert.deepEqual(Cadastro.cnpjsUnidades(['11.222.333/0001-81', '', 'abc']), ['11222333000181', '', '']);
 });
+
+test('Escalinha: conversa só para quem foi liberado no /admin ou pela lista de e-mails', () => {
+  const { liberadaPara, urlDo } = require('../escalinha.js');
+  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: false }, {}), false);
+  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: true }, {}), true);
+  assert.equal(liberadaPara({ email: 'Bruno@Gmail.com' }, { ESCALINHA_EMAILS: 'x@y.com, bruno@gmail.com' }), true);
+  assert.equal(liberadaPara(null, { ESCALINHA_EMAILS: 'bruno@gmail.com' }), false);
+  assert.equal(urlDo({ SUPORTE_N8N_URL: 'https://n8n.exemplo.com/webhook/suporte' }, 'chat'), 'https://n8n.exemplo.com/webhook/escalinha-chat-5x2-9e2c47d1b6');
+  assert.equal(urlDo({}, 'audio'), null);
+});

@@ -452,3 +452,6 @@ create table if not exists ocorrencia_anexos (
   criado_por int,
   criado_em timestamptz not null default now()
 );
+
+-- Escalinha (conversa com IA): liberada conta a conta no /admin enquanto está em teste
+alter table usuarios add column if not exists escalinha boolean not null default false;

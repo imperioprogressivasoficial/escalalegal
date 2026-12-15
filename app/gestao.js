@@ -765,6 +765,20 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json(await bancoAno(req.equipe.id, ano));
   }));
   // link para o Google Planilhas (=IMPORTDATA): token próprio, separado do link da equipe (banco de horas é dado sensível)
+  // Configurações → Recomeçar do zero (só o dono): apaga unidades (e com elas colaboradores, escalas e ausências),
+  // o cadastro da empresa, fechamentos e avisos. Login, plano e compras continuam.
+  app.post('/api/conta/recomecar', L, soDono, limite(5), erro(async (req, res) => {
+    const c = String(req.body?.confirma || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+    if (c !== 'RECOMECAR') return res.status(400).json({ erro: 'Escreva RECOMEÇAR para confirmar.' });
+    const id = req.conta.id;
+    const { rowCount: unidades } = await q('delete from equipes where usuario_id=$1', [id]);
+    await q('delete from empresa_config where conta_id=$1', [id]);
+    await q('delete from fechamentos where conta_id=$1', [id]);
+    await q('delete from notificacoes where conta_id=$1', [id]);
+    await q("update usuarios set vistos='{}'::jsonb where id=$1", [id]);
+    await auditar(req, `Recomeçou do zero (${unidades} unidades apagadas)`)?.catch?.(() => {});
+    res.json({ ok: true, unidades });
+  }));
   app.get('/api/empresa/banco/link', L, soDono, erro(async (req, res) => {
     const { rows: [c] } = await q('select banco_token from empresa_config where conta_id=$1', [req.conta.id]);
     res.json({ token: c?.banco_token || null });
@@ -1156,7 +1170,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   }));
 
   // Escalinha: monta as respostas do quiz a partir do que a pessoa contou (áudio transcrito no aparelho ou texto)
-  require('./escalinha.js')({ app, erro, limpa, L, soDono, limite, CICLOS: require('./public/scheduler.js').CICLOS, SETORES });
+  require('./escalinha.js')({ app, q, erro, limpa, L, soDono, limite, CICLOS: require('./public/scheduler.js').CICLOS, SETORES });
 
   // ---------- primeiro acesso: em um passo cria empresa, unidade, pessoas e já gera a escala ----------
   app.post('/api/onboarding', L, soDono, limite(20), erro(async (req, res) => {

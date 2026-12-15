@@ -428,6 +428,7 @@ async function rota() {
   if (equipes.length > 1 && $('#selUnidade').value === 'todas' !== (mesTodas && rotaAtual === 'escala/mes')) pintaTopo();
   pintaAbas(v, extra);
   $('#principal').classList.toggle('larga', ['fechamento', 'relatorios', 'contador', 'inicio'].includes(v) || v === 'escala');
+  document.body.classList.toggle('pg-escalinha', v === 'escalinha');
   $('#principal').classList.toggle('quiz-pg', foco);
   document.body.classList.toggle('modo-foco', foco);
   pintaAvisoPlano();
@@ -460,6 +461,7 @@ async function rota() {
     else if (v === 'contador') await telaContador();
     else if (v === 'empresa') { await telaEmpresa(); if (extra === 'historico') $('#listaHist')?.scrollIntoView({block: 'start'}); }
     else if (v === 'conta') telaConta();
+    else if (v === 'escalinha') { if (eu?.escalinha && window.telaEscalinha) telaEscalinha($('#v-escalinha')); else { abreEscalinha(); return ir('inicio'); } }
     ultGuia = [vista, v]; pintaGuia(vista, v);
   } catch (err) { toast(err.message); }
 }
@@ -485,10 +487,12 @@ function unidadesFaltando() {
 // ant: o quiz da unidade anterior (várias unidades): os dias, o feriado e as funções já vêm como estavam, com 0 pessoas
 function wizInicio(soUnidade, ant) {
   const base = soUnidade ? (atual?.setor || '') : (conta.segmento || '');
-  const fila = soUnidade ? [] : unidadesFaltando();
+  // várias unidades: as respondidas ficam guardadas (pendentes) e todas são criadas juntas no fim
+  const pendentes = ant?.pendentes || [], jaResp = new Set(pendentes.map(x => semAcentoWz(x.unidade.nome)));
+  const fila = soUnidade ? [] : unidadesFaltando().filter(n => !jaResp.has(semAcentoWz(n)));
   wz = {i: 0, soUnidade, setor: base, temSegmento: !soUnidade && !!conta.segmento, funcoes: [],
     nomeUn: soUnidade ? '' : (fila[0] || conta.empresa || ''), fila: fila.length ? fila : null,
-    totalUn: (conta.unidades_nomes || []).length, feitas: ant?.feitas || []};
+    totalUn: (conta.unidades_nomes || []).length, feitas: ant?.feitas || [], pendentes};
   aplicaSetor(base || 'outro');
   if (!base) wz.setor = '';
   if (ant?.un && ant.setor === wz.setor) {
@@ -559,6 +563,33 @@ function linhaFuncao(f, i) {
 
 // o que a Escalinha entendeu da fala vira as respostas do quiz (a pessoa confere na revisão ou pergunta por pergunta).
 // A fala descreve a escala de HOJE: horário que passa do limite da nova lei volta para a sugestão (8h por dia) e avisa.
+// nenhum dia descoberto: folga fixa que deixaria a função sem gente suficiente num dia aberto (o mínimo, pelo menos 1)
+function diasDescobertos(fi) {
+  const f = wz.funcoes[fi]; if (!f || f.n < 2) return [];
+  const precisa = Math.max(1, Math.min(f.minimo || 1, f.n - 1)), out = [];
+  wz.un.abertos.forEach((a, d) => {
+    if (!a) return;
+    let fora = 0; for (let k = 0; k < f.n; k++) if ((wz.naoTrab?.[fi + ':' + k] || []).includes(d)) fora++;
+    if (f.n - fora < precisa) out.push(d);
+  });
+  return out;
+}
+// tira das folgas fixas o dia que descobre a função (fica com quem pediu primeiro)
+function corrigeDescobertos() {
+  const avisos = [];
+  wz.funcoes.forEach((f, fi) => {
+    let dias = diasDescobertos(fi);
+    while (dias.length) {
+      const d = dias[0];
+      for (let k = f.n - 1; k >= 0 && diasDescobertos(fi).includes(d); k--) {
+        const l = wz.naoTrab?.[fi + ':' + k]; const j = l ? l.indexOf(d) : -1;
+        if (j >= 0) { l.splice(j, 1); avisos.push(`${f.nomes?.[k] || rotuloFuncao(f.nome) + ' ' + (k + 1)}: a folga fixa de ${DIAS[d].toLowerCase()} saiu, senão ${DIAS[d].toLowerCase()} ficava sem ${rotuloFuncao(f.nome).toLowerCase()} suficiente.`); }
+      }
+      dias = diasDescobertos(fi);
+    }
+  });
+  return avisos;
+}
 function aplicaFala(d) {
   const u = wz.un; wz.fala = d; wz.falaAjustes = [];
   if (d.abertos) {
@@ -592,6 +623,7 @@ function aplicaFala(d) {
       if (p.nao_trabalha?.length && !Escala.ehCiclo(p.regime)) wz.naoTrab[i + ':' + k] = p.nao_trabalha.filter(x => u.abertos[x]).slice(0, 2);
     });
   });
+  wz.falaAjustes.push(...corrigeDescobertos());
 }
 
 // ---- jornada: horas dentro da lei ----
@@ -648,7 +680,7 @@ function wizResumo() {
   const extra = fs.length ? `<ul class="qr-funcs">${fs.map(f => `<li><b>${esc(f.nome)}</b><span>${plural(f.n, 'pessoa', 'pessoas')}${f.dias ? ` · ${f.dias} dias · ${Escala.hm(jornadaDe(f).dia / 60)}` : ''}</span></li>`).join('')}</ul>
     <p class="qr-nota">Cada um com 2 folgas por semana, dentro da nova lei.</p>` : '';
   return resumoLinhas('Sua escala', [
-    ['Negócio', wz.setor ? SEG_CURTO[wz.setor] : ''], ['Unidade', wz.nomeUn], ['Abre', (wz.i > perguntas().indexOf('dias') || wz.fala?.abertos) ? dias : ''],
+    ['Negócio', wz.setor ? SEG_CURTO[wz.setor] : ''], ['Unidade', wz.nomeUn], ['Abre', (wz.i > perguntas().indexOf('dias') || wz.fala?.abertos) ? dias + (u.abre && u.fecha ? ` · ${u.abre}–${u.fecha}` : '') : ''],
     ['Equipe', n ? plural(n, 'pessoa', 'pessoas') : ''],
   ], extra);
 }
@@ -663,13 +695,13 @@ function wizDesenha() {
   const posUn = wz.fila ? wz.totalUn - wz.fila.length + 1 : 0;
   let corpo = '', botao = 'Continuar', etapa = '', desl = false;
   if (id === 'oi') {
-    const ultimaFeita = wz.feitas[wz.feitas.length - 1]?.unidade || (posUn > 1 ? equipes[equipes.length - 1]?.nome : '');
-    const selo = wz.fila && ultimaFeita ? `Escala da ${esc(ultimaFeita)} pronta` : 'Cadastro salvo';
+    const ultimaFeita = wz.pendentes[wz.pendentes.length - 1]?.unidade.nome || wz.feitas[wz.feitas.length - 1]?.unidade || '';
+    const selo = wz.fila && ultimaFeita ? `${esc(ultimaFeita)} anotada` : 'Cadastro salvo';
     const tit = !wz.fila ? `Agora a <mark>escala 5x2</mark> ${wz.nomeUn ? `da ${esc(wz.nomeUn)}` : 'da sua equipe'}.`
       : posUn === 1 ? `Agora a escala das <mark>${wz.totalUn} unidades</mark>, uma por vez.` : `Agora a unidade <mark>${esc(wz.nomeUn)}</mark>.`;
     const txt = !wz.fila ? 'Que dias abre, quantas pessoas em cada função e o nome de cada uma. A escala sai pronta, dentro da nova lei.'
       : posUn === 1 ? `Começando pela <b>${esc(wz.nomeUn)}</b>: que dias abre, quantas pessoas em cada função e o nome de cada uma. Depois vem ${wz.fila.length === 2 ? `a <b>${esc(wz.fila[1])}</b>` : 'a próxima'}.`
-      : `Unidade ${posUn} de ${wz.totalUn}. Os dias e as funções da anterior já vêm marcados; é só conferir e dizer quem trabalha aqui.`;
+      : `Unidade ${posUn} de ${wz.totalUn}. Os dias, o horário e as funções da anterior já vêm marcados; é só conferir e dizer quem trabalha aqui. No fim, a escala das ${wz.totalUn} sai junta.`;
     $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi">
       <span class="q-selo">${selo}</span><img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc">
       <h1>${tit}</h1>
@@ -695,9 +727,10 @@ function wizDesenha() {
     etapa = 'Funcionamento';
     const pad = u.abertos.join(''), igual = DIAS_OP.some(o => o[0] === pad);
     const comum = DIAS_OP.find(o => o[0] === s.abertos.join(''))?.[1].toLowerCase();
-    corpo = `<h1>Que <mark>dias</mark> ${local} abre?</h1><p class="sub">${comum ? `${esc(SEG_CURTO[wz.setor] || 'Seu negócio')} costuma abrir ${comum}.` : 'Escolha os dias de funcionamento.'}</p>
+    corpo = `<h1>Que <mark>dias e horários</mark> ${local} abre?</h1><p class="sub">${comum ? `${esc(SEG_CURTO[wz.setor] || 'Seu negócio')} costuma abrir ${comum}.` : 'Escolha os dias de funcionamento.'} Cada unidade tem o seu.</p>
       <div class="q-ops">${DIAS_OP.map(([k, n, d]) => opcao('data-dias', k, n, d, pad === k)).join('')}${opcao('id', 'qOutros', 'Outros dias', 'Escolher um por um', !igual)}</div>
-      <div id="qDiasBox" class="${igual ? 'hide' : ''}" style="margin-top:14px"><div class="dias-conf">${DIAS.map((d, i) => `<div><button type="button" class="tg ${u.abertos[i] ? 'on' : ''}" data-ab="${i}">${d}</button></div>`).join('')}</div></div>`;
+      <div id="qDiasBox" class="${igual ? 'hide' : ''}" style="margin-top:14px"><div class="dias-conf">${DIAS.map((d, i) => `<div><button type="button" class="tg ${u.abertos[i] ? 'on' : ''}" data-ab="${i}">${d}</button></div>`).join('')}</div></div>
+      <div class="q-hor"><label for="qAbre">Abre às<input type="time" id="qAbre" value="${esc(u.abre || s.abre || '08:00')}" required></label><label for="qFecha">Fecha às<input type="time" id="qFecha" value="${esc(u.fecha || s.fecha || '18:00')}" required></label></div>`;
   } else if (id === 'feriados') {
     etapa = 'Funcionamento';
     const abre = feriadoAbreWz();
@@ -709,7 +742,7 @@ function wizDesenha() {
       <div class="q-ops">${opcao('data-como', 'audio', 'Falar com a Escalinha', 'Você conta em um áudio e ela preenche tudo. Depois é só conferir.', wz.como === 'audio')}${opcao('data-como', 'manual', 'Responder pergunta por pergunta', 'Uma pergunta por tela, com toques. Uns 2 minutos.', wz.como === 'manual')}</div>`;
   } else if (id === 'audio') {
     etapa = 'Escalinha';
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition || (window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
     corpo = `<div class="fala-topo"><img src="/img/mascote.svg?v=20261115b" alt="" width="64" height="64"><h1>Me conta como a equipe <mark>trabalha hoje</mark>${wz.fila ? ` na ${esc(wz.nomeUn)}` : ''}.</h1></div>
       <p class="sub">Fale do seu jeito. Por exemplo: <i>"Abre de segunda a sábado, das 8 às 18. Tenho 3 caixas, a Ana, o João e a Bia, e 2 repositores, o Carlos e o Davi. A Ana folga sempre na quarta. Fecha nos feriados."</i></p>
       <ul class="fala-dicas"><li>Que dias abre e o horário</li><li>Quantas pessoas em cada função e o nome delas</li><li>Quem folga em dia certo, quem faz plantão 12x36</li><li>Se abre nos feriados</li></ul>
@@ -727,7 +760,7 @@ function wizDesenha() {
         return esc(nm) + (Escala.ehCiclo(r) ? ` (${Escala.CICLOS[r].curto})` : '') + (nt.length ? ` (não trabalha ${nt.map(i => DIAS[i]).join(' e ')})` : ''); }).join(', ')}</small></li>`).join('');
     corpo = `<div class="fala-topo"><img src="/img/mascote.svg?v=20261115b" alt="" width="64" height="64"><h1>Entendi assim. <mark>Confere?</mark></h1></div>
       ${d.resumo ? `<p class="sub">${esc(d.resumo)}</p>` : ''}
-      <ul class="fala-rev"><li><b>Abre</b> · ${esc(diasTxt)}</li><li><b>Feriados</b> · ${feriadoAbreWz() ? 'abre' : 'fecha'}</li><li><b>Folgas da semana</b> · ${u.folgas_separadas ? 'separadas' : 'juntas'}</li>${linhas}</ul>
+      <ul class="fala-rev"><li><b>Abre</b> · ${esc(diasTxt)}${u.abre && u.fecha ? ` · ${esc(u.abre)} às ${esc(u.fecha)}` : ''}</li><li><b>Feriados</b> · ${feriadoAbreWz() ? 'abre' : 'fecha'}</li><li><b>Folgas da semana</b> · ${u.folgas_separadas ? 'separadas' : 'juntas'}</li>${linhas}</ul>
       ${(wz.falaAjustes || []).map(t => `<div class="nota info">${esc(t)}</div>`).join('')}
       ${(d.duvidas || []).length ? `<div class="nota"><b>Ficou em dúvida:</b> ${esc(d.duvidas.join(' · '))}. Confira pergunta por pergunta.</div>` : ''}
       <p class="dica">A escala nova sai em 5x2, com 2 folgas por semana e o domingo em rodízio, dentro da nova lei. Quem tem dia certo de folga continua com ele.</p>
@@ -852,22 +885,24 @@ function wizDesenha() {
     ok(() => wz.como ? prox() : erro('Escolha um jeito.'));
   }
   if (id === 'audio') {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, txt = $('#falaTxt'), mic = $('#falaMic');
-    let rec = null, gravando = false, base = '';
-    const para = () => { gravando = false; try { rec?.stop(); } catch {} if (mic) { mic.classList.remove('on'); mic.setAttribute('aria-pressed', 'false'); $('#falaMicTxt').textContent = 'Tocar para falar'; } };
-    if (mic) mic.onclick = () => {
-      if (gravando) return para();
-      rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
-      base = txt.value.trim() ? txt.value.trim() + ' ' : '';
-      rec.onresult = ev => { let fim = '', meio = ''; for (const r of ev.results) (r.isFinal ? (fim += r[0].transcript + ' ') : (meio += r[0].transcript)); txt.value = (base + fim + meio).replace(/\s+/g, ' ').trimStart(); wz.falaTexto = txt.value; };
-      rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { erro('Libere o microfone para o app ou escreva abaixo.'); para(); } };
-      // o Chrome para sozinho depois de um silêncio: continua gravando até a pessoa tocar de novo
-      rec.onend = () => { if (gravando) { base = txt.value.trim() ? txt.value.trim() + ' ' : ''; try { rec.start(); } catch { para(); } } };
-      try { rec.start(); gravando = true; mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); $('#falaMicTxt').textContent = 'Ouvindo… toque para parar'; erro(''); } catch { erro('Não deu para usar o microfone. Escreva abaixo.'); }
+    const txt = $('#falaTxt'), mic = $('#falaMic');
+    // áudio inteiro: ouve até a pessoa tocar de novo (sem limite de tempo); sem reconhecimento no aparelho, grava e o servidor transcreve
+    const esc_ = window.Escuta ? Escuta({ aoTexto: t => { txt.value = t; wz.falaTexto = t; }, aoErro: m => { erro(m + ' Ou escreva abaixo.'); visual(false); } }) : null;
+    const visual = on => { if (!mic) return; mic.classList.toggle('on', on); mic.setAttribute('aria-pressed', on); $('#falaMicTxt').textContent = on ? (esc_?.modo === 'gravar' ? 'Gravando… toque para terminar' : 'Ouvindo… toque para parar') : 'Tocar para falar'; };
+    const para = async () => {
+      if (!esc_?.ativo) return;
+      visual(false); $('#falaMicTxt').textContent = esc_.modo === 'gravar' ? 'Transcrevendo o áudio…' : 'Tocar para falar';
+      try { txt.value = await esc_.para(); wz.falaTexto = txt.value; } catch (err) { erro(err.message); }
+      visual(false);
+    };
+    if (mic) mic.onclick = async () => {
+      if (!esc_?.modo) return erro('Este aparelho não grava aqui. Escreva abaixo.');
+      if (esc_.ativo) return para();
+      try { await esc_.comeca(txt.value); visual(true); erro(''); } catch { erro('Não deu para usar o microfone. Libere o microfone ou escreva abaixo.'); }
     };
     txt.oninput = () => { wz.falaTexto = txt.value; };
     ok(async () => {
-      para(); wz.falaTexto = txt.value.trim();
+      await para(); wz.falaTexto = txt.value.trim();
       if (wz.falaTexto.length < 15) return erro('Conte um pouco mais: que dias abre, quantas pessoas em cada função e as folgas de hoje.');
       const b = $('#qOk'); b.disabled = true; b.firstChild.textContent = 'A Escalinha está montando…';
       try {
@@ -888,11 +923,16 @@ function wizDesenha() {
   if (id === 'naotrab') {
     $$('[data-nt]').forEach(b => b.onclick = () => {
       const ch = b.dataset.nt, d = +b.dataset.d, l = (wz.naoTrab[ch] ||= []), k = l.indexOf(d);
-      if (k >= 0) l.splice(k, 1); else { if (l.length >= 2) l.shift(); l.push(d); }
+      if (k >= 0) l.splice(k, 1); else {
+        const antes = [...l]; if (l.length >= 2) l.shift(); l.push(d);
+        const fi = +ch.split(':')[0];
+        if (diasDescobertos(fi).includes(d)) { l.splice(0, l.length, ...antes); return erro(`Com essa folga, ${DIAS[d].toLowerCase()} fica sem ${rotuloFuncao(wz.funcoes[fi].nome).toLowerCase()} suficiente. Escolha outro dia para essa pessoa.`); }
+      }
+      erro('');
       l.sort((a, c) => a - c);
       $$(`[data-nt="${ch}"]`).forEach(x => { const on = l.includes(+x.dataset.d); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     });
-    ok(() => prox());
+    ok(() => { corrigeDescobertos(); prox(); });
   }
   if (id === 'feriados') {
     escolheESegue($$('[data-fer]'), b => { u.feriados = b.dataset.fer; }, prox);
@@ -900,10 +940,17 @@ function wizDesenha() {
   }
   if (id === 'dias') {
     const aplica = pad => { u.abertos = pad.split('').map(Number); u.minimo = u.minimo.map((m, i) => u.abertos[i] ? (m || Math.max(...u.minimo, 1)) : 0); u.criticas.forEach(c => c.minimo = c.minimo.map((m, i) => u.abertos[i] ? (m || Math.max(...c.minimo, 1)) : 0)); };
-    escolheESegue($$('[data-dias]'), b => { aplica(b.dataset.dias); $('#qDiasBox').classList.add('hide'); $('#qOutros').classList.remove('on'); }, prox);
+    // não avança sozinho: na mesma tela vem o horário de abrir e fechar desta unidade
+    $$('[data-dias]').forEach(b => b.onclick = () => { $$('.q-op').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); aplica(b.dataset.dias); $('#qDiasBox').classList.add('hide'); });
     $('#qOutros').onclick = () => { $('#qDiasBox').classList.remove('hide'); $$('.q-op').forEach(x => x.classList.toggle('on', x.id === 'qOutros')); };
     $$('[data-ab]').forEach(b => b.onclick = () => { const i = +b.dataset.ab, p = [...u.abertos]; p[i] = p[i] ? 0 : 1; aplica(p.join('')); b.classList.toggle('on'); });
-    ok(() => { if (!u.abertos.some(Boolean)) return erro('Marque pelo menos um dia.'); prox(); });
+    ok(() => {
+      if (!u.abertos.some(Boolean)) return erro('Marque pelo menos um dia.');
+      const a = $('#qAbre').value, f = $('#qFecha').value;
+      if (!a || !f) return erro('Diga a hora de abrir e de fechar.');
+      if (a === f) return erro('A hora de fechar precisa ser diferente da de abrir.');
+      u.abre = a; u.fecha = f; prox();
+    });
   }
   const contagem = () => {
     const n = totalWz(), minDia = Math.max(1, comPessoas().reduce((a, [x]) => { const d = x.dias || 5, cap = Math.floor(Math.max(0, x.n * d - Math.ceil(x.n / 2)) / abertosN()); return a + (x.critica ? Math.max(1, Math.min(cap, Math.max(...(u.criticas.find(c => c.nome === x.nome)?.minimo || [1])))) : Math.min(cap, 1)); }, 0));
@@ -1081,25 +1128,55 @@ function dadosDoQuiz() {
   return {setores, unidade: {...u, cnpj: cnpjUn, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
     abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
 }
+// antes x agora: como a equipe trabalhava (6x1, o que a pessoa contou) e a primeira semana da escala nova (5x2)
+function comparativo(x, esc_) {
+  if (!esc_?.dados?.length) return null;
+  const ini = String(esc_.inicio).slice(0, 10), ab = x.unidade.abertos || [1, 1, 1, 1, 1, 1, 1];
+  let s = esc_.dados.findIndex((_, k) => soma(ini, k * 7 + 6) >= Escala.INICIO_5X2); if (s < 0) s = esc_.dados.length - 1;
+  const fechado = ab.map((a, d) => a ? -1 : d).filter(d => d >= 0), nomeDias = l => l.map(d => DIAS[d] + (ab[d] ? '' : ' (fechado)')).join(' e ');
+  const linhas = x.pessoas.filter(p => !Escala.ehCiclo(p.regime)).map(p => {
+    const i = esc_.funcionarios.findIndex(f => f.nome === p.nome); if (i < 0) return null;
+    const agora = (esc_.dados[s][i] || []).map((c, d) => c === 'F' ? d : -1).filter(d => d >= 0);
+    const antes = [...new Set([...(p.folga_fixa || []).slice(0, 1), ...fechado])].sort((a, b) => a - b);
+    return {nome: p.nome, antes: antes.length ? 'Folga ' + nomeDias(antes) : '1 folga na semana', agora: agora.length ? 'Folga ' + nomeDias(agora) : '—', n: agora.length};
+  }).filter(Boolean);
+  return linhas.length ? {unidade: x.unidade.nome, semana: soma(ini, s * 7), linhas, horas: Escala.limiteSemanal(soma(ini, s * 7 + 6) > Escala.INICIO_5X2 ? soma(ini, s * 7 + 6) : Escala.INICIO_5X2)} : null;
+}
 async function wizGerar() {
-  const {unidade, pessoas, setores} = dadosDoQuiz();
-  $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi montando"><div class="oi-masc ze-giro" style="width:130px;height:130px;margin:14px auto 0"><div style="width:86px">${window.Carregando ? Carregando.svg('correndo') : ''}</div></div><h1>Gerando a escala…</h1>
-    <p>Distribuindo as folgas de ${plural(pessoas.length, 'colaborador', 'colaboradores')} dentro da lei.</p><div class="q-barra carregando"><i></i></div></div></div>`;
+  const atualQ = dadosDoQuiz();
+  // várias unidades: guarda esta e pergunta a próxima; no fim cria todas de uma vez (nenhuma fica pela metade)
+  if (!wz.soUnidade && wz.fila && wz.fila.length > 1) {
+    const ant = {...wz, pendentes: [...wz.pendentes, atualQ]};
+    return wizInicio(false, ant);
+  }
+  const lote = [...(wz.soUnidade ? [] : wz.pendentes), atualQ], nPessoas = lote.reduce((a, x) => a + x.pessoas.length, 0);
+  $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi montando"><div class="oi-masc ze-giro" style="width:130px;height:130px;margin:14px auto 0"><div style="width:86px">${window.Carregando ? Carregando.svg('correndo') : ''}</div></div><h1>Gerando ${lote.length > 1 ? `a escala das ${lote.length} unidades` : 'a escala'}…</h1>
+    <p id="gerandoTx">Distribuindo as folgas de ${plural(nPessoas, 'colaborador', 'colaboradores')} dentro da lei.</p><div class="q-barra carregando"><i></i></div></div></div>`;
   const espera = new Promise(r => setTimeout(r, 1400));
+  const feitas = [...wz.feitas];
   try {
-    const [r] = await Promise.all([api('/api/onboarding', {method: 'POST', body: {unidade, pessoas, setores, inicio: semanaInicial(), semanas: 4}}), espera]);
-    conta = await api('/api/conta');
-    const feitas = [...wz.feitas, {id: r.equipe.id, unidade: unidade.nome, pessoas: pessoas.length, plantao: pessoas.some(p => Escala.ehCiclo(p.regime))}];
-    gravar('unidade', feitas[0].id); await carregaEquipes();
-    if (!r.escala) return telaPagar();
-    // várias unidades: monta a próxima, com os dias e as funções desta já marcados
-    if (!wz.soUnidade && unidadesFaltando().length) { const ant = {...wz, feitas}; return wizInicio(false, ant); }
+    let semPlano = false;
+    for (const [k, x] of lote.entries()) {
+      if (lote.length > 1 && $('#gerandoTx')) $('#gerandoTx').textContent = `${x.unidade.nome}: ${k + 1} de ${lote.length}`;
+      const r = await api('/api/onboarding', {method: 'POST', body: {unidade: x.unidade, pessoas: x.pessoas, setores: x.setores, inicio: semanaInicial(), semanas: 4}});
+      feitas.push({id: r.equipe.id, unidade: x.unidade.nome, pessoas: x.pessoas.length, plantao: x.pessoas.some(p => Escala.ehCiclo(p.regime)), comp: comparativo(x, r.escala)});
+      if (!r.escala) semPlano = true;
+    }
+    await espera;
+    wz.pendentes = []; wz.feitas = feitas;
+    conta = (await api('/api/conta').catch(() => null)) || conta;
+    gravar('unidade', feitas[0].id); await carregaEquipes().catch(() => {});
+    if (semPlano) return telaPagar();
     const total = feitas.reduce((a, x) => a + x.pessoas, 0), nomes = feitas.map(x => x.unidade);
     // o total de funcionários da empresa sai da equipe contada no quiz (o cadastro não pergunta mais)
     if (!wz.soUnidade && !(typeof cd !== 'undefined' && +cd?.funcionarios_qtd)) api('/api/empresa', {method: 'PUT', body: {funcionarios_qtd: total}}).catch(() => {});
     semData = semanaInicial(); diaSel = null; window.escalaRecemGerada = true;
-    telaFimQuiz({pessoas: total, unidade: nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0], plantao: feitas.some(x => x.plantao)});
+    telaFimQuiz({pessoas: total, unidade: nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0], plantao: feitas.some(x => x.plantao), comparativos: feitas.map(x => x.comp).filter(Boolean)});
   } catch (err) {
+    // o que já foi criado fica; as outras continuam guardadas para tentar de novo
+    const criadas = new Set(feitas.slice(wz.feitas.length).map(x => semAcentoWz(x.unidade)));
+    wz.feitas = feitas; wz.pendentes = wz.pendentes.filter(x => !criadas.has(semAcentoWz(x.unidade.nome)));
+    if (criadas.has(semAcentoWz(atualQ.unidade.nome))) { await carregaEquipes().catch(() => {}); return telaFimQuiz({pessoas: feitas.reduce((a, x) => a + x.pessoas, 0), unidade: feitas.map(x => x.unidade).join(', ')}); }
     wz.i = perguntas().length - 1; wizDesenha(); $('#wzErro').textContent = err.message;
   }
 }
@@ -1128,11 +1205,24 @@ async function telaFimQuiz(info = {}) {
     <div class="q-fases" aria-hidden="true">${['Empresa', 'Equipe', 'Escala'].map(n => `<div class="q-fase feita"><i><b style="width:100%"></b></i><span>${n}</span></div>`).join('')}</div>
     <div class="fim-topo"><svg class="fim-ok" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg>
       <h1>Sua escala está pronta.</h1><p>Dentro da nova lei. Agora é conferir e mandar para a equipe.</p></div>
-    ${feito}
+    ${feito}${(() => { try { return htmlComparativo(info.comparativos); } catch { return ''; } })()}
     <button class="btn q-continuar" id="fimVerEscala" type="button">Ver minha escala<span aria-hidden="true" class="q-seta">→</span></button>
+    ${eu?.escalinha ? `<button class="btn sec cheio fim-esh" id="fimEscalinha" type="button"><img src="/img/mascote.svg?v=20261115b" alt="" width="26" height="26">Conversar com a Escalinha</button>` : ''}
     ${play}${lista}</div></div>`;
   $('#fimVerEscala').onclick = () => ir('escala');
+  $('#fimEscalinha')?.addEventListener('click', () => ir('escalinha'));
   document.querySelectorAll('[data-mat]').forEach(a => a.addEventListener('click', () => { if (window.rastrear) rastrear('InitiateCheckout', {value: +(mats.find(m => m.extra === a.dataset.mat)?.preco || 0), currency: 'BRL', content_name: a.dataset.mat}); }));
+}
+function htmlComparativo(l) {
+  if (!l?.length) return '';
+  const MAX = 8;
+  return `<section class="fim-comp" aria-labelledby="tComp"><h2 id="tComp">Como era e como ficou</h2>
+    <div class="fim-comp-res"><div><small>Antes · 6x1</small><b>6 dias de trabalho, 1 folga</b><span>até 44h por semana</span></div>
+      <div class="agora"><small>Agora · 5x2</small><b>5 dias de trabalho, 2 folgas</b><span>até ${l[0].horas}h por semana</span></div></div>
+    ${l.map(c => `<div class="fim-comp-un">${l.length > 1 ? `<h3>${esc(c.unidade)}</h3>` : ''}<p class="dica">Semana de ${br(c.semana)}</p>
+      <table><thead><tr><th scope="col">Colaborador</th><th scope="col">Antes</th><th scope="col">Agora</th></tr></thead><tbody>
+      ${c.linhas.slice(0, MAX).map(r => `<tr><th scope="row">${avc(r.nome)}<span>${esc(r.nome)}</span></th><td>${esc(r.antes)}</td><td class="${r.n >= 2 ? 'ok' : ''}">${esc(r.agora)}</td></tr>`).join('')}
+      </tbody></table>${c.linhas.length > MAX ? `<p class="dica">E mais ${c.linhas.length - MAX}. Veja todos na escala.</p>` : ''}</div>`).join('')}</section>`;
 }
 function telaPagar() {
   $('#v-comecar').innerHTML = `<div class="vazio quiz-oi"><img src="/img/mascote.svg" alt=""><h1>Tudo pronto!</h1>
@@ -2239,8 +2329,33 @@ function telaConfig() {
   h += '</ul>';
   h += `<h2 class="cfg-tit" id="aparencia">Aparência</h2><div class="tema-op" role="radiogroup" aria-label="Aparência">${TEMAS.map(([v, t, d]) =>
     `<button type="button" role="radio" data-escolhe-tema="${v}" aria-checked="${v === temaAtual()}"><i class="tema-mini ${v}" aria-hidden="true"></i><b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
+  if (dono && !mc) h += `<section class="cartao cfg-zerar" aria-labelledby="tZerar"><h3 id="tZerar">Recomeçar do zero</h3>
+    <p class="dica">Apaga as unidades, os colaboradores, as escalas, as ausências e o cadastro da empresa, e abre o primeiro acesso de novo. Seu login e o seu plano continuam.</p>
+    <button type="button" class="btn sec perigo" id="cfgZerar">Recomeçar do zero</button></section>`;
   $('#maisTit').textContent = 'Configurações';
   $('#maisCorpo').innerHTML = h;
+  $('#cfgZerar')?.addEventListener('click', folhaZerar);
+}
+function folhaZerar() {
+  const PALAVRA = 'RECOMEÇAR';
+  folha(`<h2>Recomeçar do zero?</h2>
+    <p>Isso apaga <b>${plural(equipes.length, 'unidade', 'unidades')}</b> com todos os colaboradores, escalas, ausências, banco de horas e fechamentos, e o cadastro da empresa. Não dá para desfazer.</p>
+    <p class="dica">Seu login, o seu plano e os materiais comprados continuam. Se quiser guardar a escala atual, baixe antes em Escala → Enviar escala.</p>
+    <label for="zrPalavra">Para confirmar, escreva <b>${PALAVRA}</b></label><input id="zrPalavra" autocomplete="off" autocapitalize="characters">
+    <div class="lado" style="margin-top:14px"><button type="button" class="btn perigo" id="zrOk" disabled>Apagar e recomeçar</button><button type="button" class="btn sec" onclick="this.closest('dialog').close()">Cancelar</button></div>
+    <p class="erro" id="zrErro"></p>`);
+  const inp = $('#zrPalavra'), b = $('#zrOk'), igual = () => semAcentoWz(inp.value) === semAcentoWz(PALAVRA);
+  inp.oninput = () => { b.disabled = !igual(); };
+  b.onclick = async () => {
+    if (!igual()) return;
+    b.disabled = true; b.textContent = 'Apagando…';
+    try {
+      await api('/api/conta/recomecar', {method: 'POST', body: {confirma: inp.value.trim()}});
+      try { Object.keys(localStorage).filter(k => k === 'unidade' || k.startsWith('funcoesCriadas:') || k.startsWith('escalinha:conversa:')).forEach(k => localStorage.removeItem(k)); } catch {}
+      $('#folha').close(); location.href = '/app#comecar'; location.reload();
+    } catch (err) { b.disabled = false; b.textContent = 'Apagar e recomeçar'; $('#zrErro').textContent = err.message; }
+  };
+  inp.focus();
 }
 
 // ================= funcionamento =================

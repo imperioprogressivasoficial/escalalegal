@@ -683,7 +683,8 @@ function pintaLateral() {
   el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148">${conta.logo_em && !mc ? `<img class="lat-emp-logo" src="/api/empresa/logo?v=${encodeURIComponent(conta.logo_em)}" alt="Logomarca de ${esc(conta.empresa || 'sua empresa')}">` : ''}<small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + (PAPEL[conta.papel] || 'gestor').toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
       <button type="button" class="gav-x so-gaveta" data-fecha-gaveta aria-label="Fechar o menu">×</button></div>
     <div class="lat-busca so-gaveta">${htmlBusca('gav')}</div>
-    ${!mc ? `<button type="button" class="lat-item lat-esh" data-escalinha-menu data-tip="Escalinha, a IA da escala (em breve)"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span><i class="lat-cad" aria-label="em breve"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i></button>` : ''}
+    ${!mc && eu?.escalinha ? `<button type="button" class="lat-item lat-esh${location.hash === '#escalinha' ? ' on' : ''}" data-escalinha-menu data-tip="Escalinha, a IA da escala"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span></button>` : ''}
+    ${!mc && !eu?.escalinha ? `<button type="button" class="lat-item lat-esh" data-escalinha-menu data-tip="Escalinha, a IA da escala (em breve)"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span><i class="lat-cad" aria-label="em breve"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i></button>` : ''}
     <nav aria-label="Seções">${principal.map(item).join('')}
       <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}
       ${meu ? `<p class="lat-sec">Sua conta</p>${item(meu)}` : ''}</nav>
@@ -767,7 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#lateral').addEventListener('click', e => {
     if (e.target.closest('[data-fecha-gaveta]')) fechaGaveta();
     else if (e.target.closest('[data-sair]')) sair();
-    else if (e.target.closest('[data-escalinha-menu]')) { fechaGaveta(false); abreEscalinha(); }
+    else if (e.target.closest('[data-escalinha-menu]')) { fechaGaveta(false); if (eu?.escalinha) ir('escalinha'); else abreEscalinha(); }
     else if (e.target.closest('[data-recolher]')) { gravar('menuRecolhido', menuRecolhido() ? '' : '1'); aplicaRecolhido(); }
     else if (e.target.closest('.lat-g')) {
       const g = e.target.closest('.lat-grupo');
@@ -1202,6 +1203,7 @@ const BUSCA_EXTRA = [
   ['colaboradores/setores', 'Setores', 'setor acougue caixa cozinha'],
   ['unidades', 'Unidades e empresas', 'nova unidade filial loja outra empresa trocar empresa'],
   ['indique', 'Indique e ganhe', 'indicar indicacao link amigo comissao ganhar'],
+  ['configuracoes', 'Recomeçar do zero', 'zerar apagar reiniciar recomecar comecar de novo resetar'],
 ];
 const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function htmlBusca(id) {

@@ -404,13 +404,14 @@ app.get('/api/eu', logado, erro(async (req, res) => {
   const { sessao_v, ...u } = req.u;
   const { rows } = await q(`select m.conta_id id, coalesce(c.empresa, c.nome) empresa, m.papel from membros m
     join usuarios c on c.id=m.conta_id where m.usuario_id=$1 order by c.empresa`, [u.id]);
-  const { rows: o } = await q(`select origem, vistos, criado_em, (select count(*)::int from uso_diario d where d.usuario_id=usuarios.id) dias_uso
+  const { rows: o } = await q(`select origem, vistos, criado_em, escalinha, (select count(*)::int from uso_diario d where d.usuario_id=usuarios.id) dias_uso
     from usuarios where id=$1`, [u.id]);
   const plano = u.plano || (u.acesso_liberado || u.vencido ? 'vitalicio' : null);
   res.json({ ...u, plano, acesso_liberado: u.acesso_liberado || LIBERAR_TUDO === '1', checkout: PLANOS.checkout[plano === 'mensal' || plano === 'anual' ? plano : 'anual'],
     checkouts: PLANOS.checkout, planos: infoPlanos(),
     contador: o[0]?.origem === 'contador' || rows.some(r => r.papel === 'contador'),
     vistos: o[0]?.vistos || {}, criado_em: o[0]?.criado_em || null, dias_uso: o[0]?.dias_uso || 0,
+    escalinha: require('./escalinha.js').liberadaPara({ email: u.email, escalinha: o[0]?.escalinha }, process.env),
     contas: [{ id: u.id, empresa: u.empresa || u.nome, papel: 'dono' }, ...rows] });
 }));
 
@@ -685,6 +686,8 @@ app.patch('/api/admin/clientes/:id', admin, erro(async (req, res) => {
     const r = await liberarCompra({ email: u.email, nome: u.nome, origem: 'manual', plano, acesso_ate: ate });
     return res.json({ ok: true, plano: r.plano, acesso_ate: r.acesso_ate });
   }
+  // liga ou desliga a Escalinha (conversa com IA) só para esta conta
+  if (typeof b.escalinha === 'boolean') { await q('update usuarios set escalinha=$2 where id=$1', [u.id, b.escalinha]); return res.json({ ok: true, escalinha: b.escalinha }); }
   if (b.acesso_liberado) await liberarCompra({ email: u.email, nome: u.nome, origem: 'manual' }); // liberar à mão = sem vencimento
   else await q("update usuarios set acesso_liberado=false, liberado_em=null where id=$1", [u.id]);
   res.json({ ok: true });
