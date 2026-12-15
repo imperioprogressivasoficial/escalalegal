@@ -6,44 +6,51 @@
   const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
   function cabecalhos(extra = {}) { const h = { ...extra }; if (contaAtual()?.id) h['x-conta'] = contaAtual().id; return h; }
 
-  // aoTexto(texto): chamado enquanto a pessoa fala (só no modo ao vivo)
-  function Escuta({ aoTexto = () => {}, aoErro = () => {} } = {}) {
+  // aoTexto(texto): chamado enquanto a pessoa fala (só no modo ao vivo). Áudio longo (10 minutos ou mais): o reconhecimento
+  // religa sozinho a cada pausa e guarda o que já ouviu; no Android ouve frase a frase (o modo contínuo de lá repete frases).
+  const MAX_MIN = 30;
+  function Escuta({ aoTexto = () => {}, aoErro = () => {}, aoFim = () => {} } = {}) {
     const Rec = SR();
     const podeGravar = !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
-    let rec = null, ativo = false, base = '', fim = '', media = null, pedacos = [], fluxo = null;
+    const android = /android/i.test(navigator.userAgent);
+    let rec = null, ativo = false, base = '', fim = '', sessao = '', media = null, pedacos = [], fluxo = null, comecou = 0, limite = null;
     const modo = Rec ? 'ao-vivo' : podeGravar ? 'gravar' : null;
-    const texto = meio => (base + fim + (meio || '')).replace(/\s+/g, ' ').trimStart();
+    const texto = meio => (base + fim + sessao + (meio || '')).replace(/\s+/g, ' ').trimStart();
+    const novaSessao = () => {
+      rec = new Rec(); rec.lang = 'pt-BR'; rec.continuous = !android; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onresult = ev => { let f = '', m = ''; for (const r of ev.results) r.isFinal ? (f += r[0].transcript + ' ') : (m += r[0].transcript); sessao = f; aoTexto(texto(m)); };
+      rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { ativo = false; aoErro('Libere o microfone para o app.'); aoFim(); } };
+      rec.onend = () => { fim += sessao; sessao = ''; if (ativo) { try { novaSessao(); rec.start(); } catch { setTimeout(() => { if (ativo) { try { novaSessao(); rec.start(); } catch { ativo = false; aoFim(); } } }, 300); } } };
+    };
     async function comeca(antes = '') {
-      base = antes.trim() ? antes.trim() + ' ' : ''; fim = '';
-      if (modo === 'ao-vivo') {
-        rec = new Rec(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
-        rec.onresult = ev => { let f = '', m = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; r.isFinal ? (f += r[0].transcript + ' ') : (m += r[0].transcript); } fim += f; aoTexto(texto(m)); };
-        rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { ativo = false; aoErro('Libere o microfone para o app.'); } };
-        // o navegador para sozinho depois de um silêncio: continua ouvindo até a pessoa tocar de novo (áudio inteiro)
-        rec.onend = () => { if (ativo) { try { rec.start(); } catch { ativo = false; } } };
-        rec.start(); ativo = true; return;
-      }
+      base = antes.trim() ? antes.trim() + ' ' : ''; fim = ''; sessao = ''; comecou = Date.now();
+      clearTimeout(limite); limite = setTimeout(() => { if (ativo) aoFim(true); }, MAX_MIN * 60e3);
+      if (modo === 'ao-vivo') { novaSessao(); rec.start(); ativo = true; return; }
       if (modo === 'gravar') {
-        fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
-        pedacos = []; media = new MediaRecorder(fluxo);
+        fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        pedacos = [];
+        // voz em 24 kbps: 30 minutos cabem em uns 5 MB
+        try { media = new MediaRecorder(fluxo, { audioBitsPerSecond: 24000 }); } catch { media = new MediaRecorder(fluxo); }
         media.ondataavailable = e => { if (e.data?.size) pedacos.push(e.data); };
         media.start(1000); ativo = true; return;
       }
       throw new Error('Este aparelho não grava aqui. Escreva a mensagem.');
     }
     async function para() {
+      clearTimeout(limite);
       if (!ativo) return texto();
       ativo = false;
-      if (modo === 'ao-vivo') { try { rec.stop(); } catch {} await new Promise(r => setTimeout(r, 350)); return texto(); }
+      if (modo === 'ao-vivo') { await new Promise(r => { const o = rec.onend; rec.onend = () => { o?.(); r(); }; try { rec.stop(); } catch { r(); } setTimeout(r, 1500); }); return texto(); }
       await new Promise(r => { media.onstop = r; try { media.stop(); } catch { r(); } });
       fluxo?.getTracks().forEach(t => t.stop());
       const blob = new Blob(pedacos, { type: media.mimeType || 'audio/webm' });
       const r = await fetch('/api/escalinha/audio', { method: 'POST', headers: cabecalhos({ 'Content-Type': blob.type || 'audio/webm' }), body: blob });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.erro || 'Não deu para ouvir o áudio. Escreva a mensagem.');
-      fim = j.texto + ' '; return texto();
+      fim = (j.texto || '') + ' '; return texto();
     }
-    return { modo, comeca, para, get ativo() { return ativo; } };
+    const tempo = () => { const s = Math.floor((Date.now() - comecou) / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+    return { modo, comeca, para, tempo, get ativo() { return ativo; } };
   }
   window.Escuta = Escuta;
 
@@ -106,15 +113,23 @@
     txt.oninput = ajusta;
     txt.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envia(txt.value); } };
     raiz.querySelector('#eshNova').onclick = () => { c = { id: Math.random().toString(36).slice(2, 12), msgs: [] }; salva(c); pinta(); txt.focus(); };
-    const micOn = on => { mic.classList.toggle('on', on); mic.setAttribute('aria-pressed', on); mic.setAttribute('aria-label', on ? 'Parar e enviar' : 'Falar'); txt.placeholder = on ? 'Ouvindo… toque no microfone para enviar' : 'Pergunte para a Escalinha'; };
+    const aviso = raiz.querySelector('.eshc-aviso'), avisoTxt = aviso.textContent; let relogio = null;
+    const micOn = on => {
+      mic.classList.toggle('on', on); mic.setAttribute('aria-pressed', on); mic.setAttribute('aria-label', on ? 'Parar e enviar' : 'Falar');
+      txt.placeholder = on ? 'Ouvindo… fale à vontade, pode ser um áudio longo' : 'Pergunte para a Escalinha';
+      clearInterval(relogio);
+      if (on) { const p = () => { aviso.textContent = `Gravando ${escuta.tempo()} · toque no microfone para enviar`; }; p(); relogio = setInterval(p, 1000); }
+      else aviso.textContent = avisoTxt;
+    };
+    const paraEEnvia = async () => {
+      micOn(false); mic.disabled = true;
+      try { const t = await escuta.para(); txt.value = t; ajusta(); if (t.trim()) envia(t); }
+      catch (e) { window.toast?.(e.message); }
+      mic.disabled = false;
+    };
     mic.onclick = async () => {
-      if (escuta?.ativo) {
-        micOn(false); mic.disabled = true;
-        try { const t = await escuta.para(); txt.value = t; ajusta(); if (t.trim()) envia(t); }
-        catch (e) { window.toast?.(e.message); }
-        mic.disabled = false; return;
-      }
-      escuta = Escuta({ aoTexto: t => { txt.value = t; ajusta(); }, aoErro: m => { micOn(false); window.toast?.(m); } });
+      if (escuta?.ativo) return paraEEnvia();
+      escuta = Escuta({ aoTexto: t => { txt.value = t; ajusta(); }, aoErro: m => { micOn(false); window.toast?.(m); }, aoFim: limite => { if (limite) window.toast?.('Chegou a 30 minutos: enviei o que você falou.'); if (escuta?.ativo) paraEEnvia(); else micOn(false); } });
       if (!escuta.modo) return window.toast?.('Este aparelho não grava aqui. Escreva a mensagem.');
       try { await escuta.comeca(txt.value); micOn(true); } catch (e) { window.toast?.(e.message || 'Não deu para usar o microfone.'); }
     };

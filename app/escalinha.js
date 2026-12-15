@@ -58,14 +58,14 @@ const DIA_CURTO = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CICLOS, SETORES, E = process.env }) {
   const express = require('express');
   // áudio inteiro gravado no aparelho (webm/ogg/mp4) → texto. Usado no quiz e na conversa.
-  app.post('/api/escalinha/audio', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '12mb' }), ...L, limite(40), erro(async (req, res) => {
+  app.post('/api/escalinha/audio', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '30mb' }), ...L, limite(40), erro(async (req, res) => {
     const buf = Buffer.isBuffer(req.body) ? req.body : null;
     if (!buf || buf.length < 800) return res.status(400).json({ erro: 'O áudio ficou muito curto. Grave de novo.' });
     const url = urlDo(E, 'audio');
     if (!url) return res.status(503).json({ erro: 'A Escalinha não está ouvindo agora. Escreva o que queria dizer.' });
     const mime = String(req.get('content-type') || 'audio/webm').split(';')[0].slice(0, 40);
     try {
-      const r = await chamaN8n(url, { audio: buf.toString('base64'), mime }, E, 90000);
+      const r = await chamaN8n(url, { audio: buf.toString('base64'), mime }, E, 240000);
       const texto = limpa(r?.texto, 8000);
       if (!texto) return res.status(422).json({ erro: 'Não deu para entender o áudio. Fale mais perto do microfone ou escreva.' });
       res.json({ texto });
@@ -75,34 +75,50 @@ module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CI
     }
   }));
 
-  // dados da empresa para a conversa: unidades, horário, quem trabalha e a escala desta semana
+  // dados da empresa para a conversa: unidades, horário, mínimo, quem trabalha, ausências e a escala desta semana e da próxima
+  const Escala = require('./public/scheduler.js');
+  const br = d => String(d).slice(0, 10).split('-').reverse().join('/');
   async function contexto(contaId, nomeEmpresa) {
     const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-    const { rows: eqs } = await q('select id, nome, abertos, abre, fecha, setor, folgas_separadas, feriados_config from equipes where usuario_id=$1 order by id limit 30', [contaId]);
-    const linhas = [`Empresa: ${nomeEmpresa || ''}`, `Hoje: ${hoje.split('-').reverse().join('/')}`];
+    const dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const { rows: eqs } = await q('select id, nome, abertos, minimo, abre, fecha, setor, folgas_separadas, feriados_config, criticas from equipes where usuario_id=$1 order by id limit 30', [contaId]);
+    const linhas = [`Empresa: ${nomeEmpresa || ''}`, `Hoje: ${DIA_CURTO[dow]} ${br(hoje)}`, `Limite semanal hoje: ${Escala.limiteSemanal(hoje)}h`, `Unidades: ${eqs.length}`];
     for (const e of eqs) {
-      const ab = Array.isArray(e.abertos) ? e.abertos : [];
-      linhas.push(`\nUnidade ${e.nome}: abre ${DIA_CURTO.filter((_, i) => ab[i]).join(', ') || '?'}${e.abre ? `, ${e.abre}–${e.fecha}` : ''}; feriados: ${e.feriados_config?.padrao === 'abre' ? 'abre' : 'fecha'}; folgas ${e.folgas_separadas ? 'separadas' : 'juntas quando dá'}.`);
-      const { rows: fs } = await q('select id, nome, cargo, entrada, saida, folga_fixa, regime from funcionarios where equipe_id=$1 and ativo is not false order by nome limit 120', [e.id]);
-      linhas.push(`Colaboradores (${fs.length}): ` + fs.map(f => `${f.nome}${f.cargo ? ` (${f.cargo})` : ''}${f.entrada ? ` ${f.entrada}–${f.saida}` : ''}${f.regime && f.regime !== '5x2' ? ` ${f.regime}` : ''}${f.folga_fixa?.length ? ` folga fixa ${f.folga_fixa.map(d => DIA_CURTO[d]).join('/')}` : ''}`).join('; '));
-      const { rows: [esc] } = await q(`select inicio, funcionarios, dados from escalas where equipe_id=$1 and inicio <= $2::date and inicio + semanas * 7 > $2::date order by criado_em desc limit 1`, [e.id, hoje]);
-      if (esc) {
-        const ini = new Date(esc.inicio), s = Math.floor((new Date(hoje) - ini) / (7 * 864e5)), sem = esc.dados?.[s];
-        if (Array.isArray(sem)) linhas.push('Escala desta semana (Seg..Dom, T=trabalha, F=folga): ' + (esc.funcionarios || []).map((f, i) => `${f.nome}: ${(sem[i] || []).join('')}`).join('; '));
+      const ab = Array.isArray(e.abertos) ? e.abertos : [], mi = Array.isArray(e.minimo) ? e.minimo : [];
+      linhas.push(`\n### Unidade ${e.nome} (${Escala.SETORES[e.setor]?.nome || e.setor || 'negócio'})`);
+      linhas.push(`Abre: ${DIA_CURTO.map((d, i) => ab[i] ? `${d} (mínimo ${mi[i] || 1})` : null).filter(Boolean).join(', ') || '?'}${e.abre ? `; horário ${e.abre}–${e.fecha}` : ''}; feriados: ${e.feriados_config?.padrao === 'abre' ? 'abre' : 'fecha'}; folgas ${e.folgas_separadas ? 'sempre separadas' : 'juntas quando dá'}.`);
+      if (Array.isArray(e.criticas) && e.criticas.length) linhas.push('Não pode faltar: ' + e.criticas.map(c => `${c.nome} (mínimo ${Math.max(...(c.minimo || [1]))}/dia)`).join(', '));
+      const { rows: fs } = await q('select id, nome, cargo, entrada, saida, folga_fixa, regime, dias_semana, sem_feriado from funcionarios where equipe_id=$1 and ativo is not false order by nome limit 120', [e.id]);
+      linhas.push(`Colaboradores (${fs.length}): ` + fs.map(f => `${f.nome}${f.cargo ? ` (${f.cargo})` : ''}${f.entrada ? ` ${String(f.entrada).slice(0, 5)}–${String(f.saida).slice(0, 5)}` : ''}${f.regime && f.regime !== '5x2' ? ` ${f.regime}` : f.dias_semana && f.dias_semana !== 5 ? ` ${f.dias_semana} dias/sem` : ''}${f.folga_fixa?.length ? ` folga fixa ${f.folga_fixa.map(d => DIA_CURTO[d]).join('/')}` : ''}${f.sem_feriado ? ' não trabalha feriado' : ''}`).join('; '));
+      const ids = fs.map(f => f.id);
+      if (ids.length) {
+        const { rows: oc } = await q(`select f.nome, o.tipo, o.inicio::text as inicio, o.fim::text as fim, o.horas from ocorrencias o join funcionarios f on f.id=o.funcionario_id
+          where o.funcionario_id = any($1::int[]) and o.fim >= $2::date - 31 and o.inicio <= $2::date + 60 and o.tipo <> 'banco_horas' order by o.inicio limit 60`, [ids, hoje]);
+        if (oc.length) linhas.push('Ausências (último mês e próximos 60 dias): ' + oc.map(o => `${o.nome}: ${Escala.OCORRENCIAS[o.tipo]?.nome || o.tipo} ${br(o.inicio)}${String(o.fim).slice(0, 10) !== String(o.inicio).slice(0, 10) ? ' a ' + br(o.fim) : ''}`).join('; '));
+      }
+      const { rows: escs } = await q(`select inicio::text as inicio, semanas, funcionarios, dados from escalas where equipe_id=$1 and inicio + semanas * 7 > $2::date and inicio <= $2::date + 7 order by criado_em desc, id desc`, [e.id, hoje]);
+      for (const k of [0, 1]) {
+        const alvo = Escala.somaDias(hoje, k * 7 - dow);
+        const esc = escs.find(x => x.inicio <= alvo && Escala.somaDias(x.inicio, x.semanas * 7) > alvo);
+        if (!esc) continue;
+        const s = Math.round((new Date(alvo) - new Date(esc.inicio)) / (7 * 864e5)), sem = esc.dados?.[s];
+        if (!Array.isArray(sem)) continue;
+        const cab = DIA_CURTO.map((d, i) => `${d} ${br(Escala.somaDias(alvo, i)).slice(0, 5)}`).join(' | ');
+        linhas.push(`Escala da ${k ? 'próxima semana' : 'semana atual'} (${cab}; T=trabalha, F=folga, ${Object.entries(Escala.COD_NOME).map(([c, n]) => c + '=' + n).join(', ')}): ` + (esc.funcionarios || []).map((f, i) => `${f.nome}: ${(sem[i] || []).join('')}`).join('; '));
       }
     }
-    return linhas.join('\n').slice(0, 6000);
+    return linhas.join('\n').slice(0, 14000);
   }
   app.post('/api/escalinha/mensagem', ...L, limite(60), erro(async (req, res) => {
     const { rows: [eu] } = await q('select email, escalinha from usuarios where id=$1', [req.u.id]);
     if (!liberadaPara(eu, E)) return res.status(403).json({ erro: 'A Escalinha chega em breve para a sua conta.', bloqueada: true });
-    const mensagem = limpa(req.body?.mensagem, 6000);
+    const mensagem = limpa(req.body?.mensagem, 20000);
     if (!mensagem) return res.status(400).json({ erro: 'Escreva ou grave a sua pergunta.' });
     const url = urlDo(E, 'chat');
     if (!url) return res.status(503).json({ erro: 'A Escalinha não está disponível agora.' });
     const conversa = String(req.body?.conversa_id || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'geral';
     try {
-      const r = await chamaN8n(url, { conversa_id: `${req.u.id}-${req.conta.id}-${conversa}`, mensagem, contexto: await contexto(req.conta.id, req.conta.empresa) }, E, 60000);
+      const r = await chamaN8n(url, { conversa_id: `${req.u.id}-${req.conta.id}-${conversa}`, mensagem, contexto: await contexto(req.conta.id, req.conta.empresa), conhecimento: require('./suporte/escalinha-conhecimento.js').conhecimento() }, E, 60000);
       const resposta = String(r?.resposta || '').slice(0, 8000).trim();
       if (!resposta) throw new Error('vazio');
       res.json({ resposta });
@@ -113,7 +129,7 @@ module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CI
   }));
 
   app.post('/api/onboarding/fala', L, soDono, limite(30), erro(async (req, res) => {
-    const texto = limpa(req.body?.texto, 6000);
+    const texto = limpa(req.body?.texto, 20000);
     if (!texto || texto.length < 15) return res.status(400).json({ erro: 'Conte um pouco mais: que dias abre, quantas pessoas em cada função e as folgas de hoje.' });
     const url = urlDe(E);
     if (!url) return res.status(503).json({ erro: 'A Escalinha não está disponível agora. Responda pelas perguntas, leva 2 minutos.' });

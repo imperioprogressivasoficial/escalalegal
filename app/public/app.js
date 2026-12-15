@@ -748,8 +748,9 @@ function wizDesenha() {
       <ul class="fala-dicas"><li>Que dias abre e o horário</li><li>Quantas pessoas em cada função e o nome delas</li><li>Quem folga em dia certo, quem faz plantão 12x36</li><li>Se abre nos feriados</li></ul>
       ${SR ? `<button type="button" class="fala-mic" id="falaMic" aria-pressed="false"><span class="fala-bola" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span id="falaMicTxt">Tocar para falar</span></button>`
         : '<p class="nota info">Este navegador não grava aqui. Escreva abaixo ou use o microfone do teclado do celular.</p>'}
+      ${SR ? '<p class="dica fala-dica">Pode falar com calma, até 30 minutos. Esqueceu algo? Toque de novo e grave outro áudio: ele entra depois do anterior.</p>' : ''}
       <label for="falaTxt">${SR ? 'O que a Escalinha ouviu (dá para corrigir)' : 'Conte aqui'}</label>
-      <textarea id="falaTxt" rows="6" maxlength="6000" placeholder="Abre de segunda a sábado, das 8 às 18. Tenho 3 caixas...">${esc(wz.falaTexto || '')}</textarea>`;
+      <textarea id="falaTxt" rows="6" maxlength="20000" placeholder="Abre de segunda a sábado, das 8 às 18. Tenho 3 caixas...">${esc(wz.falaTexto || '')}</textarea>`;
     botao = 'Montar com a Escalinha';
   } else if (id === 'revisao') {
     etapa = 'Escalinha';
@@ -887,8 +888,13 @@ function wizDesenha() {
   if (id === 'audio') {
     const txt = $('#falaTxt'), mic = $('#falaMic');
     // áudio inteiro: ouve até a pessoa tocar de novo (sem limite de tempo); sem reconhecimento no aparelho, grava e o servidor transcreve
-    const esc_ = window.Escuta ? Escuta({ aoTexto: t => { txt.value = t; wz.falaTexto = t; }, aoErro: m => { erro(m + ' Ou escreva abaixo.'); visual(false); } }) : null;
-    const visual = on => { if (!mic) return; mic.classList.toggle('on', on); mic.setAttribute('aria-pressed', on); $('#falaMicTxt').textContent = on ? (esc_?.modo === 'gravar' ? 'Gravando… toque para terminar' : 'Ouvindo… toque para parar') : 'Tocar para falar'; };
+    const esc_ = window.Escuta ? Escuta({ aoTexto: t => { txt.value = t; wz.falaTexto = t; txt.scrollTop = txt.scrollHeight; }, aoErro: m => { erro(m + ' Ou escreva abaixo.'); visual(false); }, aoFim: () => para() }) : null;
+    let relogio = null;
+    const visual = on => {
+      if (!mic) return; mic.classList.toggle('on', on); mic.setAttribute('aria-pressed', on); clearInterval(relogio);
+      const rot = () => { $('#falaMicTxt').textContent = `${esc_?.modo === 'gravar' ? 'Gravando' : 'Ouvindo'} ${esc_.tempo()} · toque para parar`; };
+      if (on) { rot(); relogio = setInterval(rot, 1000); } else $('#falaMicTxt').textContent = txt.value.trim() ? 'Gravar mais um áudio' : 'Tocar para falar';
+    };
     const para = async () => {
       if (!esc_?.ativo) return;
       visual(false); $('#falaMicTxt').textContent = esc_.modo === 'gravar' ? 'Transcrevendo o áudio…' : 'Tocar para falar';

@@ -60,3 +60,12 @@ test('Escalinha: conversa só para quem foi liberado no /admin ou pela lista de 
   assert.equal(urlDo({ SUPORTE_N8N_URL: 'https://n8n.exemplo.com/webhook/suporte' }, 'chat'), 'https://n8n.exemplo.com/webhook/escalinha-chat-5x2-9e2c47d1b6');
   assert.equal(urlDo({}, 'audio'), null);
 });
+
+test('Escalinha: o conhecimento traz a lei, as telas do app e as regras do motor', () => {
+  const { conhecimento } = require('../suporte/escalinha-conhecimento.js');
+  const c = conhecimento();
+  for (const t of ['16/12/2026', '42h', 'Lei 10.101', 'CLT art. 386', 'Ausências e férias', 'Farmácia', '12x36', 'Recomeçar do zero', 'Nunca diga "vitalício"'])
+    assert.ok(c.includes(t), 'falta: ' + t);
+  assert.ok(!/\{\{[A-Z_]+\}\}/.test(c), 'sobrou marcador do site');
+  assert.ok(c.length < 90000);
+});
