@@ -790,7 +790,8 @@ app.get('/api/admin/uso', admin, erro(async (_req, res) => {
   res.json({ ...tot.rows[0], dias: dias.rows, ranking: rank.rows, parados: parados.rows });
 }));
 
-app.get('/api/health', erro(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));
+const BUILD_ID = String(Date.now()); // muda a cada vez que o servidor sobe (cada publicação)
+app.get('/api/health', erro(async (_req, res) => { await q('select 1'); res.json({ ok: true, v: BUILD_ID }); }));
 app.get('/e/:token', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'escala.html')));
 app.get(['/app', '/app/*'], (_req, res) => res.sendFile(path.join(__dirname, 'public', 'app.html')));
 app.use(site.naoEncontrado);

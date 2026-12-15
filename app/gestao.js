@@ -1052,7 +1052,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // números do mês por funcionário, calculados das escalas vigentes + ocorrências
   async function calcularFechamento(contaId, mes, equipeId) {
     const de = mes + '-01', ate = fimDoMes(de);
-    const { rows: funcs } = await q(`select f.id, f.nome, f.cargo, f.matricula, f.admissao, f.ativo, e.id equipe_id, e.nome equipe
+    const { rows: funcs } = await q(`select f.id, f.nome, f.cargo, f.matricula, f.admissao, f.ativo, f.entrada, f.saida, f.horarios_dia, f.horarios_data, e.id equipe_id, e.nome equipe
       from funcionarios f join equipes e on e.id=f.equipe_id where e.usuario_id=$1 and ($2::int is null or e.id=$2)
       and (f.ativo or exists (select 1 from ocorrencias o where o.funcionario_id=f.id and o.fim >= $3 and o.inicio <= $4))
       order by e.nome, f.nome`, [contaId, equipeId || null, de, ate]);
@@ -1085,7 +1085,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       });
       const b = bancoDe[f.id] || {};
       const credito = +b.credito || 0, debito = -(+b.debito || 0);
-      return { ...f, ...c, horas_credito: credito, horas_debito: debito, banco_mes: Math.round((credito - debito) * 100) / 100, banco_saldo: +b.total || 0, codigos };
+      const { entrada: _en, saida: _sa, horarios_dia: _hd, horarios_data: _hx, ...base } = f;
+      return { ...base, horario: horarioDe(f), ...c, horas_credito: credito, horas_debito: debito, banco_mes: Math.round((credito - debito) * 100) / 100, banco_saldo: +b.total || 0, codigos };
     });
     return { mes, de, ate, dias, linhas };
   }
@@ -1115,10 +1116,10 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const leg = { T: 'T', F: 'F', X: 'FALTA', M: 'ATEST', V: 'FÉRIAS', L: 'AFAST', E: 'F.EXTRA', B: 'F.BANCO', '': '' };
     const cab = ['Equipe', 'Matrícula', 'Funcionário', 'Cargo', 'Dias trabalhados', 'Folgas', 'Domingos trabalhados', 'Feriados trabalhados',
       'Faltas', 'Atestado (dias)', 'Férias (dias)', 'Afastamento (dias)', 'Folgas extras', 'Horas extras (banco)', 'Horas a descontar (banco)',
-      'Banco de horas no mês', 'Saldo banco de horas', 'Dias sem escala', ...f.dias.map(d => d.data.slice(8) + '/' + d.data.slice(5, 7))];
+      'Banco de horas no mês', 'Saldo banco de horas', 'Dias sem escala', ...f.dias.map(d => d.data.slice(8) + '/' + d.data.slice(5, 7)), 'Horário'];
     const corpo = f.linhas.map(l => [l.equipe, l.matricula, l.nome, l.cargo, l.trabalhados, l.folgas, l.domingos, l.feriados, l.faltas, l.atestado,
       l.ferias, l.afastamento, l.folga_extra, numBR(l.horas_credito || 0), numBR(l.horas_debito || 0), numBR(l.banco_mes), numBR(l.banco_saldo), l.sem_escala,
-      ...l.codigos.map(c => leg[c])].map(celCsv).join(';'));
+      ...l.codigos.map(c => leg[c]), l.horario || ''].map(celCsv).join(';'));
     return '﻿' + [cab.join(';'), ...corpo].join('\r\n');
   }
   // arquivo de eventos para importar na folha: uma linha por funcionário x evento com quantidade

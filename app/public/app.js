@@ -1568,7 +1568,7 @@ function htmlQuadroMes(q, soCobertura) {
   const conf = soCobertura ? conferenciaMes(q, null, true) : null;
   return `<div class="rolagem" tabindex="0" role="region" aria-label="Quadro de folgas"><table class="tabela-escala tab-mes">
     <thead><tr><th>Funcionário</th>${q.dias.map(d => `<th class="${d.feriado ? 'fer' : ''}${d.semana ? ' com' : ''}${d.data === hojeIso() ? ' hoje' : ''}"${d.feriado ? ` title="Feriado: ${esc(d.feriado)}"` : ''}>${d.feriado ? `<i class="fer-ico" aria-hidden="true">${icoFer(d.feriado)}</i>` : ''}${d.data.slice(8)}<small>${diaSem(d.data)}</small></th>`).join('')}<th class="tot-folgas">Folgas</th><th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${q.funcs.map((f, fi) => `<tr${f.oculto ? ' class="oculto-lin"' : ''}><td><span class="nm-av">${avc(f.nome)}${esc(f.nome)}${olho(f)}</span></td>${q.linhas[fi].map((c, i) => {
+    <tbody>${q.funcs.map((f, fi) => `<tr${f.oculto ? ' class="oculto-lin"' : ''}><td><span class="nm-av">${avc(f.nome)}<span class="nm-hr">${esc(f.nome)}${f.horario ? `<small>${esc(f.horario)}</small>` : ''}</span>${olho(f)}</span></td>${q.linhas[fi].map((c, i) => {
       const fc = q.dias[i]?.feriado ? ' fer-col' : '';
       if (c === null) return `<td class="sem${fc}">–</td>`;
       if (c === 'X') return `<td class="fc${fc}">–</td>`;
@@ -2764,12 +2764,12 @@ async function telaFechamento() {
   const n = v => v ? `<b>${v}</b>` : '<span class="dica">0</span>';
   const h = v => v ? `<b>${v > 0 ? '+' : ''}${hmBH(v)}</b>` : '<span class="dica">0</span>';
   $('#fechResumo').innerHTML = `<table class="tab"><thead><tr><th>Colaborador</th>${equipes.length > 1 ? '<th>Unidade</th>' : ''}<th class="n">Trabalhou</th><th class="n">Folgas</th><th class="n">Domingos</th><th class="n">Feriados</th><th class="n">Faltas</th><th class="n">Atestado</th><th class="n">Férias</th><th class="n">Afast.</th><th class="n">Banco</th></tr></thead><tbody>
-    ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'pq')}<b>${esc(l.nome)}</b></span>${l.matricula ? ` <span class="dica">${esc(l.matricula)}</span>` : ''}</td>${equipes.length > 1 ? `<td>${esc(l.equipe)}</td>` : ''}
+    ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'pq')}<span class="nm-hr"><b>${esc(l.nome)}</b>${l.horario ? `<small>${esc(l.horario)}</small>` : ''}</span></span>${l.matricula ? ` <span class="dica">${esc(l.matricula)}</span>` : ''}</td>${equipes.length > 1 ? `<td>${esc(l.equipe)}</td>` : ''}
       <td class="n">${n(l.trabalhados)}</td><td class="n">${n(l.folgas)}</td><td class="n">${n(l.domingos)}</td><td class="n">${n(l.feriados)}</td><td class="n">${n(l.faltas)}</td><td class="n">${n(l.atestado)}</td>
       <td class="n">${n(l.ferias)}</td><td class="n">${n(l.afastamento)}</td><td class="n">${h(l.banco_mes)}</td></tr>`).join('')}</tbody></table>
     <p class="dica" style="margin-top:10px">Domingos e feriados = dias trabalhados. Feriado trabalhado: pagar em dobro ou dar outra folga (Lei 605/49).</p>`;
   $('#fechEspelho').innerHTML = `<table class="espelho"><thead><tr><th>Colaborador</th>${fech.dias.map(d => `<th class="${d.dia === 'Dom' ? 'dom' : ''} ${d.feriado ? 'fer' : ''}" title="${d.feriado ? esc(d.feriado) : ''}">${d.data.slice(8)}<br>${d.dia.slice(0, 1)}</th>`).join('')}</tr></thead><tbody>
-    ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'mi')}${esc(l.nome)}</span></td>${l.codigos.map((c, i) => `<td class="${c ? 'c-' + c : ''} ${fech.dias[i].dia === 'Dom' && !c ? 'dom' : ''}">${CURTO[c] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'mi')}<span class="nm-hr">${esc(l.nome)}${l.horario ? `<small>${esc(l.horario)}</small>` : ''}</span></span></td>${l.codigos.map((c, i) => `<td class="${c ? 'c-' + c : ''} ${fech.dias[i].dia === 'Dom' && !c ? 'dom' : ''}">${CURTO[c] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 $('#btnImpFech').onclick = () => { document.body.classList.add('print-fech'); window.print(); document.body.classList.remove('print-fech'); };
 $('#btnCsv').onclick = async () => {
@@ -3362,3 +3362,25 @@ $('#cfLogoTira').onclick = async () => {
   try { await api(`/api/equipes/${atual.id}/logo`, {method: 'DELETE'}); atual.logo_em = null; const u = equipes.find(x => x.id === atual.id); if (u) u.logo_em = null; pintaLogoUnidade(); toast('Logomarca tirada.'); }
   catch (err) { toast(err.message); }
 };
+
+// aba aberta desde antes de uma publicação: avisa e deixa atualizar com um toque (evita rodar código velho)
+(() => {
+  let v0 = null, avisou = false;
+  const confere = async () => {
+    if (avisou || document.hidden) return;
+    try {
+      const r = await fetch('/api/health', {cache: 'no-store'}); if (!r.ok) return;
+      const v = (await r.json()).v; if (!v) return;
+      if (v0 === null) { v0 = v; return; }
+      if (v !== v0) {
+        avisou = true;
+        const d = document.createElement('div'); d.setAttribute('role', 'status');
+        d.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#071d41;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center;max-width:92vw;font:600 .95rem "Public Sans",sans-serif';
+        d.innerHTML = '<span>Tem uma versão nova do Sua Escala 5x2.</span><button type="button" style="background:#ffcd07;color:#071d41;border:0;border-radius:8px;padding:8px 12px;font:700 .9rem inherit;cursor:pointer">Atualizar</button>';
+        d.querySelector('button').onclick = () => location.reload();
+        document.body.appendChild(d);
+      }
+    } catch {}
+  };
+  confere(); setInterval(confere, 5 * 60 * 1000); document.addEventListener('visibilitychange', confere);
+})();

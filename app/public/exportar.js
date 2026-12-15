@@ -437,7 +437,8 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
     ctx.fillStyle = fi % 2 ? '#ffffff' : '#fafbfc'; ctx.fillRect(M, y, W - 2 * M, linH);
     ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'left'; ctx.font = '700 17px "Public Sans", Arial, sans-serif';
     let nome = f.nome; while (ctx.measureText(nome).width > nomeW - 16 && nome.length > 3) nome = nome.slice(0, -2) + '…';
-    ctx.fillText(nome, M + 8, y + linH / 2);
+    ctx.fillText(nome, M + 8, y + linH / 2 - (f.horario ? 8 : 0));
+    if (f.horario) { ctx.fillStyle = '#5a6a82'; ctx.font = '500 12px "Public Sans", Arial, sans-serif'; ctx.fillText(f.horario, M + 8, y + linH / 2 + 10); ctx.fillStyle = '#0c1b33'; }
     q.linhas[fi].forEach((c, i) => {
       const cx = M + nomeW + colW * i;
       if (c === null || c === 'X') { ctx.fillStyle = '#f3f5f8'; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6); ctx.fillStyle = '#9aa3b2'; ctx.textAlign = 'center'; ctx.font = '600 15px "Public Sans", Arial, sans-serif'; ctx.fillText('–', cx + colW / 2, y + linH / 2); return; }
