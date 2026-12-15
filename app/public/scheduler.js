@@ -485,7 +485,8 @@
     // 4b. função que não pode faltar (farmacêutico, caixa, cozinha...)
     for (const c of opts.criticas || []) {
       const membros = e.funcionarios.map((f, i) => daFuncao(f, c) ? i : -1).filter(i => i >= 0);
-      if (!membros.length) { itens.push({ ok: false, titulo: `Ninguém marcado como ${c.nome}`, texto: `${c.explica || ''} Em Pessoas, edite e coloque a função ${c.nome} em quem faz esse trabalho.`.trim() }); continue; }
+      if (!(c.minimo || []).some(m => m > 0)) continue;
+      if (!membros.length) { itens.push({ ok: false, titulo: `Ninguém com a função ${c.nome}`, texto: `${c.explica || ''} Em Colaboradores, toque na pessoa e escolha a função ${c.nome}. Se ninguém faz mais esse trabalho, remova a função em Colaboradores → Funções.`.trim() }); continue; }
       const faltas = [];
       e.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (e.abertos[d] && (c.minimo?.[d] || 0) > 0 && !feriadoFechado(somaDias(e.inicio, s * 7 + d), opts.ctx)) { const p = membros.filter(i => sem[i]?.[d] === 'T').length; if (p < c.minimo[d]) faltas.push(`${somaDias(e.inicio, s * 7 + d).slice(8)}/${somaDias(e.inicio, s * 7 + d).slice(5, 7)}: ${p} de ${c.minimo[d]}`); } });
       itens.push(faltas.length
@@ -525,7 +526,7 @@
     const ha = horasAberto(opts.abre, opts.fecha);
     if (ha && ha > horasDia + 1) {
       const turnos = Math.ceil(ha / (horasDia + 1));
-      itens.push({ ok: null, titulo: `Aberto ${hm(ha)} por dia: ${turnos} turnos`, texto: `Cada pessoa trabalha ${hm(horasDia)} mais o almoço, então ninguém cobre o dia todo. O mínimo de cada dia precisa somar as pessoas de todos os turnos, e entre um dia e outro cada um precisa de 11h de descanso (CLT, art. 66).` });
+      itens.push({ ok: null, titulo: `Aberto ${hm(ha)} por dia: ${turnos} turnos`, texto: `Cada pessoa trabalha ${hm(horasDia)} mais o almoço, então ninguém cobre o dia todo. O mínimo de cada dia precisa somar as pessoas de todos os turnos, e entre um dia e outro cada um precisa de 11h de descanso (CLT, art. 66). É só um lembrete, não precisa ajustar nada. Se o horário estiver errado, mude em Menu → Configurações → Funcionamento.` });
     }
     // 6. feriados: fechado (todos folgam) ou aberto (quem trabalha recebe em dobro ou ganha outra folga)
     const fer = [];

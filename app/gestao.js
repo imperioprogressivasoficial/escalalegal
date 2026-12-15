@@ -210,10 +210,14 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const de = limpa(b.renomear?.de, 60), para = limpa(b.renomear?.para, 60);
     // mantém jornada e folgas já combinadas de cada função (renomeada leva junto)
     const funcoes = nomes.map(n => ({ ...(antes.find(f => f.nome === n) || (de && n === para && antes.find(f => f.nome === de)) || { n: 0 }), nome: n }));
-    const e = validaEquipe({ ...req.equipe, funcoes });
-    await q('update equipes set funcoes=$1 where id=$2', [JSON.stringify(e.funcoes), req.equipe.id]);
+    // a função que não pode faltar (criticas) acompanha: renomeada troca o nome, removida sai da exigência
+    const removida = limpa(b.remover, 60), mesma = (c, n) => (c.cargo || c.nome) === n;
+    const criticas = (Array.isArray(req.equipe.criticas) ? req.equipe.criticas : [])
+      .filter(c => !(removida && mesma(c, removida)))
+      .map(c => de && para && de !== para && mesma(c, de) ? { ...c, nome: para, cargo: para } : c);
+    const e = validaEquipe({ ...req.equipe, funcoes, criticas });
+    await q('update equipes set funcoes=$1, criticas=$2 where id=$3', [JSON.stringify(e.funcoes), JSON.stringify(e.criticas), req.equipe.id]);
     if (de && para && de !== para) await q('update funcionarios set cargo=$1 where equipe_id=$2 and cargo=$3', [para, req.equipe.id, de]);
-    const removida = limpa(b.remover, 60);
     if (removida) await q("update funcionarios set cargo='' where equipe_id=$1 and cargo=$2", [req.equipe.id, removida]);
     auditar(req, de && para ? `Renomeou a função ${de} para ${para}` : removida ? `Removeu a função ${removida}` : 'Alterou as funções da unidade');
     const { rows } = await q('select * from equipes where id=$1', [req.equipe.id]);
@@ -860,7 +864,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         inicial_editavel: !meus.some(l => l.data < de && !(l.obs === SALDO_INI && l.data === antes)), inicial: ini ? ini.horas : 0,
         outros: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO).reduce((t, l) => t + l.horas, 0)),
         // parte de "outros" que veio de folga banco (FB): débito ligado à folga por vinculo
-        folga_banco: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((t, l) => t + l.horas, 0)) };
+        folga_banco: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((t, l) => t + l.horas, 0)),
+        // o débito da folga banco aparece no dia da folga, para a linha somar igual ao No mês
+        fb: meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((o, l) => { o[l.data] = r4((o[l.data] || 0) + l.horas); return o; }, {}) };
     });
     return { mes, de, ate, pessoas };
   }

@@ -1364,7 +1364,9 @@ async function telaPlano() {
 // ================= escala (tela principal) =================
 // horas de cada um: as do setor da pessoa (Configurações → Setores), senão as da unidade
 const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id); return {horasPessoa: (fs || []).map(f => +st(f.setor_id)?.horas_dia || null), setorPessoa: (fs || []).map(f => st(f.setor_id)?.nome || null)}; };
-const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: eq.criticas || [], domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
+// exigência de função que ficou sem dono (função renomeada ou removida antes da correção) não vira aviso
+const criticasVivas = (eq, fs) => (eq.criticas || []).filter(c => !c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()));
+const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: criticasVivas(eq, fs), domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
 // sexo vem do cadastro atual (escalas antigas não guardavam) e os domingos seguidos de antes da semana entram na conta
 const comSexo = fs => fs.map(f => ({...f, sexo: f.sexo || funcs.find(x => x.id === f.id)?.sexo || null}));
 function domingosAntes(e, s) {
@@ -1375,7 +1377,7 @@ const analiseSemana = () => { const f = fatiaSemana(); return Escala.analisar(f,
 // avaliador: quando a escala não fecha, a conta em palavras simples e onde corrigir
 function htmlAvaliador() {
   if (!podeEditar()) return '';
-  const itens = Escala.avaliar(fatiaSemana(), opcoesAnalise(atual));
+  const fsem = fatiaSemana(), itens = Escala.avaliar(fsem, opcoesAnalise(atual, fsem.funcionarios));
   if (!itens.length) return '';
   return `<div class="cartao avaliador" role="region" aria-label="Por que a escala não fecha"><h3>Por que a escala não fecha</h3>
     <ul>${itens.map(i => `<li><b>${esc(i.titulo)}</b><span>${esc(i.texto)}</span></li>`).join('')}</ul>
@@ -2010,7 +2012,7 @@ async function telaBancoMes(mes) {
       ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês ${ii('noMes')}</th><th class="num">Saldo ${ii('saldo')}</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
-      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}${p.fb?.[d] ? `<small class="bhm-fb" title="Folga banco: sai do banco sozinho">FB ${hmBH(p.fb[d])}</small>` : ''}</td>`).join('')}
       <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
     <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, as horas daquele dia já saem do banco sozinhas e aparecem embaixo do No mês (não digite de novo na planilha). O saldo final vai para o fechamento.</p>`;
@@ -2028,7 +2030,7 @@ async function telaBancoMes(mes) {
       v.tr.querySelectorAll('input.bhm-c').forEach(i => { const x = leHora(i.value); i.classList.toggle('ruim', isNaN(x)); i.classList.toggle('neg', x < 0); i.classList.toggle('pos', x > 0); });
       v.tr.querySelector('.bhm-mes').textContent = hmBH(v.mesT) || '00:00'; v.tr.querySelector('.bhm-mes').className = `bhm-mes ${cls(v.mesT)}`;
       const b = v.tr.querySelector('.bhm-tot'); b.textContent = v.ruim ? 'confira' : (hmBH(v.saldo) || '00:00'); b.className = `bh-saldo bhm-tot ${cls(v.saldo)}`;
-      v.dv.forEach((x, i) => { if (!isNaN(x)) col[i] += x; }); tIni += isNaN(v.antes) ? 0 : v.antes; tMes += v.mesT; tSal += v.saldo;
+      v.dv.forEach((x, i) => { if (!isNaN(x)) col[i] += x + (v.p.fb?.[dias[i]] || 0); }); tIni += isNaN(v.antes) ? 0 : v.antes; tMes += v.mesT; tSal += v.saldo;
     });
     $$('.bhm-td').forEach(b => { const x = col[+b.dataset.col - 1]; b.textContent = hmBH(x); b.className = `bhm-td ${cls(x)}`; });
     [['#bhmTotIni', tIni], ['#bhmTotMes', tMes], ['#bhmTotSaldo', tSal]].forEach(([k, x]) => { $(k).textContent = hmBH(x) || '00:00'; $(k).className = cls(x); });
@@ -2096,9 +2098,36 @@ function cabImpBanco(sub) {
   return `<div class="bhm-titulo-imp"><img src="/img/logo-claro-completo.webp?v=1" alt="Sua Escala 5x2" width="814" height="148"><div class="bhi-tx"><b>Banco de horas</b><span>${emp ? esc(emp) + ' · ' : ''}${sub}</span></div><span class="bhi-dom">suaescala5x2.com</span></div>
     <div class="bhi-pe">Feito no Sua Escala 5x2 · suaescala5x2.com · impresso em ${new Date().toLocaleDateString('pt-BR')}</div>`;
 }
-function imprimeBanco() {
+// Impressão do banco de horas: monta uma cópia só para o papel. O cabeçalho vai no thead de uma tabela de fora,
+// que o navegador repete em toda página; cada unidade fica inteira numa página (não corta "AB ML" no meio).
+async function imprimeBanco() {
+  const v = $('#v-banco'), fonte = $('#bhCorpo'), cab = fonte?.querySelector('.bhm-titulo-imp'), pe = fonte?.querySelector('.bhi-pe');
+  if (!v || !cab) return;
+  const copia = no => {
+    const c = no.cloneNode(true);
+    const orig = [...no.querySelectorAll('input')];
+    c.querySelectorAll('input').forEach((inp, i) => { const sp = document.createElement('span'); sp.className = 'bhm-v ' + (inp.className || ''); sp.textContent = orig[i]?.value || ''; inp.replaceWith(sp); });
+    c.querySelectorAll('.ii').forEach(x => x.remove());
+    return c;
+  };
+  const doc = document.createElement('div'); doc.className = 'bhi-doc';
+  const t = document.createElement('table'); t.className = 'bhi-pag';
+  t.innerHTML = '<thead><tr><td></td></tr></thead><tbody><tr><td></td></tr></tbody><tfoot><tr><td><div class="bhi-esp"></div></td></tr></tfoot>';
+  const topo = copia(cab);
+  // com logomarca da empresa, ela vai no lugar da nossa (a nossa fica no rodapé)
+  const logo = await logoEmpresa().catch(() => null);
+  if (logo) { const im = topo.querySelector('img'); im.src = logo.src; im.alt = conta?.empresa || ''; im.removeAttribute('width'); im.removeAttribute('height'); topo.querySelector('.bhi-dom')?.remove(); }
+  t.tHead.rows[0].cells[0].appendChild(topo);
+  const corpo = t.tBodies[0].rows[0].cells[0];
+  let bloco = null;
+  for (const el of fonte.children) {
+    if (el.classList.contains('bhm-un')) { bloco = document.createElement('section'); bloco.className = 'bhi-bloco'; bloco.appendChild(copia(el)); corpo.appendChild(bloco); }
+    else if (el.classList.contains('bhm-wrap')) { if (!bloco) { bloco = document.createElement('section'); bloco.className = 'bhi-bloco'; corpo.appendChild(bloco); } bloco.appendChild(copia(el)); bloco = null; }
+  }
+  doc.appendChild(t); if (pe) doc.appendChild(copia(pe));
+  v.appendChild(doc);
   const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:0}'; document.head.appendChild(pg);
-  document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); pg.remove();
+  document.body.classList.add('print-bh'); window.print(); document.body.classList.remove('print-bh'); pg.remove(); doc.remove();
 }
 function bhControles() {
   return `<div class="bhm-vis"><div class="bhm-seg" role="group" aria-label="Ver por">${[['mes', 'Mês'], ['ano', 'Ano inteiro']].map(([k, t]) => `<button type="button" data-bmodo="${k}" aria-pressed="${bhModo === k}">${t}</button>`).join('')}</div>

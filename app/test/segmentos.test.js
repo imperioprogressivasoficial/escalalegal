@@ -43,7 +43,7 @@ test('análise avisa quando ninguém tem a função obrigatória', () => {
   const s = E.SETORES.farmacia, fs = ['A', 'B', 'C', 'D'].map(nome => ({ nome, cargo: 'Balconista' }));
   const { escala } = E.gerarEscala({ funcionarios: fs, abertos: s.abertos, minimo: s.minimo, semanas: 2 });
   const a = E.analisar({ inicio: '2027-02-01', semanas: 2, funcionarios: fs, abertos: s.abertos, minimo: s.minimo, dados: escala }, { criticas: s.criticas });
-  assert.ok(a.itens.some(i => i.ok === false && /Ninguém marcado como Farmacêutico/.test(i.titulo)));
+  assert.ok(a.itens.some(i => i.ok === false && /Ninguém com a função Farmacêutico/.test(i.titulo)));
 });
 
 test('farmácia pelo primeiro acesso: farmacêutico garantido todo dia', { skip: pular }, async t => {
@@ -90,4 +90,12 @@ test('farmácia pelo primeiro acesso: farmacêutico garantido todo dia', { skip:
   assert.equal(caixas.length, 3);
   e3.dados.forEach((sem, s) => { for (let d = 0; d < 7; d++) if (!(e3.feriados || []).includes(E.somaDias(e3.inicio, s * 7 + d))) assert.ok(caixas.some(i => sem[i][d] === 'T'), `caixa no dia ${d}`); });
   await pool.query('delete from usuarios where email=$1', [email]);
+});
+
+test('função obrigatória sem mínimo não vira aviso', () => {
+  const s = E.SETORES.farmacia, fs = ['A', 'B', 'C', 'D'].map(nome => ({ nome, cargo: 'Balconista' }));
+  const { escala } = E.gerarEscala({ funcionarios: fs, abertos: s.abertos, minimo: s.minimo, semanas: 1 });
+  const crit = s.criticas.map(c => ({ ...c, minimo: [0, 0, 0, 0, 0, 0, 0] }));
+  const a = E.analisar({ inicio: '2027-02-01', semanas: 1, funcionarios: fs, abertos: s.abertos, minimo: s.minimo, dados: escala }, { criticas: crit });
+  assert.ok(!a.itens.some(i => /Farmacêutico/.test(i.titulo)));
 });
