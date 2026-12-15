@@ -462,3 +462,6 @@ alter table equipes add column if not exists cep text;
 alter table equipes add column if not exists endereco text;
 alter table equipes add column if not exists uf text;
 alter table equipes add column if not exists cidade text;
+-- modelo da escala da unidade: 5x2 (nova lei, padrão) ou 6x1 (1 folga por semana, a pedido do cliente; a análise avisa que está fora da lei)
+alter table equipes add column if not exists modelo text not null default '5x2';
+alter table escalas add column if not exists modelo text;

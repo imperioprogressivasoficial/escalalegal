@@ -165,7 +165,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const cnpj = Cadastro.soCnpj(b.cnpj || ''), ufU = String(b.uf || '').toUpperCase();
     // onde fica a unidade (vazio = o endereço da empresa); o estado daqui manda nos feriados estaduais da unidade
     const local = { cep: String(b.cep || '').replace(/\D/g, '').slice(0, 8) || null, uf: UFS.includes(ufU) ? ufU : null, cidade: limpa(b.cidade, 80) || null, endereco: limpa(b.endereco, 160) || null };
-    return { ...local, folgas_separadas: !!b.folgas_separadas, cnpj: cnpj.length === 14 && Cadastro.cnpjValido(cnpj) ? cnpj : null, nome: limpa(b.nome, 80) || SETORES[setor].nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config: validaFeriados(b.feriados_config) };
+    return { ...local, modelo: b.modelo === '6x1' ? '6x1' : '5x2', folgas_separadas: !!b.folgas_separadas, cnpj: cnpj.length === 14 && Cadastro.cnpjValido(cnpj) ? cnpj : null, nome: limpa(b.nome, 80) || SETORES[setor].nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config: validaFeriados(b.feriados_config) };
   }
   // feriados da unidade: datas em que abre, datas tratadas como dia normal e feriados a mais (ex.: padroeiro do bairro)
   function validaFeriados(v) {
@@ -214,8 +214,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const cb = Cadastro.soCnpj(req.body?.cnpj || '');
     if (cb && !(cb.length === 14 && Cadastro.cnpjValido(cb))) return res.status(400).json({ erro: 'Esse CNPJ não confere. Veja se algum número ficou trocado.' });
     const e = validaEquipe({ ...req.equipe, ...req.body });
-    const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9, funcoes=$10, cnpj=$12, folgas_separadas=$13, cep=$14, uf=$15, cidade=$16, endereco=$17 where id=$11 returning *',
-      [e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes), req.equipe.id, e.cnpj, e.folgas_separadas, e.cep, e.uf, e.cidade, e.endereco]);
+    const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9, funcoes=$10, cnpj=$12, folgas_separadas=$13, cep=$14, uf=$15, cidade=$16, endereco=$17, modelo=$18 where id=$11 returning *',
+      [e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes), req.equipe.id, e.cnpj, e.folgas_separadas, e.cep, e.uf, e.cidade, e.endereco, e.modelo]);
     auditar(req, `Alterou o funcionamento da unidade ${e.nome}`);
     res.json(rows[0]);
   }));
@@ -370,7 +370,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // semana montada para trás: o domingo de folga sai só para quem já teria domingos seguidos demais depois
     const anteriores = domingoLivre ? fs.map(f => ({ domingos: domingoLivre.has(f.id) ? domingoSemanasPessoa(f, ds) - 1 : 0, seguidos: 0 })) : ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
     const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna, semFeriado: !!f.sem_feriado, fora: Setores.foraDoSetor(sets.find(x => x.id === f.setor_id)) })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
-      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, feriadosAbertos: await feriadosAbertosDe(req.conta.id, equipe, inicio, semanas), anteriores, inicio, aPartirDe: INICIO || undefined, semRodizio: !!domingoLivre, folgasSeparadas: !!equipe.folgas_separadas });
+      grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, feriadosAbertos: await feriadosAbertosDe(req.conta.id, equipe, inicio, semanas), anteriores, inicio, aPartirDe: equipe.modelo === '6x1' ? '2999-12-27' : INICIO || undefined, semRodizio: !!domingoLivre, folgasSeparadas: !!equipe.folgas_separadas });
     // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
     // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
     // quando a pessoa ainda está na equipe, o dia ainda é T/F e não tem ocorrência nele.
@@ -391,12 +391,12 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       // o ajuste que dizia que a pessoa trabalha no dia da folga fixa não vale mais se ela agora folga
       if (o.valor === 'F' && Array.isArray(r.ajustes)) r.ajustes = r.ajustes.filter(a => !(a.semana === s && a.funcionario === f && a.dia === d));
     }
-    const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados, criticas, setor, overrides, folgas_separadas)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,
+    const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados, criticas, setor, overrides, folgas_separadas, modelo)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
     [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(ehCiclo(f.regime) && { regime: f.regime, plantao: f.plantao }), ...(f.fds_alterna != null && { fds: f.fds_alterna }), ...(f.sem_feriado && { sem_feriado: true }) }))),
       JSON.stringify(equipe.abertos), JSON.stringify(equipe.minimo), JSON.stringify(r.escala), JSON.stringify(r.alertas), JSON.stringify(r.ajustes || []),
       JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i))),
-      JSON.stringify(equipe.criticas || []), equipe.setor || null, JSON.stringify(overrides), !!equipe.folgas_separadas]);
+      JSON.stringify(equipe.criticas || []), equipe.setor || null, JSON.stringify(overrides), !!equipe.folgas_separadas, equipe.modelo || '5x2']);
     auditar(req, `Gerou escala de ${semanas} semana(s) para ${equipe.nome} a partir de ${inicio.split('-').reverse().join('/')}${reaplicados ? `, mantendo ${reaplicados} ${reaplicados === 1 ? 'ajuste manual' : 'ajustes manuais'}` : ''}`);
     await notificar(req.conta.id, { tipo: 'escala', titulo: `Escala de ${equipe.nome} gerada`, texto: `${semanas} ${semanas === 1 ? 'semana' : 'semanas'} a partir de ${br(inicio)}, dentro da lei.`,
       link: 'escala', chave: `escala:${equipe.id}:${hojeBR()}` });
@@ -463,7 +463,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo)
       // A1: o que muda a escala também é o mínimo da função que não pode faltar e o segmento.
       // Escalas antigas não têm esses campos no snapshot: comparam como vazio e disparam o refazer uma vez.
-      || !igual(escala.criticas || [], eq.criticas || []) || (escala.setor ?? null) !== (eq.setor ?? null) || !!escala.folgas_separadas !== !!eq.folgas_separadas || semPre);
+      || !igual(escala.criticas || [], eq.criticas || []) || (escala.setor ?? null) !== (eq.setor ?? null) || !!escala.folgas_separadas !== !!eq.folgas_separadas || (escala.modelo || '5x2') !== (eq.modelo || '5x2') || semPre);
     let montada = false, avisoRefazer = null;
     // monta: semana sem escala (da atual em diante) ou semana futura desatualizada. A semana em curso nunca é refeita sozinha.
     // semana que já passou, sem escala, no mês em que a lei começa: monta a 6x1 para o mês ficar completo (só até a lei)
@@ -1197,8 +1197,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (!pessoas.length) return res.status(400).json({ erro: 'Informe pelo menos uma pessoa da equipe.' });
     const { rows: n } = await q('select count(*)::int c from equipes where usuario_id=$1', [req.conta.id]);
     if (n[0].c >= 300) return res.status(400).json({ erro: 'Limite de 300 unidades por empresa. Crie outra empresa em Mais.' });
-    const { rows: [eq] } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config, cnpj, folgas_separadas, cep, uf, cidade, endereco) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning *',
-      [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes), JSON.stringify(u.feriados_config), u.cnpj, u.folgas_separadas, u.cep, u.uf, u.cidade, u.endereco]);
+    const { rows: [eq] } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config, cnpj, folgas_separadas, cep, uf, cidade, endereco, modelo) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning *',
+      [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes), JSON.stringify(u.feriados_config), u.cnpj, u.folgas_separadas, u.cep, u.uf, u.cidade, u.endereco, u.modelo]);
     if (b.empresa || !(await configDe(req.conta.id)).segmento) await q(`insert into empresa_config (conta_id, segmento) values ($1,$2)
       on conflict (conta_id) do update set segmento=coalesce(empresa_config.segmento, excluded.segmento)`, [req.conta.id, u.setor]);
     await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, entrada, saida, intervalo_min, regime, plantao_inicio, fds_alterna, sem_feriado)

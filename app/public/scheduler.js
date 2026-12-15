@@ -438,7 +438,7 @@
   function analisar(e, opts = {}) {
     const horasDia = +opts.horasDia || 8, n = e.funcionarios.length, itens = [];
     const totalMin = e.minimo.reduce((a, m, d) => a + (e.abertos[d] ? m : 0), 0);
-    const necessarios = Math.ceil(totalMin / 5);
+    const diasTrab = opts.modelo === '6x1' ? 6 : 5, necessarios = Math.ceil(totalMin / diasTrab);
     const diasAbertos = e.abertos.filter(Boolean).length;
     // 1. gente suficiente
     const pess = k => `${k} ${k === 1 ? 'pessoa' : 'pessoas'}`, pl = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
@@ -448,7 +448,7 @@
     if (comCiclo) itens.push(diasEquipe + 1e-9 >= totalMin
       ? { ok: true, titulo: 'Gente suficiente', texto: `Somando os plantões e os dias de cada um, a equipe tem ${Math.round(diasEquipe)} dias de trabalho por semana para os ${totalMin} que o mínimo pede.` }
       : { ok: false, titulo: 'Gente de menos para o mínimo', texto: `Somando os plantões e os dias de cada um, a equipe tem ${Math.round(diasEquipe)} dias de trabalho por semana, mas o mínimo pede ${totalMin}. Reduza o mínimo de algum dia ou contrate.` });
-    else if (n >= necessarios) itens.push({ ok: true, titulo: 'Gente suficiente', texto: `Com ${pess(n)} trabalhando 5 dias, dá para cobrir o mínimo que você definiu (precisa de ${necessarios}).` });
+    else if (n >= necessarios) itens.push({ ok: true, titulo: 'Gente suficiente', texto: `Com ${pess(n)} trabalhando ${diasTrab} dias, dá para cobrir o mínimo que você definiu (precisa de ${necessarios}).` });
     else itens.push({ ok: false, titulo: `Falta${necessarios - n > 1 ? 'm' : ''} ${necessarios - n} pessoa${necessarios - n > 1 ? 's' : ''}`, texto: `Para cobrir o mínimo de todos os dias com folgas de 2 dias, são precisas ${necessarios} pessoas. Você tem ${n}. Reduza o mínimo de algum dia ou contrate.` });
     // 2. cobertura dia a dia
     const furos = [];
@@ -459,9 +459,12 @@
       : { ok: true, titulo: 'Todos os dias cobertos', texto: 'Nenhum dia fica com menos gente que o mínimo.' });
     // 3. duas folgas por semana
     const semDuas = [];
-    e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length, seis = somaDias(e.inicio, s * 7 + 6) < INICIO_5X2; if (livres < (seis ? 1 : 2) && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
+    e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length, seis = somaDias(e.inicio, s * 7 + 6) < INICIO_5X2 || opts.modelo === '6x1'; if (livres < (seis ? 1 : 2) && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
+    // unidade em 6x1 por escolha do cliente: 1 folga por semana, mas a partir de 16/12/2026 a lei pede 2
+    if (opts.modelo === '6x1' && somaDias(e.inicio, (e.dados.length || 1) * 7 - 1) >= INICIO_5X2)
+      itens.push({ ok: false, lei: true, titulo: 'Escala 6x1', texto: 'Esta unidade está em 6x1 (1 folga por semana). Desde 16/12/2026 a lei pede 2 folgas por semana (EC 141/2026). Para mudar: Menu → Configurações → Funcionamento.' });
     itens.push(semDuas.length ? { ok: false, lei: true, titulo: 'Folga faltando', texto: `Sem as 2 folgas da semana: ${semDuas.slice(0, 3).join(', ')}${semDuas.length > 3 ? '…' : ''}. Ajuste clicando no dia.` }
-      : { ok: true, titulo: '2 folgas por semana para todos', texto: 'Ninguém trabalha mais de 5 dias na semana.' });
+      : { ok: true, titulo: opts.modelo === '6x1' ? '1 folga por semana para todos' : '2 folgas por semana para todos', texto: opts.modelo === '6x1' ? 'Ninguém fica sem a folga da semana.' : 'Ninguém trabalha mais de 5 dias na semana.' });
     // 4. domingo (comércio: 1 a cada 3 semanas; demais: 1 a cada 4; mulheres: 1 a cada 2, CLT art. 386)
     // opts.domingosAntes[i]: domingos seguidos que a pessoa já trabalhou antes do período analisado
     const ds = +opts.domingoSemanas || 3;
@@ -495,7 +498,7 @@
     const hDia = idx5.length ? Math.max(...idx5.map(horasDe)) : horasDia;
     const ondeH = idx5.length && new Set(idx5.map(horasDe)).size > 1 ? opts.setorPessoa?.[idx5.find(i => horasDe(i) === hDia)] : null;
     const emH = ondeH ? ` (${ondeH})` : '';
-    const lim = limiteSemanal(e.inicio), semanais = Math.round(hDia * 5 * 10) / 10;
+    const lim = limiteSemanal(e.inicio), semanais = Math.round(hDia * (opts.modelo === '6x1' ? 6 : 5) * 10) / 10;
     const limFim = limiteSemanal(somaDias(e.inicio, e.semanas * 7 - 1));
     const limMin = Math.min(lim, limFim);
     // transição (42h): até 8h24 por dia em 5 dias, sem hora extra (liminar do STF de 12/11/2026, ADIs 8.041 e 8.042)

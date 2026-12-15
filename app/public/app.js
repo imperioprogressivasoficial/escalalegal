@@ -539,9 +539,10 @@ function perguntas() {
   if (wz.soUnidade || !wz.temSegmento) q.push('negocio');
   if (wz.soUnidade || (!wz.fila && (conta.unidades_qtd || 1) > 1)) q.push('nome');
   // falar com a Escalinha (áudio ou texto) ou responder pergunta por pergunta; pela fala, as perguntas vêm preenchidas para conferir
-  q.push('como');
+  q.push('modelo', 'como');
   if (wz.como === 'audio') q.push('audio', 'revisao');
-  q.push('dias', 'feriados', 'jeito', 'funcoes', 'nomes');
+  // em 6x1 só há 1 folga: não tem "juntas ou separadas"
+  q.push('dias', 'feriados', ...(wz.modelo === '6x1' ? [] : ['jeito']), 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
   q.push('regimes');
   // dias certos de não trabalhar: só para quem está em 5x2 (plantão e fim de semana revezado já têm os dias definidos)
@@ -650,7 +651,7 @@ function jornadaDe(f) {
 // sugestão dentro da lei: 5 dias, 8h por dia (40h, já no limite final), 1h de almoço, começando quando abre
 function sugereFuncao(f) {
   if (f.dias) return;
-  f.dias = 5; f.intervalo = 60; f.entrada = wz.un.abre || '08:00'; f.saida = horaDe(minDe(f.entrada) + 8 * 60 + 60);
+  f.dias = 5; f.intervalo = 60; f.entrada = wz.un.abre || '08:00'; f.saida = horaDe(minDe(f.entrada) + (wz.modelo === '6x1' ? 7 : 8) * 60 + 60);
   f.folga = {modo: 'rodizio', dias: []}; f.minMudou = false; f.minimo = minimoSugerido(f);
 }
 const abertosN = () => wz.un.abertos.filter(Boolean).length || 1;
@@ -660,7 +661,8 @@ const feriadoAbreWz = () => wz.un.feriados ? wz.un.feriados === 'abre' : !!wz.un
 function regimesSugeridos() {
   wz.regimes ||= {};
   const sug = seg(wz.setor || 'outro').regimes || {};
-  comPessoas().forEach(([x, fi2]) => { for (let k = 0; k < x.n; k++) { const ch = fi2 + ':' + k; if (!(ch in wz.regimes) && sug[x.nome]) wz.regimes[ch] = sug[x.nome]; } });
+  // escolheu "12x36 ou outro plantão": todo mundo começa em 12x36 e a pessoa troca o que for diferente
+  comPessoas().forEach(([x, fi2]) => { for (let k = 0; k < x.n; k++) { const ch = fi2 + ':' + k; if (!(ch in wz.regimes) && (sug[x.nome] || wz.modelo === 'plantao')) wz.regimes[ch] = sug[x.nome] || '12x36'; } });
 }
 // dias de trabalho por semana de cada pessoa (5x2 = dias da função; ciclo = média do ciclo)
 const diasSemanaWz = (x, ch) => { const c = Escala.CICLOS[wz.regimes?.[ch]]; return c ? c.trab / c.ciclo * 7 : (x.dias || 5); };
@@ -736,9 +738,13 @@ function wizDesenha() {
     const abre = feriadoAbreWz();
     corpo = `<h1>Nos <mark>feriados</mark>, ${local} abre?</h1><p class="sub">Natal, Ano Novo, Carnaval... Dá para mudar um feriado de cada vez depois, em Configurações.</p>
       <div class="q-ops">${opcao('data-fer', 'abre', 'Abre nos feriados', 'Quem trabalha recebe em dobro ou ganha outra folga', abre)}${opcao('data-fer', 'fecha', 'Fecha nos feriados', 'Todo mundo folga, fora as 2 folgas da semana', !abre)}</div>`;
+  } else if (id === 'modelo') {
+    etapa = 'Escala';
+    corpo = `<h1>Qual <mark>escala</mark> você está montando?</h1><p class="sub">${wz.nomeUn ? `Para a unidade ${esc(wz.nomeUn)}. ` : ''}A gente monta a que você escolher.</p>
+      <div class="q-ops">${opcao('data-modelo', '5x2', '5x2, a nova lei', '2 folgas por semana para cada um. É a que vale desde 16/12/2026.', (wz.modelo || '5x2') === '5x2')}${opcao('data-modelo', '6x1', '6x1', '1 folga por semana. O app monta, mas avisa que a nova lei pede 2 folgas.', wz.modelo === '6x1')}${opcao('data-modelo', 'plantao', '12x36 ou outro plantão', '12x36, 24x48, 2x2, 4x2, 6x2... Você escolhe a de cada pessoa mais à frente.', wz.modelo === 'plantao')}</div>`;
   } else if (id === 'como') {
     etapa = 'Como prefere';
-    corpo = `<h1>Como você quer <mark>contar</mark> como é a equipe hoje?</h1><p class="sub">Do jeito que é agora, mesmo que seja 6x1. A gente transforma na escala 5x2 da nova lei.</p>
+    corpo = `<h1>Como você quer <mark>contar</mark> como é a equipe hoje?</h1><p class="sub">${wz.modelo === '6x1' ? 'Do jeito que é agora. A gente monta a 6x1, com 1 folga por semana para cada um.' : wz.modelo === 'plantao' ? 'Do jeito que é agora. Os plantões de cada um você confere mais à frente.' : 'Do jeito que é agora, mesmo que seja 6x1. A gente transforma na escala 5x2 da nova lei.'}</p>
       <div class="q-ops">${opcao('data-como', 'audio', 'Falar com a Escalinha', 'Você conta em um áudio e ela preenche tudo. Depois é só conferir.', wz.como === 'audio')}${opcao('data-como', 'manual', 'Responder pergunta por pergunta', 'Uma pergunta por tela, com toques. Uns 2 minutos.', wz.como === 'manual')}</div>`;
   } else if (id === 'audio') {
     etapa = 'Escalinha';
@@ -881,6 +887,10 @@ function wizDesenha() {
     if (!v) return erro('Dê um nome. Ex.: Loja Centro.');
     wz.nomeUn = v; prox();
   });
+  if (id === 'modelo') {
+    escolheESegue($$('[data-modelo]'), b => { wz.modelo = b.dataset.modelo; }, prox);
+    ok(() => { wz.modelo ||= '5x2'; prox(); });
+  }
   if (id === 'como') {
     escolheESegue($$('[data-como]'), b => { wz.como = b.dataset.como; }, prox);
     ok(() => wz.como ? prox() : erro('Escolha um jeito.'));
@@ -1132,12 +1142,12 @@ function dadosDoQuiz() {
   // CNPJ próprio da unidade, informado no cadastro junto com o nome
   const iUn = (conta.unidades_nomes || []).findIndex(n => semAcentoWz(n) === semAcentoWz(wz.nomeUn)), cnpjUn = iUn >= 0 ? (conta.unidades_cnpj || [])[iUn] || null : null;
   const endUn = iUn >= 0 ? (conta.unidades_end || [])[iUn] || {} : {};
-  return {setores, unidade: {...u, cnpj: cnpjUn, cep: endUn.cep || null, uf: endUn.uf || null, cidade: endUn.cidade || null, endereco: endUn.endereco || null, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
-    abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
+  return {setores, unidade: {...u, modelo: wz.modelo === '6x1' ? '6x1' : '5x2', cnpj: cnpjUn, cep: endUn.cep || null, uf: endUn.uf || null, cidade: endUn.cidade || null, endereco: endUn.endereco || null, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
+    abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / (wz.modelo === '6x1' ? 6 : 5) * 60) / 60}, pessoas};
 }
 // antes x agora: como a equipe trabalhava (6x1, o que a pessoa contou) e a primeira semana da escala nova (5x2)
 function comparativo(x, esc_) {
-  if (!esc_?.dados?.length) return null;
+  if (!esc_?.dados?.length || x.unidade?.modelo === '6x1') return null;
   const ini = String(esc_.inicio).slice(0, 10), ab = x.unidade.abertos || [1, 1, 1, 1, 1, 1, 1];
   let s = esc_.dados.findIndex((_, k) => soma(ini, k * 7 + 6) >= Escala.INICIO_5X2); if (s < 0) s = esc_.dados.length - 1;
   const fechado = ab.map((a, d) => a ? -1 : d).filter(d => d >= 0), nomeDias = l => l.map(d => DIAS[d] + (ab[d] ? '' : ' (fechado)')).join(' e ');
@@ -1349,7 +1359,7 @@ async function telaPlano() {
 // ================= escala (tela principal) =================
 // horas de cada um: as do setor da pessoa (Configurações → Setores), senão as da unidade
 const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id); return {horasPessoa: (fs || []).map(f => +st(f.setor_id)?.horas_dia || null), setorPessoa: (fs || []).map(f => st(f.setor_id)?.nome || null)}; };
-const opcoesAnalise = (eq, fs) => ({horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: eq.criticas || [], domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
+const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: eq.criticas || [], domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
 // sexo vem do cadastro atual (escalas antigas não guardavam) e os domingos seguidos de antes da semana entram na conta
 const comSexo = fs => fs.map(f => ({...f, sexo: f.sexo || funcs.find(x => x.id === f.id)?.sexo || null}));
 function domingosAntes(e, s) {
@@ -2387,6 +2397,7 @@ function desenhaConfig() {
   $('#cfSetor').innerHTML = SEG_ORDEM.map(k => `<option value="${k}">${esc(seg(k).nome)}</option>`).join('');
   $('#cfNome').value = atual.nome; $('#cfCnpj').value = atual.cnpj ? Cadastro.mascaraCnpj(atual.cnpj) : '';
   $('#cfCnpj').oninput = e => { e.target.value = Cadastro.mascaraCnpj(e.target.value); };
+  $('#cfModelo').value = atual.modelo === '6x1' ? '6x1' : '5x2';
   $('#cfUf').innerHTML = '<option value="">Mesmo da empresa</option>' + Escala.UFS.map(u => `<option ${atual.uf === u ? 'selected' : ''}>${u}</option>`).join('');
   $('#cfCep').value = atual.cep ? Cadastro.mascaraCep(atual.cep) : ''; $('#cfCidade').value = atual.cidade || '';
   $('#cfCep').oninput = async e => { e.target.value = Cadastro.mascaraCep(e.target.value); const d = Cadastro.soNum(e.target.value); if (d.length !== 8) return;
@@ -2450,7 +2461,7 @@ $('#btnSalvarCfg').onclick = async () => {
   if (atual.publicada && Math.abs((+$('#cfHoras').value || 8) - (+atual.horas_dia || 8)) > 0.01 && !await avisoArt468()) return;
   if ($('#folha').open) fechaFolha();
   try {
-    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), cep: Cadastro.soNum($('#cfCep').value), uf: $('#cfUf').value, cidade: $('#cfCidade').value.trim(), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
+    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), modelo: $('#cfModelo').value, cep: Cadastro.soNum($('#cfCep').value), uf: $('#cfUf').value, cidade: $('#cfCidade').value.trim(), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
     await carregaEquipes(); atual = equipes.find(x => x.id === e.id) || atual; pintaTopo(); semana = null;
     toast('Salvo. A escala das próximas semanas se ajusta sozinha.'); ir('escala');
   } catch (err) { toast(err.message); }
