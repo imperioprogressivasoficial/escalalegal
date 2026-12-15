@@ -1456,17 +1456,20 @@ const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>8h horas de
 // horas trabalhadas: horas de um dia de trabalho da pessoa (entrada e saída do cadastro menos o intervalo;
 // plantão pelas horas do plantão; senão as horas do setor ou da unidade) e o total de dias T vezes isso
 // dia com horário diferente no cadastro (ex.: sábado sai mais cedo): {entrada, saida} daquele dia
-function horaDoDia(f, d) {
+function horaDoDia(f, d, data) {
   const c = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
+  // horário só daquela data (mudado na escala) vale antes do horário do dia da semana
+  const xd = data && (c.horarios_data?.[data] || (f?.horarios_datas?.[data] && (([entrada, saida]) => ({entrada, saida}))(f.horarios_datas[data].split('–'))));
+  if (xd?.entrada && xd?.saida) return xd;
   const x = d == null ? null : c.horarios_dia?.[d];
   if (x?.entrada && x?.saida) return x;
   const t = d == null ? null : f?.horarios?.[d];
   if (t && t.includes('–')) { const [entrada, saida] = t.split('–'); return {entrada, saida}; }
   return null;
 }
-function horasDiaPessoa(f, d) {
+function horasDiaPessoa(f, d, data) {
   const c0 = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
-  const hd = horaDoDia(f, d), c = {...c0, ...(hd || {})};
+  const hd = horaDoDia(f, d, data), c = {...c0, ...(hd || {})};
   if (c.entrada && c.saida) {
     const m = s => { const [h, mi] = String(s).split(':').map(Number); return h * 60 + (mi || 0); };
     let t = m(c.saida) - m(c.entrada); if (t <= 0) t += 1440;
@@ -1481,27 +1484,30 @@ function horasDiaPessoa(f, d) {
   return +st?.horas_dia || +atual?.horas_dia || 8;
 }
 // entrada e saída do dia: do cadastro da pessoa; sem cadastro, da abertura da unidade + horas do dia + intervalo
-function horarioPessoa(f, d) {
-  const hd = horaDoDia(f, d);
+function horarioPessoa(f, d, data) {
+  const hd = horaDoDia(f, d, data);
   if (hd) return [String(hd.entrada).slice(0, 5), String(hd.saida).slice(0, 5)];
   const c = (typeof funcs !== 'undefined' && funcs.find(x => x.id === f?.id)) || f || {};
   if (c.entrada && c.saida) return [String(c.entrada).slice(0, 5), String(c.saida).slice(0, 5)];
   const base = f?.hora_base || f?.horario;
   if (base && /^\d\d:\d\d–\d\d:\d\d$/.test(base)) return base.split('–');
   if ((Escala.CICLOS[c.regime]?.horasDia || 0) >= 24) return null;
-  const ini = minDe(String(atual?.abre || '08:00').slice(0, 5)), h = horasDiaPessoa(f, d);
+  const ini = minDe(String(atual?.abre || '08:00').slice(0, 5)), h = horasDiaPessoa(f, d, data);
   if (!Number.isFinite(ini) || !h) return null;
   return [horaDe(ini), horaDe(ini + Math.round(h * 60) + (h > 6 ? 60 : h > 4 ? 15 : 0))];
 }
 const diaSemDe = data => (new Date(data + 'T12:00:00').getDay() + 6) % 7;
 // horário de um dia só quando a pessoa tem horário no cadastro (sem cadastro não inventa na lista do dia)
-const horarioDe1 = (f, d) => horaDoDia(f, d) || (funcs.find(x => x.id === f?.id) || f)?.entrada ? horarioPessoa(f, d) : null;
-const horasTrab = (f, linha, datas) => (linha || []).reduce((t, c, i) => c === 'T' ? t + horasDiaPessoa(f, Array.isArray(datas) ? (datas[i] ? diaSemDe(datas[i]) : null) : i % 7) : t, 0);
+const horarioDe1 = (f, d, data) => horaDoDia(f, d, data) || (funcs.find(x => x.id === f?.id) || f)?.entrada ? horarioPessoa(f, d, data) : null;
+// datas: lista com a data de cada coluna, ou a data da segunda-feira (semana)
+const horasTrab = (f, linha, datas) => (linha || []).reduce((t, c, i) => { if (c !== 'T') return t;
+  const dt = Array.isArray(datas) ? datas[i] : datas ? soma(datas, i) : null;
+  return t + horasDiaPessoa(f, dt ? diaSemDe(dt) : i % 7, dt); }, 0);
 const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d)) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l))}</b></td></tr>`).join('')}
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
 }
@@ -1643,8 +1649,8 @@ function desenhaSemana() {
       if (!naVisao(f)) return '';
       const dias = sem[fi], folgas = dias.map((c, d) => c === 'F' && e.abertos[d] ? DIA_LONGO[d].toLowerCase() : null).filter(Boolean);
       const fora = [...new Set(dias.map(c => COD[c]).filter(Boolean))];
-      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'} · ${fmtH(horasTrab(f, dias))} na semana</span></div>
-        <div class="sem sem-h">${dias.map((c, d) => { const fe = !e.abertos[d] || c === 'P'; return `<span class="c-${fe ? '0' : c}"><em>${DIAS[d].slice(0, 3)} <small>${dm(soma(semData, d))}</small></em>${fe ? '<b>–</b><i>fechado</i>' : c === 'T' ? `<b>${fmtH(horasDiaPessoa(f, d))}</b><i>de trabalho</i>${(hp => hp ? `<i class="sem-hr">${hp[0]}<br>${hp[1]}</i>` : '')(horarioPessoa(f, d))}` : c === 'F' ? '<b>Folga</b>' : `<b>${esc(CURTO[c] || '')}</b><i>${esc(COD[c] || '')}</i>`}</span>`; }).join('')}</div></li>`;
+      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'} · ${fmtH(horasTrab(f, dias, semData))} na semana</span></div>
+        <div class="sem sem-h">${dias.map((c, d) => { const fe = !e.abertos[d] || c === 'P'; return `<span class="c-${fe ? '0' : c}"><em>${DIAS[d].slice(0, 3)} <small>${dm(soma(semData, d))}</small></em>${fe ? '<b>–</b><i>fechado</i>' : c === 'T' ? `<b>${fmtH(horasDiaPessoa(f, d, soma(semData, d)))}</b><i>de trabalho</i>${(hp => hp ? `<i class="sem-hr">${hp[0]}<br>${hp[1]}</i>` : '')(horarioPessoa(f, d, soma(semData, d)))}` : c === 'F' ? '<b>Folga</b>' : `<b>${esc(CURTO[c] || '')}</b><i>${esc(COD[c] || '')}</i>`}</span>`; }).join('')}</div></li>`;
     }).join('')}</ul>`;
   } else {
     const d = diaSel, data = soma(semData, d), fer = Escala.feriado(data, ctxU());
@@ -1652,7 +1658,7 @@ function desenhaSemana() {
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');
-      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? (hp => hp ? hp.join('–') : '')(horarioDe1(e.funcionarios[o.f], d)) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
+      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? (hp => hp ? hp.join('–') : '')(horarioDe1(e.funcionarios[o.f], d, data)) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
       corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T.length >= minV[d] ? 'ok' : 'baixo'}">${T.length} trabalhando · mínimo ${minV[d]}</span></div>
         ${fer ? (ferF(d) ? `<div class="nota info" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade fecha e todos folgam. Para abrir, marque em Funcionamento.</div>`
           : `<div class="nota" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade abre: quem trabalha hoje recebe em dobro ou ganha outra folga (Lei 605/49).</div>`) : ''}
@@ -1722,6 +1728,7 @@ function folhaPessoaDia(f, d) {
   const folgas = outros('F');
   folha(`<h2>${esc(n1)} trabalha ${quando}</h2>
     <div class="opcoes-grandes">
+      <button id="fpHora">Mudar horário neste dia<small>${(hp => hp ? `Hoje ${hp[0]}–${hp[1]}. ` : '')(horarioPessoa(e.funcionarios[f], d, data))}Entrada e saída só deste dia ou de toda ${DIA_LONGO[d].toLowerCase()}</small></button>
       <button id="fpFolga">Dar folga neste dia<small>Trocar com outra folga ou dar uma folga a mais</small></button>
       <button id="fpFalta">${esc(n1)} faltou<small>Fica marcado como falta</small></button>
       <button id="fpAtestado">${esc(n1)} trouxe atestado</button>
@@ -1737,9 +1744,40 @@ function folhaPessoaDia(f, d) {
     $('#fpBanco').onclick = () => extraOc(true);
   };
   const fid = e.funcionarios[f].id;
+  $('#fpHora').onclick = () => folhaHorarioDia(e.funcionarios[f], d, data);
   $('#fpFalta').onclick = () => salvaOcorrencia({funcionario_id: fid, tipo: 'falta', inicio: data, fim: data}, `Falta de ${n1} lançada.`);
   $('#fpAtestado').onclick = () => folhaDatas(fid, nome, 'atestado', data);
   $('#fpMais').onclick = () => folhaTipo(fid, nome, data);
+}
+// mudar a entrada e a saída de um dia: só nesta data ou em todo dia igual da semana (sábado, por exemplo)
+function folhaHorarioDia(pf, d, data) {
+  const n1 = nomeCurto(pf.nome), hp = horarioPessoa(pf, d, data) || [atual.abre || '08:00', atual.fecha || '17:00'];
+  const c = funcs.find(x => x.id === pf.id) || pf, temData = !!c.horarios_data?.[data], temDia = !!c.horarios_dia?.[d];
+  const dl = DIA_LONGO[d].toLowerCase(), todaTxt = d >= 5 ? `Todo ${dl}` : `Toda ${dl}`;
+  folha(`<h2>Horário de ${esc(n1)} ${naDia(d)} (${dm(data)})</h2>
+    <div class="lado" style="margin-top:8px"><div><label for="hdEnt">Entrada</label><input id="hdEnt" type="time" value="${esc(hp[0])}"></div><div><label for="hdSai">Saída</label><input id="hdSai" type="time" value="${esc(hp[1])}"></div></div>
+    <p class="dica" id="hdConta" style="margin-top:4px" aria-live="polite"></p>
+    <label style="margin-top:12px">Vale para</label>
+    <div class="opcoes-grandes hd-vale"><button type="button" data-vale="0" class="on">Só neste dia<small>${esc(dataLonga(data))}</small></button>
+      <button type="button" data-vale="1">${todaTxt}<small>Fica no cadastro de ${esc(n1)}, para as próximas semanas também</small></button></div>
+    <p class="erro" id="hdErro"></p>
+    <button class="btn cheio" id="hdSalvar">Salvar horário</button>
+    ${temData || temDia ? `<button class="btn cheio sec" id="hdNormal" style="margin-top:8px">Voltar ao horário normal${temData ? ' neste dia' : ` de ${dl}`}</button>` : ''}`);
+  let todo = false;
+  $$('[data-vale]').forEach(b => b.onclick = () => { todo = b.dataset.vale === '1'; $$('[data-vale]').forEach(x => x.classList.toggle('on', x === b)); });
+  const conta = () => { const en = $('#hdEnt').value, sa = $('#hdSai').value; if (!en || !sa) { $('#hdConta').textContent = ''; return; }
+    let b = minDe(sa) - minDe(en); if (b <= 0) b += 1440; const iv = +(c.intervalo_min ?? (b > 360 ? 60 : 0)) || 0;
+    const t = b - (b <= 360 ? Math.min(iv, b > 240 ? 15 : 0) : iv);
+    $('#hdConta').textContent = `${Escala.hm(Math.max(0, t) / 60)} de trabalho${iv && b > 240 ? ` (já tirando ${b <= 360 ? Math.min(iv, 15) : iv} min de intervalo)` : ''}${t > 600 ? '. Passa de 10h no dia (CLT, art. 59).' : ''}`; };
+  ['#hdEnt', '#hdSai'].forEach(k => $(k).oninput = conta); conta();
+  const salva = async (body, msg) => {
+    try { await api(`/api/funcionarios/${pf.id}/horario-dia`, {method: 'PUT', body: {data, ...body}});
+      funcs = await api(`/api/equipes/${atual.id}/funcionarios`); fechaFolha(); toast(msg); recarregaOcorrencia();
+    } catch (err) { $('#hdErro').textContent = err.message; }
+  };
+  $('#hdSalvar').onclick = () => salva({entrada: $('#hdEnt').value, saida: $('#hdSai').value, todo},
+    `Pronto. ${n1} ${todo ? todaTxt.toLowerCase().replace(/^todo |^toda /, m => 'em ' + m) : naDia(d)}: ${$('#hdEnt').value}–${$('#hdSai').value}.`);
+  if ($('#hdNormal')) $('#hdNormal').onclick = () => salva({entrada: '', saida: '', todo: !temData}, `Pronto. ${n1} volta ao horário normal.`);
 }
 function folhaPessoaSemana(f) {
   const e = semana.escala, nome = e.funcionarios[f].nome;
@@ -2905,7 +2943,7 @@ const AG_COR = [['#1351b4', '#e8f0fb'], ['#168821', '#e3f5e1'], ['#8a6400', '#ff
 const minDia = t => { if (!t) return null; const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function turnoDe(fid, d) {
-  const f = funcs.find(x => x.id === fid) || {}, fn = (atual.funcoes || []).find(x => x.nome === f.cargo) || {}, hd = horaDoDia(f, d) || {};
+  const f = funcs.find(x => x.id === fid) || {}, fn = (atual.funcoes || []).find(x => x.nome === f.cargo) || {}, hd = horaDoDia(f, d, d == null ? null : soma(semData, d)) || {};
   let ini = minDia(hd.entrada || f.entrada || fn.entrada || atual.abre) ?? 480, fim = minDia(hd.saida || f.saida || fn.saida);
   const intervalo = +(f.intervalo_min ?? fn.intervalo ?? 60) || 0;
   if (fim == null) fim = ini + Math.round((+atual.horas_dia || 8) * 60) + intervalo;

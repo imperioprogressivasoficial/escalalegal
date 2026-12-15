@@ -351,6 +351,8 @@ alter table funcionarios add column if not exists fds_alterna smallint;
 alter table funcionarios add column if not exists sem_feriado boolean not null default false;
 -- horário diferente em algum dia da semana (ex.: sábado sai mais cedo): {"5": {"entrada": "08:00", "saida": "12:00"}}, 0 = segunda
 alter table funcionarios add column if not exists horarios_dia jsonb;
+-- horário só de uma data (mudado na escala, ex.: sai mais cedo no dia 24/12): {"2026-12-24": {"entrada": "08:00", "saida": "14:00"}}
+alter table funcionarios add column if not exists horarios_data jsonb;
 -- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros
 alter table funcionarios add column if not exists por_ultimo boolean not null default false;
 

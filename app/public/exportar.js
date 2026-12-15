@@ -684,7 +684,7 @@ async function agendaDoMes(f, ano, mes) {
     const fer = d.feriado || null;
     let tipo, rot, sub = '';
     if (c === null || c === undefined) { tipo = 'nada'; rot = ''; }
-    else if (c === 'T') { tipo = 'T'; rot = 'Trabalha'; sub = f.horarios?.[(new Date(d.data + 'T12:00:00').getDay() + 6) % 7] || (f.hora_base !== undefined ? f.hora_base : f.horario) || ''; }
+    else if (c === 'T') { tipo = 'T'; rot = 'Trabalha'; sub = f.horarios_datas?.[d.data] || f.horarios?.[(new Date(d.data + 'T12:00:00').getDay() + 6) % 7] || (f.hora_base !== undefined ? f.hora_base : f.horario) || ''; }
     else if (c === 'F') { tipo = 'F'; rot = 'Folga'; }
     else if (c === 'X' || c === 'P') { tipo = 'X'; rot = fer ? 'Feriado' : 'Fechado'; }
     else { tipo = 'A'; rot = COD[c] || c; }

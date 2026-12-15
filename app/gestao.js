@@ -122,6 +122,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const horariosDe = f => { const h = f?.horarios_dia || {}, o = {};
     for (let d = 0; d < 7; d++) { const x = h[d]; if (x && x.entrada && x.saida) o[d] = `${x.entrada}–${x.saida}`; }
     return Object.keys(o).length ? o : null; };
+  // horário só de uma data: {"2026-12-24": "08:00–14:00"}
+  const datasDe = f => { const h = f?.horarios_data || {}, o = {}; for (const [d, x] of Object.entries(h)) if (x?.entrada && x?.saida) o[d] = `${x.entrada}–${x.saida}`; return Object.keys(o).length ? o : null; };
   const horarioDe = f => { if (!f) return null; const base = f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, h = horariosDe(f);
     const extra = h ? Object.entries(h).map(([d, t]) => `${DIA_CURTO[d]} ${t}`).join(' · ') : '';
     return [base, extra].filter(Boolean).join(' · ') || null; };
@@ -131,11 +133,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const de = escalas.reduce((a, e) => (e.inicio < a ? e.inicio : a), escalas[0].inicio);
     const ate = escalas.reduce((a, e) => { const f = somaDias(e.inicio, e.semanas * 7 - 1); return f > a ? f : a; }, de);
     const [mapa, { rows: hs }] = await Promise.all([ocorrenciasDe(ids, de, ate).then(mapaOcorrencias),
-      q('select id, nome, cargo, entrada, saida, horarios_dia, regime from funcionarios where id = any($1)', [ids])]);
+      q('select id, nome, cargo, entrada, saida, horarios_dia, horarios_data, regime from funcionarios where id = any($1)', [ids])]);
     // nome e cargo de hoje: trocar "Caixa 1" pelo nome da pessoa vale também na escala já salva
     const vivo = new Map(hs.map(h => [h.id, h]));
     return escalas.map(e => { const s = sobrepor(e, mapa); return { ...s, funcionarios: s.funcionarios.map(f => { const v = vivo.get(f.id);
-      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2' }), horario: horarioDe(v), horarios: horariosDe(v), hora_base: v?.entrada && v?.saida ? `${v.entrada}–${v.saida}` : null }; }) }; });
+      return { ...f, ...(v && { nome: v.nome, cargo: v.cargo, regime: v.regime || '5x2' }), horario: horarioDe(v), horarios: horariosDe(v), horarios_datas: datasDe(v), hora_base: v?.entrada && v?.saida ? `${v.entrada}–${v.saida}` : null }; }) }; });
   }
 
   // ---------- conta: empresas que a pessoa acessa ----------
@@ -296,6 +298,31 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       await client.query('commit');
     } catch (err) { await client.query('rollback').catch(() => {}); throw err; } finally { client.release(); }
   }
+  // horário de um dia mudado na escala: só naquela data, ou em todo dia da semana igual (vira horarios_dia).
+  // entrada/saída vazias = volta ao horário normal daquele dia
+  app.put('/api/funcionarios/:fid/horario-dia', LE, erro(async (req, res) => {
+    const b = req.body || {}, data = dataValida(b.data);
+    if (!data) return res.status(400).json({ erro: 'Data inválida.' });
+    const hora = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
+    const ent = hora(b.entrada), sai = hora(b.saida), limpar = !b.entrada && !b.saida;
+    if (!limpar && (!ent || !sai)) return res.status(400).json({ erro: 'Informe a entrada e a saída.' });
+    if (!limpar && ent === sai) return res.status(400).json({ erro: 'A entrada e a saída não podem ser iguais.' });
+    const { rows: fr } = await q(`select f.id, f.horarios_dia, f.horarios_data from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1 and e.usuario_id=$2 and f.ativo`, [+req.params.fid || 0, req.conta.id]);
+    if (!fr[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    const travado = await mesFechadoEntre(req.conta.id, data, data);
+    if (travado) return res.status(409).json({ erro: erroFechado(travado) });
+    const dias = { ...(fr[0].horarios_dia || {}) }, datas = {};
+    // só guarda as datas dos últimos 120 dias em diante
+    const corte = somaDias(hojeBR(), -120);
+    for (const [d, x] of Object.entries(fr[0].horarios_data || {})) if (d >= corte) datas[d] = x;
+    const dow = (new Date(data + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    if (b.todo) { delete datas[data]; if (limpar) delete dias[dow]; else dias[dow] = { entrada: ent, saida: sai }; }
+    else if (limpar) delete datas[data];
+    else datas[data] = { entrada: ent, saida: sai };
+    const { rows } = await q('update funcionarios set horarios_dia=$2, horarios_data=$3 where id=$1 returning *', [fr[0].id,
+      Object.keys(dias).length ? JSON.stringify(dias) : null, Object.keys(datas).length ? JSON.stringify(datas) : null]);
+    res.json(rows[0]);
+  }));
   app.put('/api/funcionarios/:fid', LE, erro(async (req, res) => {
     const b = req.body || {};
     if (!limpa(b.nome)) return res.status(400).json({ erro: 'Informe o nome do funcionário.' });
@@ -686,11 +713,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // ---------- banco de horas ----------
   // horas de um dia de trabalho da pessoa: entrada/saída menos o almoço; sem horário, as horas/dia da unidade (padrão 8)
   async function horasDoDia(fid, data) {
-    const { rows } = await q(`select f.entrada, f.saida, f.horarios_dia, f.intervalo_min, e.horas_dia from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1`, [fid]);
+    const { rows } = await q(`select f.entrada, f.saida, f.horarios_dia, f.horarios_data, f.intervalo_min, e.horas_dia from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1`, [fid]);
     const r = rows[0] || {};
     const min = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
     // dia com horário diferente (ex.: sábado mais curto)
-    const dd = data ? r.horarios_dia?.[(new Date(data + 'T12:00:00Z').getUTCDay() + 6) % 7] : null;
+    const dd = data ? r.horarios_data?.[data] || r.horarios_dia?.[(new Date(data + 'T12:00:00Z').getUTCDay() + 6) % 7] : null;
     const ent = min(dd?.entrada || r.entrada), sai = min(dd?.saida || r.saida);
     if (ent != null && sai != null) {
       let tot = sai - ent; if (tot <= 0) tot += 24 * 60;
@@ -1352,7 +1379,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // cada pessoa leva a "versao" (resumo dos dias dela): mudou um dia, muda a versão e a ciência pede nova confirmação
   async function escalaDaEquipe(e) {
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
-    const { rows: fs } = await q('select id, nome, cargo, entrada, saida, horarios_dia from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
+    const { rows: fs } = await q('select id, nome, cargo, entrada, saida, horarios_dia, horarios_data from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
     const ctx = ctxDaUnidade(await ctxDe(e.usuario_id), e);
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
@@ -1360,7 +1387,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const ds = dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; });
       // a versão só olha de hoje em diante: o dia que passou não pede nova ciência
       const futuro = dias.map((d, i) => d.data >= hoje && ds[i] ? d.data + ds[i] : '').filter(Boolean).join(',');
-      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), horarios: horariosDe(f), hora_base: f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, dias: ds,
+      return { id: f.id, nome: f.nome, cargo: f.cargo, horario: horarioDe(f), horarios: horariosDe(f), horarios_datas: datasDe(f), hora_base: f.entrada && f.saida ? `${f.entrada}–${f.saida}` : null, dias: ds,
         versao: futuro ? crypto.createHash('sha1').update(futuro).digest('base64url').slice(0, 16) : '' };
     });
     return { empresa: e.empresa, equipe: e.nome, hoje, dias, pessoas };
