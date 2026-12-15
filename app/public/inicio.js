@@ -127,12 +127,12 @@ function cdDesenha() {
   let corpo = '', botao = 'Continuar', etapa = '', desl = false;
   if (id === 'oi') {
     $('#v-cadastro').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi">
-      <span class="q-selo">Pagamento confirmado</span>
+      <div class="oi-txt"><span class="q-selo">Pagamento confirmado</span>
       <img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc" width="96" height="96">
       <h1>Boas-vindas, ${esc(nomeCurto(eu.nome))}! Em <mark>3 minutos</mark> sua escala sai pronta.</h1>
-      <p>Conte como a sua equipe trabalha <b>hoje</b>, do jeito que é agora (6x1, folga fixa, quem trabalha no domingo). A gente transforma na escala 5x2 da nova lei.</p>
-      <ol class="oi-passos"><li><b>1</b>Empresa<small>com o CNPJ a gente preenche quase tudo</small></li><li><b>2</b>Como é hoje<small>dias que abre, quem trabalha e as folgas de agora</small></li><li><b>3</b>Escala nova pronta<small>5x2, folgas e domingos dentro da lei</small></li></ol>
-      <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div>
+      <p>Conte como a sua equipe trabalha <b>hoje</b>, do jeito que é agora (6x1, folga fixa, quem trabalha no domingo). A gente transforma na escala 5x2 da nova lei.</p></div>
+      <div class="oi-lado"><ol class="oi-passos"><li><b>1</b>Empresa<small>com o CNPJ a gente preenche quase tudo</small></li><li><b>2</b>Como é hoje<small>dias que abre, quem trabalha e as folgas de agora</small></li><li><b>3</b>Escala nova pronta<small>5x2, folgas e domingos dentro da lei</small></li></ol>
+      <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div></div>
     </div></div>`;
     $('#qOk').onclick = () => { quizDir = 1; cdI = 1; cdDesenha(); };
     return;

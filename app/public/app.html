@@ -2356,6 +2356,20 @@ li[data-fid]{display:flex;align-items:center;gap:10px}li[data-fid]>div{flex:1;mi
   .q-nomes-fn .jn-tit{grid-column:1/-1}
   .q-unids{grid-template-columns:1fr 1fr}
   .q-reg-l{flex-direction:column;align-items:stretch}.q-reg-l select{width:100%;max-width:100%}
+  /* boas-vindas: texto à esquerda, passos e botão à direita (cabe na tela do notebook) */
+  .quiz-wrap:has(.quiz-oi){grid-template-columns:minmax(0,1000px);min-height:calc(100dvh - 80px);align-content:center}
+  .quiz-oi:not(.montando){display:grid;grid-template-columns:1.1fr 1fr;gap:44px;align-items:center;text-align:left;padding:44px 52px}
+  .quiz-oi .oi-masc{margin:16px 0 0;width:84px}
+  .quiz-oi h1{margin:14px 0 10px;font-size:2.2rem}.quiz-oi p{margin:0}
+  .q-ops{grid-template-columns:1fr 1fr}
+  .quiz-oi .oi-passos{margin:0;max-width:none}.quiz-oi .q-chips{justify-content:flex-start;margin:0}
+  .quiz-oi .q-rodape{position:static;margin:16px 0 0;padding:0;border:0;background:none!important}
+}
+@media(min-width:1024px) and (max-height:760px){
+  main.quiz-pg{padding-top:14px}
+  .quiz-card{padding-top:22px}.quiz-card h1{font-size:1.75rem}
+  .q-rodape{padding-top:12px;padding-bottom:16px}
+  .quiz-oi:not(.montando){padding:30px 44px}.quiz-oi h1{font-size:1.9rem}.quiz-oi .oi-masc{width:64px;margin-top:12px}
 }
 
 .q-hor{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -2788,10 +2802,10 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=2"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=123"></script>
+<script src="/inicio.js?v=124"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=106"></script>
+<script src="/app.js?v=107"></script>
 <script src="/escalinha.js?v=2"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=2"></script>

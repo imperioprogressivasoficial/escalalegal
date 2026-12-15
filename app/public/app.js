@@ -703,11 +703,11 @@ function wizDesenha() {
       : posUn === 1 ? `Começando pela <b>${esc(wz.nomeUn)}</b>: que dias abre, quantas pessoas em cada função e o nome de cada uma. Depois vem ${wz.fila.length === 2 ? `a <b>${esc(wz.fila[1])}</b>` : 'a próxima'}.`
       : `Unidade ${posUn} de ${wz.totalUn}. Os dias, o horário e as funções da anterior já vêm marcados; é só conferir e dizer quem trabalha aqui. No fim, a escala das ${wz.totalUn} sai junta.`;
     $('#v-comecar').innerHTML = `<div class="quiz-wrap"><div class="quiz-card quiz-oi">
-      <span class="q-selo">${selo}</span><img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc">
+      <div class="oi-txt"><span class="q-selo">${selo}</span><img src="/img/mascote.svg?v=20261115b" alt="" class="oi-masc">
       <h1>${tit}</h1>
-      <p>${txt}</p>
-      <ul class="q-chips"><li>Uns 2 minutos</li><li>Sem planilha</li><li>Dentro da nova lei</li></ul>
-      <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div>
+      <p>${txt}</p></div>
+      <div class="oi-lado"><ul class="q-chips"><li>Uns 2 minutos</li><li>Sem planilha</li><li>Dentro da nova lei</li></ul>
+      <div class="q-rodape"><button class="btn q-continuar" id="qOk" type="button">Começar<span aria-hidden="true" class="q-seta">→</span></button></div></div>
     </div></div>`;
     $('#qOk').onclick = () => { quizDir = 1; wz.i = 1; wizDesenha(); };
     return;
