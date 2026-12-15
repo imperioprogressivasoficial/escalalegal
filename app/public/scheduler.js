@@ -428,8 +428,10 @@
 
 
   // funções obrigatórias da unidade -> grupos para o motor (quem tem o cargo que casa com a chave)
+  // "Funcionário(a)" é o nome de quando a empresa não diz a função: vale para todo mundo, nunca é função obrigatória
+  const ehFuncaoGenerica = c => /^funcionari[oa]s?(\s*\(a\))?$/.test(semAcento(c?.cargo || c?.nome).trim());
   function gruposDaUnidade(funcionarios, criticas) {
-    return (criticas || []).map(c => ({ nome: c.nome, chave: c.chave, cargo: c.cargo, minimo: c.minimo || [0, 0, 0, 0, 0, 0, 0],
+    return (criticas || []).filter(c => !ehFuncaoGenerica(c)).map(c => ({ nome: c.nome, chave: c.chave, cargo: c.cargo, minimo: c.minimo || [0, 0, 0, 0, 0, 0, 0],
       membros: funcionarios.map((f, i) => daFuncao(f, c) ? i : -1).filter(i => i >= 0) }));
   }
 
@@ -483,7 +485,7 @@
       if (!ruim.length && !ruimM.length) itens.push({ ok: true, titulo: 'Rodízio de domingo em dia', texto: regra.replace('deve cair', 'cai') + regraM });
     }
     // 4b. função que não pode faltar (farmacêutico, caixa, cozinha...)
-    for (const c of opts.criticas || []) {
+    for (const c of (opts.criticas || []).filter(c => !ehFuncaoGenerica(c))) {
       const membros = e.funcionarios.map((f, i) => daFuncao(f, c) ? i : -1).filter(i => i >= 0);
       if (!(c.minimo || []).some(m => m > 0)) continue;
       if (!membros.length) { itens.push({ ok: false, titulo: `Ninguém com a função ${c.nome}`, texto: `${c.explica || ''} Em Colaboradores, toque na pessoa e escolha a função ${c.nome}. Se ninguém faz mais esse trabalho, remova a função em Colaboradores → Funções.`.trim() }); continue; }
@@ -629,7 +631,7 @@
     if (!m) return NaN;
     return m[2].length === 2 && +m[2] < 60 ? +m[1] + +m[2] / 60 : +(m[1] + '.' + m[2]);
   }
-  const api = { horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { ehFuncaoGenerica, horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, diasFeriadoAberto, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

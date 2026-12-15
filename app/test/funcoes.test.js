@@ -25,11 +25,11 @@ test('funções: renomear e remover acompanham a função obrigatória', { skip:
   const { rows } = await pool.query('select texto from emails where para=$1 order by id desc limit 1', [email]);
   const sessao = (await chama('/api/senha/definir', { method: 'POST', body: { token: /acesso=([\w-]+)/.exec(rows[0].texto)[1], senha: 'senha123', empresa: 'Hospital' } })).cookie;
 
-  const crit = { nome: 'Funcionário(a)', chave: 'funcionari', cargo: 'Funcionário(a)', minimo: [2, 2, 2, 2, 2, 2, 2] };
-  const eq = (await chama('/api/equipes', { method: 'POST', cookie: sessao, body: { nome: 'AB HOSP', setor: 'outro', abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], criticas: [crit], funcoes: [{ nome: 'Funcionário(a)', n: 2 }] } })).json;
+  const crit = { nome: 'Recepção', chave: 'recep', cargo: 'Recepção', minimo: [2, 2, 2, 2, 2, 2, 2] };
+  const eq = (await chama('/api/equipes', { method: 'POST', cookie: sessao, body: { nome: 'AB HOSP', setor: 'outro', abertos: [1, 1, 1, 1, 1, 1, 1], minimo: [2, 2, 2, 2, 2, 2, 2], criticas: [crit], funcoes: [{ nome: 'Recepção', n: 2 }] } })).json;
   assert.equal(eq.criticas.length, 1);
 
-  let r = await chama(`/api/equipes/${eq.id}/funcoes`, { method: 'PUT', cookie: sessao, body: { nomes: ['Enfermagem'], renomear: { de: 'Funcionário(a)', para: 'Enfermagem' } } });
+  let r = await chama(`/api/equipes/${eq.id}/funcoes`, { method: 'PUT', cookie: sessao, body: { nomes: ['Enfermagem'], renomear: { de: 'Recepção', para: 'Enfermagem' } } });
   assert.equal(r.status, 200);
   assert.equal(r.json.criticas.length, 1);
   assert.equal(r.json.criticas[0].nome, 'Enfermagem');

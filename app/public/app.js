@@ -1118,7 +1118,7 @@ function dadosDoQuiz() {
   const minF = new Map(fs.map(f => [f, Math.max(f.minimo > 0 ? 1 : 0, Math.min(f.minimo, capDe(f)))]));
   const mins = fs.map(f => minF.get(f)).reduce((a, m) => a + m, 0);
   const minimo = u.abertos.map(a => a ? Math.max(1, mins) : 0);
-  const criticas = fs.filter(f => minF.get(f) > 0).map(f => {
+  const criticas = fs.filter(f => minF.get(f) > 0 && !Escala.ehFuncaoGenerica({nome: f.nome})).map(f => {
     const base = s.criticas.find(c => c.nome === f.nome);
     return {nome: f.nome, chave: semAcentoWz(rotuloFuncao(f.nome)).slice(0, 20), cargo: f.nome, minimo: u.abertos.map(a => a ? minF.get(f) : 0), explica: base?.explica || ''};
   });
@@ -1369,7 +1369,7 @@ const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id)
 const leHorasDia = v => Escala.horasRelogio(String(v ?? ''));
 const hhmmDia = h => { const mm = Math.round((+h || 0) * 60); return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`; };
 // exigência de função que ficou sem dono (função renomeada ou removida antes da correção) não vira aviso
-const criticasVivas = (eq, fs) => (eq.criticas || []).filter(c => !c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()));
+const criticasVivas = (eq, fs) => (eq.criticas || []).filter(c => !Escala.ehFuncaoGenerica(c)).filter(c => !c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()));
 const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: criticasVivas(eq, fs), domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
 // sexo vem do cadastro atual (escalas antigas não guardavam) e os domingos seguidos de antes da semana entram na conta
 const comSexo = fs => fs.map(f => ({...f, sexo: f.sexo || funcs.find(x => x.id === f.id)?.sexo || null}));

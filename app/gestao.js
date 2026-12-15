@@ -5,7 +5,7 @@ const express = require('express');
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, diasFeriadoAberto, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2, domingoSemanasPessoa, horasRelogio } = require('./public/scheduler.js');
+const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, diasFeriadoAberto, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2, domingoSemanasPessoa, horasRelogio, ehFuncaoGenerica } = require('./public/scheduler.js');
 // dia em que a 5x2 passa a valer (nova lei, 16/12/2026): semana inteira antes é 6x1. ESCALA_INICIO='' desliga (testes).
 const INICIO = process.env.ESCALA_INICIO ?? INICIO_5X2;
 
@@ -164,7 +164,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const base = Array.isArray(b.criticas) ? b.criticas : SETORES[setor].criticas;
     const criticas = base.slice(0, 10).map(c => ({ nome: limpa(c?.nome, 40), chave: limpa(c?.chave, 20).toLowerCase(), ...(limpa(c?.cargo, 60) && { cargo: limpa(c.cargo, 60) }),
       minimo: Array.isArray(c?.minimo) && c.minimo.length === 7 ? c.minimo.map((x, d) => abertos[d] ? Math.max(0, Math.min(50, Math.round(+x) || 0)) : 0) : [0, 0, 0, 0, 0, 0, 0],
-      explica: limpa(c?.explica, 300) })).filter(c => c.nome && c.chave);
+      explica: limpa(c?.explica, 300) })).filter(c => c.nome && c.chave && !ehFuncaoGenerica(c));
     // jornada e folgas de cada função, como o dono respondeu no primeiro acesso
     const funcoes = (Array.isArray(b.funcoes) ? b.funcoes : []).slice(0, 20).map(f => ({
       nome: limpa(f?.nome, 60), n: Math.max(0, Math.min(200, Math.round(+f?.n) || 0)), dias: Math.max(1, Math.min(5, Math.round(+f?.dias) || 5)),

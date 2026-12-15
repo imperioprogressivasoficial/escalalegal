@@ -105,3 +105,12 @@ test('horas por dia como no relógio: 08:24, 8h24 e 8,24 são 8h24', () => {
   assert.equal(E.horasRelogio('8'), 8); assert.equal(E.horasRelogio(8.4), 8.4);
   assert.ok(Number.isNaN(E.horasRelogio('8:75'))); assert.ok(Number.isNaN(E.horasRelogio('abc')));
 });
+
+test('"Funcionário(a)" nunca vira função obrigatória', () => {
+  const s = E.SETORES.outro, fs = ['A', 'B', 'C'].map(nome => ({ nome, cargo: 'Esteticista' }));
+  const { escala } = E.gerarEscala({ funcionarios: fs, abertos: s.abertos, minimo: s.minimo, semanas: 1 });
+  const crit = [{ nome: 'Funcionário(a)', chave: 'funcionari', cargo: 'Funcionário(a)', minimo: [1, 1, 1, 1, 1, 1, 0] }];
+  const a = E.analisar({ inicio: '2027-02-01', semanas: 1, funcionarios: fs, abertos: s.abertos, minimo: s.minimo, dados: escala }, { criticas: crit });
+  assert.ok(!a.itens.some(i => /Funcionário/.test(i.titulo)));
+  assert.equal(E.gruposDaUnidade(fs, crit).length, 0);
+});
