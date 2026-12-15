@@ -455,3 +455,10 @@ create table if not exists ocorrencia_anexos (
 
 -- Escalinha (conversa com IA): liberada conta a conta no /admin enquanto está em teste
 alter table usuarios add column if not exists escalinha boolean not null default false;
+
+-- endereço de cada loja ou unidade (cadastro com 2+ unidades): feriados do estado de cada uma
+alter table empresa_config add column if not exists unidades_end jsonb;
+alter table equipes add column if not exists cep text;
+alter table equipes add column if not exists endereco text;
+alter table equipes add column if not exists uf text;
+alter table equipes add column if not exists cidade text;

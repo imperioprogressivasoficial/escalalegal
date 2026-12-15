@@ -69,6 +69,14 @@
   // CNPJ de cada unidade, na mesma ordem dos nomes ('' = usa o da empresa)
   const cnpjsUnidades = lista => (Array.isArray(lista) ? lista : []).slice(0, MAX_NOMES).map(x => { const c = soCnpj(x); return c.length === 14 && cnpjValido(c) ? c : ''; });
 
+  // endereço de cada unidade, na mesma ordem dos nomes: { cep, uf, cidade, endereco } (vazio = o da empresa)
+  const UF_OK = /^[A-Z]{2}$/;
+  const endsUnidades = lista => (Array.isArray(lista) ? lista : []).slice(0, MAX_NOMES).map(x => {
+    const t = (v, max) => String(v ?? '').trim().slice(0, max);
+    const uf = t(x?.uf, 2).toUpperCase();
+    return { cep: soNum(x?.cep).slice(0, 8), uf: UF_OK.test(uf) ? uf : '', cidade: t(x?.cidade, 80), endereco: t(x?.endereco, 160) };
+  });
+
   // confere o cadastro completo. Devolve { erro, campo } ou { dados } normalizados.
   function confere(b) {
     b = b || {};
@@ -80,7 +88,7 @@
       cep: soNum(b.cep).slice(0, 8), endereco: t(b.endereco, 160) || null, uf: t(b.uf, 2).toUpperCase(), cidade: t(b.cidade, 80),
       segmento: t(b.segmento, 20), funcionarios_qtd: +b.funcionarios_qtd ? Math.round(+b.funcionarios_qtd) : null, unidades_qtd: Math.round(+b.unidades_qtd),
       como_conheceu: ORIGENS[b.como_conheceu] ? b.como_conheceu : null, como_conheceu_outro: t(b.como_conheceu_outro, 80) || null,
-      unidades_nomes: nomesUnidades(b.unidades_nomes), unidades_cnpj: cnpjsUnidades(b.unidades_cnpj),
+      unidades_nomes: nomesUnidades(b.unidades_nomes), unidades_cnpj: cnpjsUnidades(b.unidades_cnpj), unidades_end: endsUnidades(b.unidades_end),
     };
     if (d.sem_cnpj) d.cnpj = null;
     const falha = (campo, erro) => ({ campo, erro });
@@ -105,5 +113,5 @@
     return { dados: d };
   }
 
-  return { cnpjValido, mascaraCnpj, mascaraTel, mascaraCep, ufDoCep, soCnpj, soNum, confere, nomesUnidades, cnpjsUnidades, MAX_NOMES, PORTES, CARGOS, ORIGENS };
+  return { cnpjValido, mascaraCnpj, mascaraTel, mascaraCep, ufDoCep, soCnpj, soNum, confere, nomesUnidades, cnpjsUnidades, endsUnidades, MAX_NOMES, PORTES, CARGOS, ORIGENS };
 });

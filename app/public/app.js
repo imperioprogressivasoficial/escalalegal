@@ -132,7 +132,7 @@ function toast(msg, desfazer) {
   document.body.append(t); setTimeout(() => t.remove(), desfazer ? 8000 : 3600);
 }
 // feriados da empresa (estado, cidade) + escolhas da unidade (abre, removidos, extras)
-const ctxU = (u = atual) => ({...(conta?.ctx || {}), config: Escala.configFeriados(u?.feriados_config, u?.abertos)});
+const ctxU = (u = atual) => ({...(conta?.ctx || {}), ...(u?.uf && {uf: u.uf}), config: Escala.configFeriados(u?.feriados_config, u?.abertos)});
 // unidade já com escala publicada ou em uso: mudar horário ou folga de quem já trabalha pede cuidado (CLT, art. 468)
 function avisoArt468() {
   return new Promise(ok => {
@@ -1131,7 +1131,8 @@ function dadosDoQuiz() {
   const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? minF.get(f) : 0)})) : [];
   // CNPJ próprio da unidade, informado no cadastro junto com o nome
   const iUn = (conta.unidades_nomes || []).findIndex(n => semAcentoWz(n) === semAcentoWz(wz.nomeUn)), cnpjUn = iUn >= 0 ? (conta.unidades_cnpj || [])[iUn] || null : null;
-  return {setores, unidade: {...u, cnpj: cnpjUn, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
+  const endUn = iUn >= 0 ? (conta.unidades_end || [])[iUn] || {} : {};
+  return {setores, unidade: {...u, cnpj: cnpjUn, cep: endUn.cep || null, uf: endUn.uf || null, cidade: endUn.cidade || null, endereco: endUn.endereco || null, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
     abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / 5 * 60) / 60}, pessoas};
 }
 // antes x agora: como a equipe trabalhava (6x1, o que a pessoa contou) e a primeira semana da escala nova (5x2)
@@ -2386,6 +2387,10 @@ function desenhaConfig() {
   $('#cfSetor').innerHTML = SEG_ORDEM.map(k => `<option value="${k}">${esc(seg(k).nome)}</option>`).join('');
   $('#cfNome').value = atual.nome; $('#cfCnpj').value = atual.cnpj ? Cadastro.mascaraCnpj(atual.cnpj) : '';
   $('#cfCnpj').oninput = e => { e.target.value = Cadastro.mascaraCnpj(e.target.value); };
+  $('#cfUf').innerHTML = '<option value="">Mesmo da empresa</option>' + Escala.UFS.map(u => `<option ${atual.uf === u ? 'selected' : ''}>${u}</option>`).join('');
+  $('#cfCep').value = atual.cep ? Cadastro.mascaraCep(atual.cep) : ''; $('#cfCidade').value = atual.cidade || '';
+  $('#cfCep').oninput = async e => { e.target.value = Cadastro.mascaraCep(e.target.value); const d = Cadastro.soNum(e.target.value); if (d.length !== 8) return;
+    try { const r = await api('/api/cep/' + d); if (r.uf) $('#cfUf').value = r.uf; if (r.cidade) $('#cfCidade').value = r.cidade; } catch {} };
   $('#cfFolgas').value = atual.folgas_separadas ? 'separadas' : 'juntas'; $('#cfSetor').value = atual.setor; $('#cfHoras').value = +atual.horas_dia || 8;
   $('#cfAbre').value = atual.abre || seg(atual.setor).abre; $('#cfFecha').value = atual.fecha || seg(atual.setor).fecha;
   diasConfig();
@@ -2404,7 +2409,7 @@ const FER_ATE = 2030;
 const TIPO_FER = {nacional: 'Nacional', estadual: 'Estadual', municipal: 'Municipal', extra: 'Adicionado por você', facultativo: 'Ponto facultativo'};
 function feriadosConfig() {
   const el = $('#cfFeriados'); if (!el) return;
-  const fc = cfg.feriados_config, padrao = Escala.configFeriados(fc, cfg.abertos).padraoAbre, ctx = {...conta.ctx, config: Escala.configFeriados(fc, cfg.abertos)}, a = +ferMes.slice(0, 4), a0 = +hojeIso().slice(0, 4), de = a === a0 ? hojeIso() : a + '-01-01', ate = a + '-12-31';
+  const fc = cfg.feriados_config, padrao = Escala.configFeriados(fc, cfg.abertos).padraoAbre, ctx = {...conta.ctx, ...(cfg.uf && {uf: cfg.uf}), config: Escala.configFeriados(fc, cfg.abertos)}, a = +ferMes.slice(0, 4), a0 = +hojeIso().slice(0, 4), de = a === a0 ? hojeIso() : a + '-01-01', ate = a + '-12-31';
   const lista = Escala.feriadosEntre(de, ate, ctx);
   const diaSem = d => DIA_LONGO[(new Date(d + 'T12:00:00').getDay() + 6) % 7].toLowerCase();
   el.innerHTML = `<label style="margin-top:18px">Feriados</label>
@@ -2445,7 +2450,7 @@ $('#btnSalvarCfg').onclick = async () => {
   if (atual.publicada && Math.abs((+$('#cfHoras').value || 8) - (+atual.horas_dia || 8)) > 0.01 && !await avisoArt468()) return;
   if ($('#folha').open) fechaFolha();
   try {
-    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
+    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), cep: Cadastro.soNum($('#cfCep').value), uf: $('#cfUf').value, cidade: $('#cfCidade').value.trim(), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
     await carregaEquipes(); atual = equipes.find(x => x.id === e.id) || atual; pintaTopo(); semana = null;
     toast('Salvo. A escala das próximas semanas se ajusta sozinha.'); ir('escala');
   } catch (err) { toast(err.message); }

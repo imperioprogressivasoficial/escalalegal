@@ -140,7 +140,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   app.get('/api/conta', L, erro(async (req, res) => {
     const [c, logo_em] = await Promise.all([configDe(req.conta.id), logo.logoEm(req.conta.id).catch(() => null)]);
     res.json({ ...req.conta, logo_em, papel_nome: PAPEL_NOME[req.conta.papel], ctx: ctxFeriados(c), porte: c.porte || null, uf: c.uf || null,
-      segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null, unidades_nomes: c.unidades_nomes || [], unidades_cnpj: c.unidades_cnpj || [], cor_marca: c.cor_marca || null, cor_folga: c.cor_folga || null });
+      segmento: c.segmento || null, cadastro_ok: !!c.cadastro_em, unidades_qtd: c.unidades_qtd || null, unidades_nomes: c.unidades_nomes || [], unidades_cnpj: c.unidades_cnpj || [], unidades_end: c.unidades_end || [], cor_marca: c.cor_marca || null, cor_folga: c.cor_folga || null });
   }));
 
   // ---------- equipes ----------
@@ -162,8 +162,10 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       entrada: hora(f?.entrada), saida: hora(f?.saida), intervalo: Math.max(0, Math.min(240, Math.round(+f?.intervalo) || 0)),
       folga: { modo: ['rodizio', 'preferidos', 'fixa'].includes(f?.folga?.modo) ? f.folga.modo : 'rodizio', dias: fixosDias(f?.folga?.dias) },
       minimo: Math.max(0, Math.min(50, Math.round(+f?.minimo) || 0)), critica: !!f?.critica })).filter(f => f.nome);
-    const cnpj = Cadastro.soCnpj(b.cnpj || '');
-    return { folgas_separadas: !!b.folgas_separadas, cnpj: cnpj.length === 14 && Cadastro.cnpjValido(cnpj) ? cnpj : null, nome: limpa(b.nome, 80) || SETORES[setor].nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config: validaFeriados(b.feriados_config) };
+    const cnpj = Cadastro.soCnpj(b.cnpj || ''), ufU = String(b.uf || '').toUpperCase();
+    // onde fica a unidade (vazio = o endereço da empresa); o estado daqui manda nos feriados estaduais da unidade
+    const local = { cep: String(b.cep || '').replace(/\D/g, '').slice(0, 8) || null, uf: UFS.includes(ufU) ? ufU : null, cidade: limpa(b.cidade, 80) || null, endereco: limpa(b.endereco, 160) || null };
+    return { ...local, folgas_separadas: !!b.folgas_separadas, cnpj: cnpj.length === 14 && Cadastro.cnpjValido(cnpj) ? cnpj : null, nome: limpa(b.nome, 80) || SETORES[setor].nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config: validaFeriados(b.feriados_config) };
   }
   // feriados da unidade: datas em que abre, datas tratadas como dia normal e feriados a mais (ex.: padroeiro do bairro)
   function validaFeriados(v) {
@@ -187,8 +189,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const e = validaEquipe(req.body || {});
     const { rows: n } = await q('select count(*)::int c from equipes where usuario_id=$1', [req.conta.id]);
     if (n[0].c >= 300) return res.status(400).json({ erro: 'Limite de 300 unidades por empresa. Crie outra empresa em Mais.' });
-    const { rows } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, feriados_config, funcoes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *',
-      [req.conta.id, e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes)]);
+    const { rows } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, feriados_config, funcoes, cep, uf, cidade, endereco) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *',
+      [req.conta.id, e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes), e.cep, e.uf, e.cidade, e.endereco]);
     auditar(req, `Criou a unidade ${e.nome}`);
     res.json(rows[0]);
   }));
@@ -212,8 +214,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const cb = Cadastro.soCnpj(req.body?.cnpj || '');
     if (cb && !(cb.length === 14 && Cadastro.cnpjValido(cb))) return res.status(400).json({ erro: 'Esse CNPJ não confere. Veja se algum número ficou trocado.' });
     const e = validaEquipe({ ...req.equipe, ...req.body });
-    const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9, funcoes=$10, cnpj=$12, folgas_separadas=$13 where id=$11 returning *',
-      [e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes), req.equipe.id, e.cnpj, e.folgas_separadas]);
+    const { rows } = await q('update equipes set nome=$1, setor=$2, abertos=$3, minimo=$4, horas_dia=$5, abre=$6, fecha=$7, criticas=$8, feriados_config=$9, funcoes=$10, cnpj=$12, folgas_separadas=$13, cep=$14, uf=$15, cidade=$16, endereco=$17 where id=$11 returning *',
+      [e.nome, e.setor, JSON.stringify(e.abertos), JSON.stringify(e.minimo), e.horas_dia, e.abre, e.fecha, JSON.stringify(e.criticas), JSON.stringify(e.feriados_config), JSON.stringify(e.funcoes), req.equipe.id, e.cnpj, e.folgas_separadas, e.cep, e.uf, e.cidade, e.endereco]);
     auditar(req, `Alterou o funcionamento da unidade ${e.nome}`);
     res.json(rows[0]);
   }));
@@ -404,11 +406,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   }
   // feriados em que a unidade abre no período (quem não trabalha nos feriados folga neles)
   async function feriadosAbertosDe(contaId, equipe, inicio, semanas) {
-    return diasFeriadoAberto(inicio, semanas, { ...(await ctxDe(contaId)), config: configFeriados(equipe.feriados_config, equipe.abertos) }, equipe.abertos);
+    return diasFeriadoAberto(inicio, semanas, ctxDaUnidade(await ctxDe(contaId), equipe), equipe.abertos);
   }
   // feriados em que a unidade fecha no período (dias contados a partir do início)
   async function feriadosFechadosDe(contaId, equipe, inicio, semanas) {
-    return diasFeriadoFechado(inicio, semanas, { ...(await ctxDe(contaId)), config: configFeriados(equipe.feriados_config, equipe.abertos) }, equipe.abertos);
+    return diasFeriadoFechado(inicio, semanas, ctxDaUnidade(await ctxDe(contaId), equipe), equipe.abertos);
   }
   app.post('/api/equipes/:id/escalas', LE, pago, minhaEquipe, limite(30), erro(async (req, res) => {
     const semanas = Math.max(1, Math.min(8, Math.round(+req.body?.semanas) || 4));
@@ -895,7 +897,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         const data = somaDias(hoje, i), dow = (new Date(data + 'T12:00:00Z').getUTCDay() + 6) % 7;
         const tem = cob.has(e.id + '|' + data);
         const presentes = fe.filter(f => (cel.get(f.id + '|' + data) || (tem ? '' : null)) === 'T').length;
-        return { data, dia: DIAS[dow], aberto: !!e.abertos[dow], minimo: e.minimo[dow], presentes: tem ? presentes : null, feriado: feriado(data, { ...ctx, config: configFeriados(e.feriados_config, e.abertos) }) };
+        return { data, dia: DIAS[dow], aberto: !!e.abertos[dow], minimo: e.minimo[dow], presentes: tem ? presentes : null, feriado: feriado(data, ctxDaUnidade(ctx, e)) };
       });
       const st = f => cel.get(f.id + '|' + hoje) || mapaOc.get(f.id + '|' + hoje) || null;
       const semEscala = [7, 8, 9, 10, 11, 12, 13].filter(i => !cob.has(e.id + '|' + somaDias(hoje, i))).length;
@@ -938,8 +940,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const ctx = await ctxDe(contaId);
     const dias = []; for (let d = de; d <= ate; d = somaDias(d, 1)) dias.push({ data: d, dia: DIAS[(new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7], feriado: feriado(d, ctx) });
     // feriado trabalhado conta pelos feriados de cada unidade (a unidade pode ter tirado ou somado um feriado)
-    const { rows: cfgs } = await q('select id, feriados_config, abertos from equipes where usuario_id=$1', [contaId]);
-    const ctxEq = Object.fromEntries(cfgs.map(e => [e.id, { ...ctx, config: configFeriados(e.feriados_config, e.abertos) }]));
+    const { rows: cfgs } = await q('select id, feriados_config, abertos, uf from equipes where usuario_id=$1', [contaId]);
+    const ctxEq = Object.fromEntries(cfgs.map(e => [e.id, ctxDaUnidade(ctx, e)]));
     const linhas = funcs.map(f => {
       const c = { trabalhados: 0, folgas: 0, domingos: 0, feriados: 0, faltas: 0, atestado: 0, ferias: 0, afastamento: 0, folga_extra: 0, sem_escala: 0 };
       const codigos = dias.map(({ data, dia }) => {
@@ -1001,6 +1003,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   }
   const ctxFeriados = c => ({ uf: c.uf || null, locais: c.feriados_locais || [] });
   async function ctxDe(contaId) { return ctxFeriados(await configDe(contaId)); }
+  // feriados de uma unidade: o estado dela (se tiver endereço próprio) + a configuração de feriados dela
+  const ctxDaUnidade = (base, e) => ({ ...base, ...(e?.uf && { uf: e.uf }), config: configFeriados(e?.feriados_config, e?.abertos) });
 
   async function enviarPlanilha(res, contaId, mes, equipeId) {
     const f = await fechamentoDoMes(contaId, mes, equipeId);
@@ -1070,7 +1074,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     res.json({ nome: c.nome || '', razao_social: c.razao_social || '', cnpj: c.cnpj || '', porte: c.porte || '', uf: c.uf || '', cidade: c.cidade || '',
       feriados_locais: c.feriados_locais || [], portes: PORTES, ufs: UFS,
       sem_cnpj: !!c.sem_cnpj, telefone: c.telefone || '', responsavel: c.responsavel || '', responsavel_cargo: c.responsavel_cargo || '',
-      cep: c.cep || '', endereco: c.endereco || '', segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || null, unidades_qtd: c.unidades_qtd || null, unidades_nomes: c.unidades_nomes || [], unidades_cnpj: c.unidades_cnpj || [],
+      cep: c.cep || '', endereco: c.endereco || '', segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || null, unidades_qtd: c.unidades_qtd || null, unidades_nomes: c.unidades_nomes || [], unidades_cnpj: c.unidades_cnpj || [], unidades_end: c.unidades_end || [],
       como_conheceu: c.como_conheceu || '', como_conheceu_outro: c.como_conheceu_outro || '', cadastro_em: c.cadastro_em || null,
       testemunha1_nome: c.testemunha1_nome || '', testemunha1_cpf: c.testemunha1_cpf || '', testemunha2_nome: c.testemunha2_nome || '', testemunha2_cpf: c.testemunha2_cpf || '' });
   }));
@@ -1098,6 +1102,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       funcionarios_qtd: num('funcionarios_qtd', 100000), unidades_qtd: num('unidades_qtd', 1000),
       unidades_nomes: b.unidades_nomes === undefined ? (atual.unidades_nomes || null) : Cadastro.nomesUnidades(b.unidades_nomes),
       unidades_cnpj: b.unidades_cnpj === undefined ? (atual.unidades_cnpj || null) : Cadastro.cnpjsUnidades(b.unidades_cnpj),
+      unidades_end: b.unidades_end === undefined ? (atual.unidades_end || null) : Cadastro.endsUnidades(b.unidades_end),
       como_conheceu: Cadastro.ORIGENS[b.como_conheceu] ? b.como_conheceu : (atual.como_conheceu || null), como_conheceu_outro: txt('como_conheceu_outro', 80),
       sem_cnpj: b.sem_cnpj === undefined ? !!atual.sem_cnpj : !!b.sem_cnpj && !cnpj,
       testemunha1_nome: txt('testemunha1_nome', 80), testemunha1_cpf: cpfT('testemunha1_cpf'),
@@ -1105,13 +1110,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     };
   };
   const CAMPOS = ['razao_social', 'cnpj', 'porte', 'uf', 'cidade', 'feriados_locais', 'telefone', 'responsavel', 'responsavel_cargo', 'cep', 'endereco',
-    'segmento', 'funcionarios_qtd', 'unidades_qtd', 'unidades_nomes', 'unidades_cnpj', 'como_conheceu', 'como_conheceu_outro', 'sem_cnpj',
+    'segmento', 'funcionarios_qtd', 'unidades_qtd', 'unidades_nomes', 'unidades_cnpj', 'unidades_end', 'como_conheceu', 'como_conheceu_outro', 'sem_cnpj',
     'testemunha1_nome', 'testemunha1_cpf', 'testemunha2_nome', 'testemunha2_cpf'];
   async function salvaEmpresa(contaId, v, concluir = false) {
     await q(`insert into empresa_config (conta_id, ${CAMPOS.join(', ')}, cadastro_em) values ($1, ${CAMPOS.map((_, i) => '$' + (i + 2)).join(', ')}, ${concluir ? 'now()' : 'null'})
       on conflict (conta_id) do update set ${CAMPOS.map(k => `${k}=excluded.${k}`).join(', ')}, atualizado_em=now()
       ${concluir ? ', cadastro_em=coalesce(empresa_config.cadastro_em, now())' : ''}`,
-    [contaId, ...CAMPOS.map(k => v[k] ?? (k === 'feriados_locais' ? [] : k === 'sem_cnpj' ? false : null))]);
+    [contaId, ...CAMPOS.map(k => k === 'unidades_end' ? (v[k] ? JSON.stringify(v[k]) : null) : v[k] ?? (k === 'feriados_locais' ? [] : k === 'sem_cnpj' ? false : null))]);
   }
   // cadastro completo da empresa (primeiro acesso, antes do quiz da escala): tudo obrigatório, CNPJ conferido
   app.post('/api/empresa/cadastro', L, soDono, limite(30), erro(async (req, res) => {
@@ -1192,8 +1197,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     if (!pessoas.length) return res.status(400).json({ erro: 'Informe pelo menos uma pessoa da equipe.' });
     const { rows: n } = await q('select count(*)::int c from equipes where usuario_id=$1', [req.conta.id]);
     if (n[0].c >= 300) return res.status(400).json({ erro: 'Limite de 300 unidades por empresa. Crie outra empresa em Mais.' });
-    const { rows: [eq] } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config, cnpj, folgas_separadas) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *',
-      [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes), JSON.stringify(u.feriados_config), u.cnpj, u.folgas_separadas]);
+    const { rows: [eq] } = await q('insert into equipes (usuario_id, nome, setor, abertos, minimo, horas_dia, abre, fecha, criticas, funcoes, feriados_config, cnpj, folgas_separadas, cep, uf, cidade, endereco) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning *',
+      [req.conta.id, u.nome, u.setor, JSON.stringify(u.abertos), JSON.stringify(u.minimo), u.horas_dia, u.abre, u.fecha, JSON.stringify(u.criticas), JSON.stringify(u.funcoes), JSON.stringify(u.feriados_config), u.cnpj, u.folgas_separadas, u.cep, u.uf, u.cidade, u.endereco]);
     if (b.empresa || !(await configDe(req.conta.id)).segmento) await q(`insert into empresa_config (conta_id, segmento) values ($1,$2)
       on conflict (conta_id) do update set segmento=coalesce(empresa_config.segmento, excluded.segmento)`, [req.conta.id, u.setor]);
     await q(`insert into funcionarios (equipe_id, nome, cargo, folga_fixa, folga_pref, dias_semana, entrada, saida, intervalo_min, regime, plantao_inicio, fds_alterna, sem_feriado)
@@ -1333,7 +1338,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const hoje = hojeBR(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, de = somaDias(hoje, -dow), ate = somaDias(de, 27);
     const { rows: fs } = await q('select id, nome, cargo, entrada, saida from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [e.id]);
     const { cel } = await vigentes(e.usuario_id, de, ate, e.id);
-    const ctx = { ...(await ctxDe(e.usuario_id)), config: configFeriados(e.feriados_config, e.abertos) };
+    const ctx = ctxDaUnidade(await ctxDe(e.usuario_id), e);
     const dias = Array.from({ length: 28 }, (_, i) => { const d = somaDias(de, i); return { data: d, dia: DIAS[i % 7], aberto: !!e.abertos[i % 7], feriado: feriado(d, ctx) }; });
     const pessoas = fs.map(f => {
       const ds = dias.map(d => { const c = cel.get(f.id + '|' + d.data) || ''; return c === 'P' ? '' : c; });

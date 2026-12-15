@@ -91,9 +91,13 @@ function cdPula(id) {
   if (id === 'cnpj') return +cd.unidades_qtd >= 2 && !cd.sem_cnpj && Cadastro.cnpjValido(Cadastro.soCnpj(cd.cnpj || '')) && cnpjDasUnidades() === Cadastro.soCnpj(cd.cnpj);
   if (id === 'empresa') return !!(cd.rf && cd.nome && cd.razao_social);
   if (id === 'porte') return !!(cd.sem_cnpj || (cd.rf && cd.porte));
-  if (id === 'endereco') return !!(cd.rf && Cadastro.soNum(cd.cep).length === 8 && cd.uf && cd.cidade);
+  if (id === 'endereco') return varias() ? endsCompletos() : !!(cd.rf && Cadastro.soNum(cd.cep).length === 8 && cd.uf && cd.cidade);
   return false;
 }
+// com 2+ lojas, o endereço é de cada loja (cada uma pode estar numa cidade, com feriados diferentes)
+const varias = () => +cd.unidades_qtd >= 2;
+const qtdNomes = () => Math.min(+cd.unidades_qtd || 2, Cadastro.MAX_NOMES);
+const endsCompletos = () => Array.from({length: qtdNomes()}, (_, k) => (cd.unidades_end || [])[k]).every(e => e && Cadastro.soNum(e.cep).length === 8 && e.uf && e.cidade);
 // o primeiro CNPJ válido digitado nas unidades vale como o CNPJ da empresa (não pergunta de novo)
 const cnpjDasUnidades = () => (cd.unidades_cnpj || []).find(v => v && v.length === 14 && Cadastro.cnpjValido(v)) || '';
 // busca o CNPJ na Receita e preenche o que ainda estiver em branco (tudo continua editável nos próximos passos)
@@ -118,7 +122,7 @@ async function telaCadastro() {
     nome: c.nome || conta.empresa || '', razao_social: c.razao_social || '', porte: c.porte || '', cnpj: c.cnpj ? Cadastro.mascaraCnpj(c.cnpj) : '', sem_cnpj: !!c.sem_cnpj,
     responsavel: c.responsavel || eu.nome || '', responsavel_cargo: c.responsavel_cargo || '', telefone: Cadastro.mascaraTel(c.telefone || eu.whatsapp || ''),
     cep: c.cep ? Cadastro.mascaraCep(c.cep) : '', endereco: c.endereco || '', uf: c.uf || '', cidade: c.cidade || '',
-    segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || '', unidades_qtd: c.unidades_qtd || 1, unidades_nomes: c.unidades_nomes || [],
+    segmento: c.segmento || '', funcionarios_qtd: c.funcionarios_qtd || '', unidades_qtd: c.unidades_qtd || 1, unidades_nomes: c.unidades_nomes || [], unidades_end: c.unidades_end || [],
     como_conheceu: c.como_conheceu || '', como_conheceu_outro: c.como_conheceu_outro || '', ...rascunho,
   };
   cdI = c.cadastro_em ? 1 : 0; quizDir = 1;
@@ -173,6 +177,16 @@ function cdDesenha() {
       ${campo('cdResp', 'Nome do responsável', cd.responsavel, 'autocomplete="name"')}
       <label>Cargo</label><div class="q-chips-op">${Cadastro.CARGOS.map(x => `<button type="button" data-cargo="${esc(x)}" class="${cd.responsavel_cargo === x ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>
       ${campo('cdTel', 'Telefone ou WhatsApp', cd.telefone, 'inputmode="tel" autocomplete="tel" placeholder="(71) 99999-9999"')}`;
+  } else if (id === 'endereco' && varias()) {
+    etapa = 'Endereço';
+    const ends = cd.unidades_end || [];
+    corpo = `<h1>Onde fica <mark>cada loja</mark>?</h1><p class="sub">Pelo CEP de cada uma a gente coloca os feriados do estado e da cidade certos para cada loja.</p>
+      <div class="q-unids">${Array.from({length: qtdNomes()}, (_, k) => { const e = ends[k] || (k === 0 && cd.cep ? {cep: cd.cep, uf: cd.uf, cidade: cd.cidade, endereco: cd.endereco} : {}); return `<div class="q-unid" data-ue="${k}"><b>${esc(cd.unidades_nomes?.[k] || 'Unidade ' + (k + 1))}</b>
+        <label for="cdUeCep${k}">CEP</label><input id="cdUeCep${k}" class="ue-cep" data-k="${k}" value="${esc(e.cep ? Cadastro.mascaraCep(e.cep) : '')}" inputmode="numeric" autocomplete="off" placeholder="00000-000"><p class="q-valida ok" data-uest="${k}">${e.cidade && e.uf ? esc(e.cidade + '/' + e.uf) : ''}</p>
+        <div class="ue-mais ${e.uf ? '' : 'hide'}" data-uem="${k}"><div class="lado-uf"><div><label for="cdUeUf${k}">Estado</label><select id="cdUeUf${k}"><option value="">—</option>${Escala.UFS.map(u => `<option ${e.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+        <div><label for="cdUeCid${k}">Cidade</label><input id="cdUeCid${k}" value="${esc(e.cidade || '')}"></div></div>
+        <label for="cdUeEnd${k}">Endereço <small>(se quiser)</small></label><input id="cdUeEnd${k}" value="${esc(e.endereco || '')}" placeholder="Rua, número, shopping"></div></div>`; }).join('')}</div>
+      <p class="dica" style="margin-top:10px"><button type="button" class="link" id="cdSemCep">Não sei o CEP</button></p>`;
   } else if (id === 'endereco') {
     etapa = 'Endereço';
     corpo = `<h1>Onde fica a <mark>empresa</mark>?</h1><p class="sub">Pelo CEP a gente já coloca os feriados do seu estado e da sua cidade.</p>
@@ -274,7 +288,46 @@ function cdDesenha() {
       prox();
     });
   }
-  if (id === 'endereco') {
+  if (id === 'endereco' && varias()) {
+    const n = qtdNomes();
+    const le = k => ({ cep: $('#cdUeCep' + k).value, uf: $('#cdUeUf' + k).value, cidade: $('#cdUeCid' + k).value.trim(), endereco: $('#cdUeEnd' + k).value.trim().replace(/,\s*$/, '') });
+    const guarda = () => { cd.unidades_end = Array.from({length: n}, (_, k) => le(k)); gravar(cdChave(), JSON.stringify(cd)); };
+    const ultimo = {};
+    for (let k = 0; k < n; k++) {
+      const inp = $('#cdUeCep' + k), st = $(`[data-uest="${k}"]`), mais = $(`[data-uem="${k}"]`);
+      inp.oninput = async () => {
+        inp.value = Cadastro.mascaraCep(inp.value); guarda();
+        const d = Cadastro.soNum(inp.value); if (d.length !== 8 || ultimo[k] === d) return; ultimo[k] = d;
+        const uf = Cadastro.ufDoCep(d); if (!uf) { st.className = 'q-valida ruim'; st.textContent = 'CEP não encontrado'; return; }
+        st.className = 'q-valida'; st.textContent = 'Procurando…'; mais.classList.remove('hide'); $('#cdUeUf' + k).value = uf;
+        try {
+          const r = await api('/api/cep/' + d);
+          $('#cdUeUf' + k).value = r.uf; if (r.cidade) $('#cdUeCid' + k).value = r.cidade;
+          if (r.endereco && !$('#cdUeEnd' + k).value) $('#cdUeEnd' + k).value = r.endereco + ', ';
+          st.className = 'q-valida ok'; st.textContent = r.cidade ? `${r.cidade}/${r.uf}` : r.uf;
+        } catch { st.textContent = uf; }
+        guarda(); const px = $('#cdUeCep' + (k + 1)); if (px && !px.value && matchMedia('(min-width: 700px)').matches) px.focus();
+      };
+      ['#cdUeUf', '#cdUeCid', '#cdUeEnd'].forEach(x => $(x + k).addEventListener('input', guarda));
+    }
+    $('#cdSemCep').onclick = () => { window.open('https://buscacepinter.correios.com.br/', '_blank', 'noopener'); $$('.ue-mais').forEach(x => x.classList.remove('hide')); };
+    foco('#cdUeCep0');
+    ok(() => {
+      guarda();
+      for (let k = 0; k < n; k++) {
+        const e = cd.unidades_end[k], nome = cd.unidades_nomes?.[k] || 'unidade ' + (k + 1);
+        if (Cadastro.soNum(e.cep).length !== 8) return erro(`Coloque o CEP da ${nome} com 8 números.`), $('#cdUeCep' + k).focus();
+        $(`[data-uem="${k}"]`).classList.remove('hide');
+        if (!e.uf) return erro(`Escolha o estado da ${nome}.`);
+        if (!e.cidade) return erro(`Escreva a cidade da ${nome}.`), $('#cdUeCid' + k).focus();
+      }
+      // a empresa fica com o endereço da primeira loja quando ainda não tem um completo
+      const e0 = cd.unidades_end[0];
+      if (!(Cadastro.soNum(cd.cep).length === 8 && cd.uf && cd.cidade)) Object.assign(cd, { cep: e0.cep, uf: e0.uf, cidade: e0.cidade, endereco: e0.endereco || cd.endereco });
+      prox();
+    });
+  }
+  if (id === 'endereco' && !varias()) {
     const inp = $('#cdCep'), st = $('#cdCepSt');
     const abre = () => $('#cdEndBox').classList.remove('hide');
     let ultimo = '';
@@ -357,6 +410,7 @@ function cdDesenha() {
       cd.como_conheceu_outro = $('#cdOutro').value.trim();
       cd.unidades_nomes = +cd.unidades_qtd >= 2 ? (cd.unidades_nomes || []).slice(0, Math.min(+cd.unidades_qtd, Cadastro.MAX_NOMES)) : [];
       cd.unidades_cnpj = +cd.unidades_qtd >= 2 ? (cd.unidades_cnpj || []).slice(0, cd.unidades_nomes.length) : [];
+      cd.unidades_end = +cd.unidades_qtd >= 2 ? (cd.unidades_end || []).slice(0, cd.unidades_nomes.length) : [];
       const b = $('#qOk'); b.disabled = true;
       try {
         await api('/api/empresa/cadastro', { method: 'POST', body: cd });
@@ -368,7 +422,7 @@ function cdDesenha() {
         b.disabled = false;
         // volta para o passo do campo com problema
         const passo = { nome: 'empresa', razao_social: 'empresa', porte: 'porte', cnpj: 'cnpj', responsavel: 'responsavel', responsavel_cargo: 'responsavel', telefone: 'responsavel',
-          cep: 'endereco', uf: 'endereco', cidade: 'endereco', segmento: 'negocio', funcionarios_qtd: 'tamanho', unidades_qtd: 'tamanho', unidades_nomes: 'unidades', unidades_cnpj: 'unidades' }[err.campo];
+          cep: 'endereco', uf: 'endereco', cidade: 'endereco', segmento: 'negocio', funcionarios_qtd: 'tamanho', unidades_qtd: 'tamanho', unidades_nomes: 'unidades', unidades_cnpj: 'unidades', unidades_end: 'endereco' }[err.campo];
         if (passo) { quizDir = -1; cdI = CD_PASSOS.indexOf(passo); cdDesenha(); }
         $('#wzErro').textContent = err.message;
       }
