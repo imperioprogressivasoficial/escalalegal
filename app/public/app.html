@@ -1427,6 +1427,19 @@ table.tabela-escala.tab-mes{min-width:980px}
   .tab-mes tfoot td:first-child{font-size:.6875rem}
   .tab-mes th.tot-folgas,.tab-mes td.tot-folgas{min-width:44px}
 }
+/* computador: o mês inteiro numa tela só, sem rolar para o lado (colunas iguais, sigla dentro da barrinha) */
+.mes-cabe .rolagem{overflow-x:visible}
+.mes-cabe table.tabela-escala.tab-mes{table-layout:fixed;width:100%;min-width:0!important}
+.mes-cabe .tab-mes th,.mes-cabe .tab-mes td{min-width:0!important;padding-left:1px;padding-right:1px}
+.mes-cabe .tab-mes th:first-child,.mes-cabe .tab-mes td:first-child{width:128px;padding-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mes-cabe .tab-mes th.tot-folgas,.mes-cabe .tab-mes td.tot-folgas{width:50px}
+.mes-cabe .tab-mes th.tot-horas,.mes-cabe .tab-mes td.tot-horas{width:52px}
+.mes-cabe .tab-mes th{font-size:.75rem}.mes-cabe .tab-mes th small{font-size:.625rem}
+.mes-cabe .tab-mes th .fer-ico .fer-svg{width:14px;height:14px}
+.mes-cabe .tab-mes .nm-av{display:flex;align-items:center;gap:4px;min-width:0}.mes-cabe .tab-mes .nm-av .olho{width:22px;height:22px}
+.cores-mes.mes-cabe .tab-mes tbody td.T .cel-c,.cores-mes.mes-cabe .tab-mes tbody td.F .cel-c,.mes-cabe .tab-mes tbody td .cel-c{padding:4px 0;font-size:.6875rem;overflow:hidden}
+.mes-cabe .tab-mes tfoot td{padding:8px 0;font-size:.8125rem}
+@media(max-width:1260px){.mes-cabe .tab-mes thead th{font-size:.625rem;letter-spacing:-.02em}.mes-cabe .tab-mes thead th small{display:none}.mes-cabe .tab-mes th:first-child,.mes-cabe .tab-mes td:first-child{width:104px}.mes-cabe .tab-mes th.tot-folgas,.mes-cabe .tab-mes td.tot-folgas,.mes-cabe .tab-mes th.tot-horas,.mes-cabe .tab-mes td.tot-horas{width:44px;font-size:.6875rem}.mes-cabe .tab-mes tfoot td{font-size:.6875rem}}
 .cores-mes .tab-mes tbody td.T .cel-l,.cores-mes .tab-mes tbody td.F .cel-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:700px){
   table.tabela-escala.tab-mes{table-layout:auto;min-width:980px}
@@ -2819,7 +2832,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-balao{display:none!important}
 <script src="/inicio.js?v=126"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
-<script src="/app.js?v=117"></script>
+<script src="/app.js?v=118"></script>
 <script src="/escalinha.js?v=2"></script>
 <script src="/relatorios.js?v=1"></script>
 <script src="/colaborador.js?v=2"></script>

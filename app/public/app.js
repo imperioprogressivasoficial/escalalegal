@@ -84,6 +84,9 @@ const PALAVRA_MES = {T: 'Trabalha', F: 'Folga', V: 'Férias', M: 'Atestado', X: 
 // "Resumido": a sigla (T, F, FÉ...), para caber o mês inteiro numa tela só. Escolha salva no aparelho (mes:curto).
 const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
 let mesSigla = false; // lido junto com esc:vista, depois que ler() existe
+// no computador o mês cabe inteiro na tela (sem rolar para o lado): sempre com a sigla; no celular vale a chavinha Resumido
+const mesCabe = () => typeof celular !== 'undefined' && !celular.matches;
+const siglaMes = () => mesSigla || mesCabe();
 const PAPEL = {dono: 'Dono', gestor: 'Gerente', contador: 'Contador'};
 const PORTES = {mei: ['MEI', 'até 1 funcionário'], me: ['Microempresa', 'ME'], epp: ['Pequena empresa', 'EPP'], media: ['Média ou grande', ''], nao_sei: ['Não sei', 'vejo depois']};
 const SEG_ORDEM = ['mercado', 'farmacia', 'varejo', 'restaurante', 'padaria', 'salao', 'clinica', 'academia', 'posto', 'escritorio', 'seguranca', 'hospital', 'hotel', 'industria', 'escola', 'logistica', 'callcenter', 'outro'];
@@ -1553,7 +1556,7 @@ function htmlQuadroMes(q, soCobertura) {
       const fc = q.dias[i]?.feriado ? ' fer-col' : '';
       if (c === null) return `<td class="sem${fc}">–</td>`;
       if (c === 'X') return `<td class="fc${fc}">–</td>`;
-      return `<td class="${COD[c] ? 'A' : c}${fc}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(mesSigla ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
+      return `<td class="${COD[c] ? 'A' : c}${fc}" title="${esc(rotuloCel(c, true))}"><span class="cel-l">${esc(rotuloCel(c, true))}</span><span class="cel-c" aria-hidden="true">${(siglaMes() ? SIGLA_MES : PALAVRA_MES)[c] || ''}</span></td>`;
     }).join('')}<td class="tot-folgas"><b>${q.folgas[fi]}</b></td><td class="tot-horas" title="Horas trabalhadas no mês"><b>${fmtH(horasTrab(f, q.linhas[fi], q.dias.map(x => x.data)))}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot trab-dia"><td>Trabalhando</td>${q.dias.map((d, i) => !d.semana || !d.aberto ? `<td${d.feriado ? ' class="fer-col"' : ''}>–</td>` : d.ferFechado ? '<td class="fer-col" title="Feriado: unidade fechada">–</td>'
       : `<td class="${q.trabalhando[i] < d.minimo ? 'baixo' : d.feriado ? 'fer-col' : ''}"${q.trabalhando[i] < d.minimo ? ` title="Mínimo ${d.minimo}"` : ''}>${q.trabalhando[i]}</td>`).join('')}<td></td><td></td></tr></tfoot></table></div>
@@ -1573,7 +1576,7 @@ async function desenhaMes() {
   // cores sólidas do quadro (as da empresa, se escolheu; senão azul e verde)
   const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
   const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
-  const LEG_MES = mesSigla ? LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`)
+  const LEG_MES = siglaMes() ? LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replace('<i class="c-F"></i>', `<i style="background:${cF}"></i>`)
     : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra').replace('FB folga banco', 'Folga banco');
   const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
   const ed = podeEditar();
@@ -1586,11 +1589,11 @@ async function desenhaMes() {
       unidades.push({id: u.id, nome: u.nome, sems: ss, q: !ss.length ? null : u.id === atual.id ? q : quadroMes(ss, ano, mes, ctxU(u))});
     }
     mesTodasDados = unidades.filter(u => u.q);
-    corpo = unidades.map(u => `<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
+    corpo = unidades.map(u => `<div class="cartao tab-sem cores-mes${siglaMes() ? ' mes-sigla' : ''}${mesCabe() ? ' mes-cabe' : ''}" style="${cores}"><h3 class="mes-uni">${esc(u.nome)}</h3>${u.q ? htmlQuadroMes(u.q, true) : '<p class="dica">Ainda não há escala neste mês.</p>'}</div>`).join('') + LEG_MES + botoes;
   } else if (!q) {
     corpo = '<div class="vazio"><h2>Ainda não há escala neste mês</h2></div>' + (ed ? botoes : '');
   } else {
-    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `<div class="cartao tab-sem cores-mes${mesSigla ? ' mes-sigla' : ''}" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
+    const vistaMes = vistaEsc === 'pessoa' ? htmlMesPessoas(q) : vistaEsc === 'agenda' ? htmlMesAgenda(q) : `<div class="cartao tab-sem cores-mes${siglaMes() ? ' mes-sigla' : ''}${mesCabe() ? ' mes-cabe' : ''}" style="${cores}">${htmlQuadroMes(q, false)}</div>${LEG_MES}`;
     corpo = `${chipsSetor()}${vistaMes}${htmlConferencia(conferenciaMes(q, sems))}${botoes}${(() => { const ajs = sems.flatMap(w => w.ajustes || []); return ajs.length ? htmlAjustes(ajs) : ''; })()}${htmlPrejuizo(resumoPeriodo(sems))}`;
   }
   $('#escCorpo').innerHTML = troca + corpo;
@@ -1600,7 +1603,7 @@ async function desenhaMes() {
     if (r && alvo && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, alvo.offsetLeft - t.querySelector('th').offsetWidth - 4);
   });
   const sw = $('#mesCurto');
-  if (sw) { sw.hidden = !(todas || (q && vistaEsc === 'quadro')); sw.setAttribute('aria-checked', mesSigla); sw.onclick = () => { mesSigla = !mesSigla; gravar('mes:curto', mesSigla ? '1' : ''); desenhaMes(); }; }
+  if (sw) { sw.hidden = mesCabe() || !(todas || (q && vistaEsc === 'quadro')); sw.setAttribute('aria-checked', mesSigla); sw.onclick = () => { mesSigla = !mesSigla; gravar('mes:curto', mesSigla ? '1' : ''); desenhaMes(); }; }
   $$('[data-mes-todas]').forEach(b => b.onclick = () => { mesTodas = b.dataset.mesTodas === '1'; gravar('mes:todas', mesTodas ? '1' : ''); desenhaMes(); });
   const bx = $('#btnExportar');
   if (bx) bx.onclick = async () => {
