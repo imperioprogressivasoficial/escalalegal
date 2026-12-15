@@ -1513,6 +1513,14 @@ const horarioDe1 = (f, d, data) => horaDoDia(f, d, data) || (funcs.find(x => x.i
 const horasTrab = (f, linha, datas) => (linha || []).reduce((t, c, i) => { if (c !== 'T') return t;
   const dt = Array.isArray(datas) ? datas[i] : datas ? soma(datas, i) : null;
   return t + horasDiaPessoa(f, dt ? diaSemDe(dt) : i % 7, dt); }, 0);
+// horas por semana da pessoa: soma os dias em que ela pode trabalhar (unidade aberta, fora da folga fixa),
+// cada um com o horário dele (sábado mais curto etc.); com mais dias que o necessário, conta os mais longos
+function horasSemanaPessoa(f) {
+  const n = f.dias_semana || 5, fixa = f.folga_fixa || [];
+  const dias = DIAS.map((_, d) => d).filter(d => atual?.abertos?.[d] !== false && !fixa.includes(d));
+  const hs = (dias.length ? dias : DIAS.map((_, d) => d)).map(d => horasDiaPessoa(f, d)).sort((a, b) => b - a);
+  return hs.slice(0, n).reduce((a, b) => a + b, 0) + Math.max(0, n - hs.length) * horasDiaPessoa(f);
+}
 const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
 function gradeSemana(w0, comToque = true) {
   // feriado ou dia em que a unidade fechou só naquela data também conta como fechado
@@ -2277,7 +2285,7 @@ function telaPessoas() {
   const fs = funcoesDaUnidade();
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}${escudo(f)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasDiaPessoa(f) * (f.dias_semana || 5)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}${escudo(f)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasSemanaPessoa(f)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
