@@ -1508,7 +1508,7 @@ const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
 }
@@ -1715,6 +1715,14 @@ function folhaPessoaDia(f, d) {
     return folha(`<h2>${esc(nome)}</h2><p style="margin-top:6px">${esc(COD[c])} ${quando}.</p>
       <div class="opcoes-grandes"><button data-ir="colaboradores/ausencias">Ver ou apagar o que foi lançado<small>Ausências e férias do mês</small></button></div>`);
   }
+  if (!e.abertos[d]) {
+    // dia em que a unidade fecha: já conta como folga; daqui dá para lançar a outra folga da semana
+    const trab = outros('T');
+    folha(`<h2>${esc(n1)} ${quando}</h2><p style="margin-top:6px">A unidade fecha ${naDia(d)}, então esse dia já conta como folga de ${esc(n1)}.</p>
+      ${trab.length ? `<p style="margin-top:12px">Dar mais uma folga para ${esc(n1)} nesta semana em qual dia?</p>${botoesDias(trab, 'folga')}` : '<p class="dica" style="margin-top:12px">Não tem outro dia de trabalho nesta semana.</p>'}`);
+    $$('[data-folga]').forEach(b => b.onclick = () => trocaCelulas([[f, +b.dataset.folga]], `Pronto. ${n1} folga ${DIA_LONGO[+b.dataset.folga].toLowerCase()}.`));
+    return;
+  }
   if (c === 'F') {
     const trab = outros('T');
     const nFolgas = sem[f].filter((x, i) => x === 'F' && e.abertos[i]).length;
@@ -1737,10 +1745,11 @@ function folhaPessoaDia(f, d) {
     </div>`);
   $('#fpFolga').onclick = () => {
     // folga a mais (feriado, Natal, prêmio): vira folga extra e as outras folgas da semana ficam como estão
-    const extra = `<div class="opcoes-grandes" style="margin-top:14px"><button id="fpExtra">Só dar folga, sem trocar<small>As outras folgas da semana continuam</small></button><button id="fpBanco">Folga e descontar do banco de horas<small>Fica FB na escala</small></button></div>`;
+    const extra = `<div class="opcoes-grandes" style="margin-top:14px"><button id="fpNormal">Folga da semana<small>Conta como uma das folgas da semana, sem trocar com outro dia</small></button><button id="fpExtra">Só dar folga, sem trocar<small>As outras folgas da semana continuam</small></button><button id="fpBanco">Folga e descontar do banco de horas<small>Fica FB na escala</small></button></div>`;
     folha(`<h2>Dar folga para ${esc(n1)} ${quando}</h2>${folgas.length ? `<p style="margin-top:6px">Trocar com outra folga: ${esc(n1)} trabalha em qual dia?</p>${botoesDias(folgas, 'de')}<p class="dica" style="margin-top:16px">Ou é uma folga a mais:</p>` : ''}${extra}`);
     $$('[data-de]').forEach(b => b.onclick = () => trocaCelulas([[f, d], [f, +b.dataset.de]], `Pronto. ${n1} folga ${DIA_LONGO[d].toLowerCase()} e trabalha ${DIA_LONGO[+b.dataset.de].toLowerCase()}.`));
     const extraOc = banco => salvaOcorrencia({funcionario_id: fid, tipo: 'folga_extra', inicio: data, fim: data, compensa_banco: banco}, `Pronto. ${n1} tem folga ${banco ? 'do banco' : 'extra'} ${DIA_LONGO[d].toLowerCase()} e as outras folgas continuam.`);
+    $('#fpNormal').onclick = () => trocaCelulas([[f, d]], `Pronto. ${n1} folga ${DIA_LONGO[d].toLowerCase()}.`);
     $('#fpExtra').onclick = () => extraOc(false);
     $('#fpBanco').onclick = () => extraOc(true);
   };
@@ -1782,7 +1791,7 @@ function folhaHorarioDia(pf, d, data) {
 }
 function folhaPessoaSemana(f) {
   const e = semana.escala, nome = e.funcionarios[f].nome;
-  folha(`<h2>${esc(nome)}</h2><p style="margin-top:6px">Toque no dia que quer mudar.</p>${`<div class="dias-escolha">${DIAS.map((d, i) => e.abertos[i] ? `<button data-dd="${i}">${DIA_LONGO[i]}<small>${semanaDados()[f][i] === 'T' ? 'trabalha' : semanaDados()[f][i] === 'F' ? 'folga' : esc(COD[semanaDados()[f][i]] || '')}</small></button>` : '').join('')}</div>`}`);
+  folha(`<h2>${esc(nome)}</h2><p style="margin-top:6px">Toque no dia que quer mudar.</p>${`<div class="dias-escolha">${DIAS.map((d, i) => semanaDados()[f][i] !== 'P' ? `<button data-dd="${i}">${DIA_LONGO[i]}<small>${!e.abertos[i] ? 'fechado' : semanaDados()[f][i] === 'T' ? 'trabalha' : semanaDados()[f][i] === 'F' ? 'folga' : esc(COD[semanaDados()[f][i]] || '')}</small></button>` : '').join('')}</div>`}`);
   $$('[data-dd]').forEach(b => b.onclick = () => folhaPessoaDia(f, +b.dataset.dd));
 }
 // Lançar ausência ou férias: uma folha só (quem → o quê → quando), com atalhos de data e o resumo antes de salvar
