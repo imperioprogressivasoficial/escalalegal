@@ -588,6 +588,9 @@
       const data = somaDias(e.inicio, s * 7 + d);
       if (!e.abertos[d] || feriadoFechado(data, opts.ctx)) continue;
       const p = sem.filter(x => x[d] === 'T').length;
+      // todo mundo de folga num dia em que a unidade abre: quase sempre é feriado ou dia em que a loja fecha
+      if (p === 0) { const fer = feriado(data, opts.ctx); add('ninguem' + data, { tipo: 'ninguem', data, titulo: `Ninguém trabalha em ${dm(data)}${fer ? ' (' + fer + ')' : ''}`, acoes: ['fechar'],
+        texto: `Todos estão de folga, mas a unidade está marcada como aberta nesse dia. Se a loja fecha${fer ? ' no feriado' : ''}, toque em "Fechar a unidade em ${dm(data)}": o dia conta como descanso de todos, sem gastar folga. Se abre, toque no nome de alguém para trabalhar.` }); continue; }
       if (p < e.minimo[d]) add('encaixe', { tipo: 'encaixe', titulo: 'Folgas no mesmo dia', acoes: ['minimo'],
         texto: `${LONGO[d]} (${dm(data)}): ${p} de ${e.minimo[d]} trabalhando. A equipe dá conta da semana, mas as folgas fixas ou combinadas caem nesse dia. Toque no nome para trocar a folga ou ajuste o mínimo.` });
     } });

@@ -1379,7 +1379,7 @@ function htmlAvaliador() {
   if (!itens.length) return '';
   return `<div class="cartao avaliador" role="region" aria-label="Por que a escala não fecha"><h3>Por que a escala não fecha</h3>
     <ul>${itens.map(i => `<li><b>${esc(i.titulo)}</b><span>${esc(i.texto)}</span></li>`).join('')}</ul>
-    <div class="av-acoes"><button class="btn" data-ir="funcionamento" data-foco="cfDias">Ajustar mínimo por dia</button><button class="btn sec" data-ir="colaboradores" data-foco="addNome">Adicionar colaborador</button></div></div>`;
+    <div class="av-acoes">${itens.filter(i => i.data).map(i => `<button class="btn" data-dia-un="${i.data}" data-aberto="1">Fechar a unidade em ${dm(i.data)}</button>`).join('')}<button class="btn${itens.some(i => i.data) ? ' sec' : ''}" data-ir="funcionamento" data-foco="cfDias">Ajustar mínimo por dia</button><button class="btn sec" data-ir="colaboradores" data-foco="addNome">Adicionar colaborador</button></div></div>`;
 }
 // no Mês, anda um mês de calendário: vai para a semana do dia 1 do mês anterior/seguinte
 const outroMes = d => { const {ano, mes} = mesDoPeriodo(); return segundaDe(new Date(Date.UTC(ano, mes - 1 + d, 1)).toISOString().slice(0, 10)); };
