@@ -714,7 +714,20 @@ function carregaIcoFer(nome) {
   if (!svg) return Promise.resolve(null);
   return imgFer[svg] ||= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
 }
-async function canvasAgenda(f, ano, mes, ds) {
+// personalização da agenda individual (cor do topo, dos dias, logo, Escalinha, frase, rodapé): guardada no aparelho, por empresa
+const EST_PADRAO = { topo: null, trab: null, folga: null, logo: 'empresa', masc: true, rodape: true, frase: 'segue sua agenda' };
+const chaveEst = () => 'agenda:estilo:' + (conta?.id || '');
+function estiloAgenda() { try { return { ...EST_PADRAO, ...JSON.parse(localStorage.getItem(chaveEst()) || '{}') }; } catch { return { ...EST_PADRAO }; } }
+function guardaEstilo(e) { try { localStorage.setItem(chaveEst(), JSON.stringify({ ...e, logo: e.logo === 'arquivo' ? 'empresa' : e.logo })); } catch {} }
+let logoArquivo = null; // imagem escolhida só para esta agenda (não vai para o servidor)
+const imgDeUrl = u => new Promise(ok => { if (!u) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+async function logoDaAgenda(est) {
+  if (est.logo === 'nenhuma') return null;
+  if (est.logo === 'arquivo' && logoArquivo) return logoArquivo;
+  if (est.logo === 'unidade' && atual?.logo_em) { const i = await imgDeUrl(`/api/equipes/${atual.id}/logo?v=${encodeURIComponent(atual.logo_em)}`); if (i) return i; }
+  return logoEmpresa().catch(() => null);
+}
+async function canvasAgenda(f, ano, mes, ds, est = estiloAgenda()) {
   await Promise.all([document.fonts?.load('900 64px Archivo'), document.fonts?.load('700 24px "Public Sans"')].map(p => p && p.catch(() => {})));
   const W = 1080, cel = 140, gap = 8, x0 = (W - (cel * 7 + gap * 6)) / 2;
   const off = (new Date(ds[0].data + 'T12:00:00').getDay() + 6) % 7, linhas = Math.ceil((off + ds.length) / 7), celH = 124;
@@ -723,18 +736,23 @@ async function canvasAgenda(f, ano, mes, ds) {
   const x = cv.getContext('2d'), ret = (a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
   x.fillStyle = '#f3f5f8'; x.fillRect(0, 0, W, H);
   // banner
-  const g = x.createLinearGradient(0, 0, W, topo); g.addColorStop(0, '#061533'); g.addColorStop(.6, '#0b2d6b'); g.addColorStop(1, '#1351b4');
+  const tp = /^#[0-9a-f]{6}$/i.test(est.topo || '') ? est.topo : null, claro = tp && luz(tp) > 0.35;
+  const g = x.createLinearGradient(0, 0, W, topo);
+  if (tp) { g.addColorStop(0, claro ? tp : escuroDe(tp)); g.addColorStop(1, claro ? mistura(tp, [255, 255, 255], .35) : tp); } else { g.addColorStop(0, '#061533'); g.addColorStop(.6, '#0b2d6b'); g.addColorStop(1, '#1351b4'); }
+  const txTopo = tp ? (claro ? escuroDe(tp) : '#ffffff') : '#ffffff', txFrase = tp ? txTopo : '#ffcd07', txSub = tp ? (claro ? escuroDe(tp) : 'rgba(255,255,255,.78)') : '#b7c8e6';
   x.fillStyle = g; x.fillRect(0, 0, W, topo);
-  x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 2; for (let i = 0; i < W; i += 48) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, topo); x.stroke(); } for (let j = 0; j < topo; j += 48) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
-  const logo = await logoEmpresa().catch(() => null), masc = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = '/img/mascote.svg'; });
-  if (logo) { const h = 70, w = Math.min(220, logo.width * h / logo.height); x.fillStyle = '#fff'; ret(60, 46, w + 28, h + 20, 16); x.fill(); x.drawImage(logo, 74, 56, w, h); }
-  else { x.fillStyle = '#ffcd07'; x.font = '800 26px "Public Sans"'; x.fillText('Sua Escala 5x2', 60, 80); }
+  x.strokeStyle = claro ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.05)'; x.lineWidth = 2; for (let i = 0; i < W; i += 48) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, topo); x.stroke(); } for (let j = 0; j < topo; j += 48) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  const logo = await logoDaAgenda(est), masc = est.masc ? await imgDeUrl('/img/mascote.svg') : null;
+  if (logo) { const h = 70, w = Math.min(260, logo.width * h / logo.height); x.fillStyle = '#fff'; ret(60, 46, w + 28, h + 20, 16); x.fill(); x.drawImage(logo, 74, 56, w, h); }
+  else if (est.logo !== 'nenhuma') { x.fillStyle = txFrase; x.font = '800 26px "Public Sans"'; x.fillText(conta?.empresa || 'Sua Escala 5x2', 60, 80, W - 340); }
   if (masc) x.drawImage(masc, W - 250, 70, 190, 190);
-  x.fillStyle = '#ffcd07'; x.font = '800 30px "Public Sans"'; x.fillText(`${nomeCurto(f.nome)}, segue sua agenda`, 60, 190);
-  x.fillStyle = '#fff'; x.font = '900 76px Archivo'; x.fillText(`${maiusc(MES_NOME[mes - 1])} de ${ano}`, 60, 266);
-  x.fillStyle = '#b7c8e6'; x.font = '600 24px "Public Sans"'; x.fillText([atual?.nome, conta?.empresa].filter(Boolean).join(' · ').slice(0, 60), 60, 306);
+  const frase = String(est.frase ?? '').trim();
+  x.fillStyle = txFrase; x.font = '800 30px "Public Sans"'; x.fillText(frase ? `${nomeCurto(f.nome)}, ${frase}` : nomeCurto(f.nome), 60, 190, masc ? W - 330 : W - 120);
+  x.fillStyle = txTopo; x.font = '900 76px Archivo'; x.fillText(`${maiusc(MES_NOME[mes - 1])} de ${ano}`, 60, 266);
+  x.fillStyle = txSub; x.font = '600 24px "Public Sans"'; x.fillText([atual?.nome, conta?.empresa].filter(Boolean).join(' · ').slice(0, 60), 60, 306);
   // resumo
-  const r = resumoAgenda(ds), chips = [[`${r.trab}`, r.trab === 1 ? 'dia de trabalho' : 'dias de trabalho', '#e8f0fb', '#1351b4'], [`${r.folgas}`, r.folgas === 1 ? 'folga' : 'folgas', '#ffcd07', '#4a3a00']];
+  const cT = corTrabalho(est.trab || corMarca()), cF = corFolga(est.folga || corFolgaMarca());
+  const r = resumoAgenda(ds), chips = [[`${r.trab}`, r.trab === 1 ? 'dia de trabalho' : 'dias de trabalho', cT[0], cT[1]], [`${r.folgas}`, r.folgas === 1 ? 'folga' : 'folgas', cF[0], cF[1]]];
   // horário: o normal em cima e os dias diferentes embaixo ("09:00–18:24" / "horário · Dom 13:00–21:00"), sem passar da caixa
   if (f.horario) { const [base, ...extra] = String(f.horario).split(' · '); chips.push([f.hora_base || base, ['horário', ...(f.hora_base ? String(f.horario).split(' · ').filter(t => t !== f.hora_base) : extra)].join(' · '), '#e3f5e1', '#0f5c17']); }
   if (r.aus) chips.push([`${r.aus}`, (ds.find(d => d.tipo === 'A')?.rot || 'ausência').toLowerCase(), '#ece7fb', '#4b2a9a']);
@@ -747,7 +765,7 @@ async function canvasAgenda(f, ano, mes, ds) {
   x.font = '800 20px "Public Sans"'; x.fillStyle = '#566173'; x.textAlign = 'center';
   ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach((d, i) => x.fillText(d, x0 + i * (cel + gap) + cel / 2, y + 22));
   y += 40;
-  const cores = { T: corTrabalho(), F: corFolga(), A: ['#ece7fb', '#4b2a9a'], X: ['#e3e7ee', '#7a8496'], nada: ['#ffffff', '#c2c8d2'] };
+  const cores = { T: cT, F: cF, A: ['#ece7fb', '#4b2a9a'], X: ['#e3e7ee', '#7a8496'], nada: ['#ffffff', '#c2c8d2'] };
   for (let i = 0; i < ds.length; i++) {
     const d = ds[i], p = off + i, col = p % 7, lin = Math.floor(p / 7), cx2 = x0 + col * (cel + gap), cy2 = y + lin * (celH + gap);
     const [bg, tx] = cores[d.tipo]; x.fillStyle = bg; ret(cx2, cy2, cel, celH, 16); x.fill();
@@ -758,8 +776,45 @@ async function canvasAgenda(f, ano, mes, ds) {
     if (d.fer) { const ic = await carregaIcoFer(d.fer); if (ic) x.drawImage(ic, cx2 + cel - 50, cy2 + 10, 40, 40); if (!d.sub) { x.font = '600 15px "Public Sans"'; x.fillText(d.fer.slice(0, 16), cx2 + 14, cy2 + 108); } }
   }
   x.textAlign = 'center'; x.fillStyle = '#566173'; x.font = '600 20px "Public Sans"';
-  x.fillText('Feita na Sua Escala 5x2 · dentro da nova lei (EC 141/2026)', W / 2, H - 50);
+  if (est.rodape) x.fillText('Feita na Sua Escala 5x2 · dentro da nova lei (EC 141/2026)', W / 2, H - 50);
+  else if (conta?.empresa) x.fillText(conta.empresa, W / 2, H - 50);
   return cv;
+}
+// painel Personalizar da agenda: bolinhas de cor (padrão, cores da logo, cores prontas e qualquer cor), logo, Escalinha, rodapé e frase
+const CORES_PRONTAS = ['#1351b4', '#168821', '#b42318', '#6b2fb3', '#d4570d', '#0f766e', '#be185d', '#111827', '#ffcd07'];
+async function painelEstilo(el, pega, muda) {
+  if (!el) return;
+  const logoE = await logoEmpresa().catch(() => null), daLogo = typeof coresDaLogo === 'function' ? coresDaLogo(logoE, 4) : [];
+  const cores = [...new Set([...daLogo, ...CORES_PRONTAS])].slice(0, 11);
+  const linhaCor = (k, rot, padrao) => { const v = pega()[k];
+    return `<div class="ap-linha"><span class="ap-rot">${rot}</span><div class="ap-cores" role="group" aria-label="${rot}">
+      <button type="button" class="ap-cor ap-pad${!v ? ' on' : ''}" data-ap="${k}" data-c="" style="--c:${padrao}" title="Padrão" aria-label="Padrão" aria-pressed="${!v}"></button>
+      ${cores.map(c => `<button type="button" class="ap-cor${v === c ? ' on' : ''}" data-ap="${k}" data-c="${c}" style="--c:${c}" aria-label="Cor ${c}" aria-pressed="${v === c}"></button>`).join('')}
+      <label class="ap-cor ap-mais${v && !cores.includes(v) ? ' on' : ''}" style="--c:${v && !cores.includes(v) ? v : '#fff'}" title="Outra cor">+<input type="color" data-apc="${k}" value="${v || padrao}" aria-label="Outra cor"></label></div></div>`; };
+  const pinta = () => { const e = pega();
+    el.innerHTML = linhaCor('topo', 'Topo', '#0b2d6b') + linhaCor('trab', 'Dia de trabalho', corTrabalho()[0]) + linhaCor('folga', 'Folga', corFolga()[0]) + `
+      <div class="ap-linha"><span class="ap-rot">Logo</span><div class="ap-chips">
+        ${[['empresa', 'Da empresa'], ...(atual?.logo_em ? [['unidade', 'Da unidade']] : []), ['arquivo', 'Outra imagem'], ['nenhuma', 'Sem logo']].map(([k, t]) => `<button type="button" class="chip${e.logo === k ? ' on' : ''}" data-aplogo="${k}" aria-pressed="${e.logo === k}">${t}</button>`).join('')}
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" id="apArq" hidden></div></div>
+      ${!logoE && e.logo === 'empresa' ? '<p class="dica ap-dica">Sua empresa ainda não tem logo. Ponha em Menu → Configurações → Dados da empresa, ou escolha "Outra imagem".</p>' : ''}
+      <div class="ap-linha"><label class="ap-rot" for="apFrase">Frase</label><div class="ap-frase"><span>${'Nome,'}</span><input id="apFrase" maxlength="60" value="${esc(e.frase ?? '')}" placeholder="segue sua agenda"></div></div>
+      <label class="ap-sw"><input type="checkbox" id="apMasc" ${e.masc ? 'checked' : ''}> Mostrar a Escalinha</label>
+      <label class="ap-sw"><input type="checkbox" id="apRod" ${e.rodape ? 'checked' : ''}> Mostrar "Feita na Sua Escala 5x2" no rodapé</label>
+      <button type="button" class="link" id="apVolta">Voltar ao padrão</button>`;
+    el.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => troca({ [b.dataset.ap]: b.dataset.c || null }));
+    el.querySelectorAll('[data-apc]').forEach(i => i.onchange = () => troca({ [i.dataset.apc]: i.value }));
+    el.querySelectorAll('[data-aplogo]').forEach(b => b.onclick = () => b.dataset.aplogo === 'arquivo' ? el.querySelector('#apArq').click() : troca({ logo: b.dataset.aplogo }));
+    el.querySelector('#apArq').onchange = async ev => { const a = ev.target.files?.[0]; if (!a) return;
+      if (a.size > 5e6) return toast('Imagem grande demais (até 5 MB).');
+      const i = await imgDeUrl(URL.createObjectURL(a)); if (!i) return toast('Não deu para abrir essa imagem.');
+      logoArquivo = i; troca({ logo: 'arquivo' }); };
+    let tm; el.querySelector('#apFrase').oninput = ev => { clearTimeout(tm); tm = setTimeout(() => troca({ frase: ev.target.value }, false), 500); };
+    el.querySelector('#apMasc').onchange = ev => troca({ masc: ev.target.checked });
+    el.querySelector('#apRod').onchange = ev => troca({ rodape: ev.target.checked });
+    el.querySelector('#apVolta').onclick = () => { logoArquivo = null; troca({ ...EST_PADRAO }); };
+  };
+  const troca = async (mud, repinta = true) => { await muda({ ...pega(), ...mud }); if (repinta) pinta(); };
+  pinta();
 }
 // escolher o colaborador
 async function folhaIndividual() {
@@ -781,21 +836,27 @@ async function individual(f, ano, mes) {
   folha(`<h2>Agenda de ${esc(nm)}</h2>
     <div class="ag-meses" role="group" aria-label="Mês">${opMes.map(([a, m]) => `<button type="button" class="chip ${a === ano && m === mes ? 'on' : ''}" data-am="${a}-${m}" aria-pressed="${a === ano && m === mes}">${maiusc(MES_NOME[m - 1])}</button>`).join('')}</div>
     <div class="ag-prev" id="agPrev"><p class="dica">Montando a agenda de ${MES_NOME[mes - 1]}…</p></div>
+    <details class="ag-pers" id="agPers"><summary>Personalizar: cores, logo e frase</summary><div id="agPersCorpo"></div></details>
     <div class="opcoes-grandes" id="agBts" hidden><button class="btn cheio btn-zap" id="agZap"><img src="/img/formatos/whatsapp-branco.svg" alt="" width="26" height="26">${num ? `Enviar no WhatsApp de ${esc(nm)}` : 'Enviar no WhatsApp'}</button>
       <button id="agPdf">PDF da agenda</button><button id="agImg">Baixar a imagem</button><button id="agLink">Link da escala dele (abre no celular)</button><button id="agTxt">Copiar em texto</button></div>
     ${num ? '' : '<p class="dica" style="margin-top:8px">Para abrir direto a conversa dele, cadastre o telefone no cadastro do colaborador.</p>'}
     <button class="link" id="indOutro" style="margin-top:12px">‹ Escolher outro colaborador</button>`);
   $('#indOutro').onclick = folhaIndividual;
   $$('[data-am]').forEach(b => b.onclick = () => { const [a, m] = b.dataset.am.split('-').map(Number); individual(f, a, m); });
-  let ds, cv, jpg;
-  try { ds = await agendaDoMes(f, ano, mes); cv = await canvasAgenda(f, ano, mes, ds); jpg = await jpgBlob(cv); }
+  let ds, cv, jpg, arqJpg, url, est = estiloAgenda();
+  const base = `agenda-${String(nm).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}-${MES_NOME[mes - 1].normalize('NFD').replace(/[^a-z]/g, '')}`;
+  const monta = async () => {
+    cv = await canvasAgenda(f, ano, mes, ds, est); jpg = await jpgBlob(cv); arqJpg = new File([jpg], base + '.jpg', { type: 'image/jpeg' });
+    if (!$('#agPrev')) return;
+    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(jpg);
+    $('#agPrev').innerHTML = `<img src="${url}" alt="Agenda de ${esc(nm)} em ${MES_NOME[mes - 1]}">`;
+  };
+  try { ds = await agendaDoMes(f, ano, mes); await monta(); }
   catch (e) { if ($('#agPrev')) $('#agPrev').innerHTML = `<p class="erro">Não deu para montar a agenda. ${esc(e.message || '')}</p>`; return; }
   if (!$('#agPrev')) return;
-  const url = URL.createObjectURL(jpg);
-  $('#agPrev').innerHTML = `<img src="${url}" alt="Agenda de ${esc(nm)} em ${MES_NOME[mes - 1]}">`;
   $('#agBts').hidden = false; window.marcaEnviada?.();
-  const base = `agenda-${String(nm).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}-${MES_NOME[mes - 1].normalize('NFD').replace(/[^a-z]/g, '')}`;
-  const txt = textoAgenda(f, ano, mes, ds), arqJpg = new File([jpg], base + '.jpg', { type: 'image/jpeg' });
+  painelEstilo($('#agPersCorpo'), () => est, async novo => { est = novo; guardaEstilo(est); try { await monta(); } catch (e) { toast(e.message); } });
+  const txt = textoAgenda(f, ano, mes, ds);
   const pdf = async () => new File([pdfDeJpegs([{ bytes: new Uint8Array(await jpg.arrayBuffer()), w: cv.width, h: cv.height }])], base + '.pdf', { type: 'application/pdf' });
   const manda = async (arq, aviso) => {
     if (navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ files: [arq], text: txt.split('\n')[0] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
