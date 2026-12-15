@@ -619,7 +619,17 @@
   const semanaAbs = segunda => Math.floor(diasEntreIso('2024-01-01', segunda) / 7);
   const fdsPara = (segunda, dia) => (((semanaAbs(segunda) + (dia === 6 ? 1 : 0)) % 2) + 2) % 2;
   const folgaFdsNa = (fds, segunda) => (((semanaAbs(segunda) + fds) % 2) + 2) % 2 === 0 ? 5 : 6;
-  const api = { iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  // horas por dia como no relógio: número fica como está; texto "08:24", "8h24", "8,24" (= 8h24) ou "8,4" (= 8,4 h)
+  function horasRelogio(v) {
+    if (typeof v === 'number') return v;
+    const t = String(v ?? '').trim().toLowerCase().replace(/\s/g, '');
+    let m = /^(\d{1,2})(?:[:h](\d{1,2})?)?$/.exec(t);
+    if (m && (t.includes(':') || t.includes('h') || !m[2])) return m[2] && +m[2] >= 60 ? NaN : +m[1] + (+m[2] || 0) / 60;
+    m = /^(\d{1,2})[.,](\d+)$/.exec(t);
+    if (!m) return NaN;
+    return m[2].length === 2 && +m[2] < 60 ? +m[1] + +m[2] / 60 : +(m[1] + '.' + m[2]);
+  }
+  const api = { horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, diasFeriadoAberto, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

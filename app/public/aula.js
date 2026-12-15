@@ -1,3 +1,4 @@
+const hmAula = x => { const m = Math.round((+x || 0) * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
 // Sua Escala 5x2 — a aula da nova lei, uma lição por tela (igual ao quiz).
 // Cada lição: o que diz a lei, um exemplo que se vê, o que muda no seu negócio e uma pergunta rápida para fixar.
 let aulaI = 0;
@@ -18,8 +19,8 @@ function licoes() {
       p: 'A loja pode abrir 7 dias com todo mundo em 5x2?', op: ['Pode', 'Não pode'], certa: 0,
       exp: 'Pode. A lei limita a jornada de cada pessoa, não o horário da loja. É só fazer o rodízio de folgas.'},
     {tit: 'As horas', texto: `Até <b>8 horas por dia</b>. Por semana, o limite é <b>${lim}h</b> agora${lim > 40 ? ` e cai até <b>40h</b> em 16/12/2027` : ''}. Hora a mais é hora extra, paga com no mínimo 50% a mais, ou vai para o banco de horas.${lim === 42 ? ' Na transição, até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24 sem hora extra (decisão provisória do STF).' : ''}`,
-      exemplo: `<div class="ex-conta"><span>${String(h).replace('.', ',')}h</span><small>por dia</small><em>×</em><span>5</span><small>dias</small><em>=</em><span class="ok">${String(h * 5).replace('.', ',')}h</span><small>por semana</small></div>`,
-      pratica: `Com ${String(h).replace('.', ',')}h por dia, cada pessoa trabalha ${String(h * 5).replace('.', ',')}h na semana${h * 5 <= 40 ? ': já dentro do limite final de 40h.' : '. Revise com o contador: passa do limite.'} O almoço não conta nessas horas.`,
+      exemplo: `<div class="ex-conta"><span>${hmAula(h)}</span><small>por dia</small><em>×</em><span>5</span><small>dias</small><em>=</em><span class="ok">${hmAula(h * 5)}</span><small>por semana</small></div>`,
+      pratica: `Com ${hmAula(h)} por dia, cada pessoa trabalha ${hmAula(h * 5)} na semana${h * 5 <= 40 ? ': já dentro do limite final de 40h.' : '. Revise com o contador: passa do limite.'} O almoço não conta nessas horas.`,
       p: 'Uma pessoa que trabalha 9h em um dia faz hora extra?', op: ['Sim', 'Não'], certa: 0,
       exp: 'Sim. 9h passa do limite do dia: a hora a mais é extra (ou banco de horas, se houver acordo).'},
     {tit: 'Domingo', texto: s.comercio

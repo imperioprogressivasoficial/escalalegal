@@ -99,3 +99,9 @@ test('função obrigatória sem mínimo não vira aviso', () => {
   const a = E.analisar({ inicio: '2027-02-01', semanas: 1, funcionarios: fs, abertos: s.abertos, minimo: s.minimo, dados: escala }, { criticas: crit });
   assert.ok(!a.itens.some(i => /Farmacêutico/.test(i.titulo)));
 });
+
+test('horas por dia como no relógio: 08:24, 8h24 e 8,24 são 8h24', () => {
+  for (const v of ['08:24', '8:24', '8h24', '8,24', '8,4', '8.4']) assert.ok(Math.abs(E.horasRelogio(v) - 8.4) < 1e-9, v);
+  assert.equal(E.horasRelogio('8'), 8); assert.equal(E.horasRelogio(8.4), 8.4);
+  assert.ok(Number.isNaN(E.horasRelogio('8:75'))); assert.ok(Number.isNaN(E.horasRelogio('abc')));
+});

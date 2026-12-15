@@ -33,7 +33,7 @@ const II_TEXTO = {
   ultimo: 'Coloca a pessoa no fim da lista da escala, por exemplo o gerente.',
   competencia: 'Competência é o mês de referência da folha. Fechar congela os números do mês e avisa a contabilidade. Só o dono reabre.',
   horasSetor: 'Quantas horas cada pessoa deste setor trabalha por dia. Serve quando um setor tem jornada diferente do resto da unidade (ex.: recepção 8h24 e o resto em plantão). Em branco, vale o que está em Funcionamento.',
-  horasDia: 'Quantas horas cada pessoa trabalha por dia nesta unidade. Se um setor tem outra jornada, mude no setor (Configurações → Setores). O app confere com o limite da semana: 42h a partir de 16/12/2026 (8h24 por dia em 5 dias). Quem faz plantão de 12h fica na jornada 12x36, no cadastro da pessoa.',
+  horasDia: 'Quantas horas cada pessoa trabalha por dia nesta unidade, como no relógio (08:24 = 8 horas e 24 minutos). Se um setor tem outra jornada, mude no setor (Configurações → Setores). O app confere com o limite da semana: 42h a partir de 16/12/2026 (8h24 por dia em 5 dias). Quem faz plantão de 12h fica na jornada 12x36, no cadastro da pessoa.',
   minimoDia: 'Marque os dias em que a unidade abre e quantas pessoas precisam estar trabalhando em cada um. O app distribui as folgas sem deixar o dia abaixo desse número.',
   enviar: 'Manda a escala pronta para a equipe: imagem no WhatsApp, PDF, planilha ou o link da equipe, que cada um abre no celular sem login. A Escala individual manda só a agenda de uma pessoa.',
   ciencia: 'Cada colaborador abre o link da escala e toca em "Li e estou ciente". Se a escala dele mudar, ele precisa confirmar de novo. Os pedidos de troca de folga chegam aqui para você aprovar ou recusar.',
@@ -305,7 +305,7 @@ function folhaSetor(s) {
     <label for="stNome">Nome do setor</label><input id="stNome" value="${esc(s.nome)}" maxlength="60">
     <label>Dias que o setor abre</label><div class="dias-chip" id="stDias"></div>
     <p class="dica" style="margin-top:4px">Ex.: laboratório que só abre de segunda a sábado. Quem é do setor folga nos dias em que ele fecha.</p>
-    <label for="stHoras">Horas de cada um por dia ${ii('horasSetor')}</label><input id="stHoras" type="number" inputmode="decimal" min="1" max="24" step="0.1" value="${s.horas_dia != null ? +s.horas_dia : ''}" placeholder="${+atual.horas_dia || 8} (as da unidade)">
+    <label for="stHoras">Horas de cada um por dia ${ii('horasSetor')}</label><input id="stHoras" type="text" inputmode="text" autocomplete="off" value="${s.horas_dia != null ? hhmmDia(s.horas_dia) : ''}" placeholder="${hhmmDia(+atual.horas_dia || 8)} (as da unidade)">
     <p class="dica" style="margin-top:4px">Em branco, vale o que está em Funcionamento (${Escala.hm(+atual.horas_dia || 8)}). Para 42h na semana em 5 dias, 8,4. Quem faz plantão 12x36 não depende disso: a jornada fica no cadastro da pessoa.</p>
     <label>Pelo menos quantos trabalhando por dia?</label>
     <div class="jn-dias"><button type="button" id="stMenos" aria-label="Menos um">−</button><output id="stVal"><b>${n}</b></output><button type="button" id="stMais" aria-label="Mais um">+</button></div>
@@ -324,7 +324,8 @@ function folhaSetor(s) {
   mostra();
   $('#stSalvar').onclick = async () => {
     if (!dias.some(x => x)) { $('#stErro').textContent = 'Marque pelo menos um dia.'; return; }
-    try { await api(`/api/setores/${s.id}`, {method: 'PUT', body: {nome: $('#stNome').value, minimo: atual.abertos.map(a => a ? n : 0), funcionamento: atual.abertos.map((a, d) => a ? dias[d] : 1), horas_dia: $('#stHoras').value.trim().replace(',', '.') || null}}); fechaFolha();
+    if ($('#stHoras').value.trim() && !(leHorasDia($('#stHoras').value) >= 1 && leHorasDia($('#stHoras').value) <= 24)) { toast('Horas por dia: escreva como no relógio, por exemplo 08:24.'); return; }
+    try { await api(`/api/setores/${s.id}`, {method: 'PUT', body: {nome: $('#stNome').value, minimo: atual.abertos.map(a => a ? n : 0), funcionamento: atual.abertos.map((a, d) => a ? dias[d] : 1), horas_dia: $('#stHoras').value.trim() ? leHorasDia($('#stHoras').value) : null}}); fechaFolha();
       const antes = atual.abertos.map((a, d) => a && (!Array.isArray(s.funcionamento) || s.funcionamento[d]) ? 1 : 0).join();
       let msg = 'Salvo. As próximas semanas já seguem o setor.';
       if (antes !== dias.join() && total) { try { const r = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: hojeIso(), ate: soma(hojeIso(), 34), atual: true}}); semsMes = null; msg = r.refeito ? 'Salvo. A escala foi refeita a partir desta semana com os dias do setor.' : (r.aviso || msg); } catch (e) { msg = e.message; } }
@@ -1364,6 +1365,9 @@ async function telaPlano() {
 // ================= escala (tela principal) =================
 // horas de cada um: as do setor da pessoa (Configurações → Setores), senão as da unidade
 const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id); return {horasPessoa: (fs || []).map(f => +st(f.setor_id)?.horas_dia || null), setorPessoa: (fs || []).map(f => st(f.setor_id)?.nome || null)}; };
+// horas por dia digitadas como no relógio: "08:24", "8h24", "8,24" (= 8h24) ou "8,4" (= 8,4 horas = 8h24)
+const leHorasDia = v => Escala.horasRelogio(String(v ?? ''));
+const hhmmDia = h => { const mm = Math.round((+h || 0) * 60); return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`; };
 // exigência de função que ficou sem dono (função renomeada ou removida antes da correção) não vira aviso
 const criticasVivas = (eq, fs) => (eq.criticas || []).filter(c => !c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()));
 const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: criticasVivas(eq, fs), domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
@@ -2564,7 +2568,7 @@ function desenhaConfig() {
   $('#cfCep').value = atual.cep ? Cadastro.mascaraCep(atual.cep) : ''; $('#cfCidade').value = atual.cidade || '';
   $('#cfCep').oninput = async e => { e.target.value = Cadastro.mascaraCep(e.target.value); const d = Cadastro.soNum(e.target.value); if (d.length !== 8) return;
     try { const r = await api('/api/cep/' + d); if (r.uf) $('#cfUf').value = r.uf; if (r.cidade) $('#cfCidade').value = r.cidade; } catch {} };
-  $('#cfFolgas').value = atual.folgas_separadas ? 'separadas' : 'juntas'; $('#cfSetor').value = atual.setor; $('#cfHoras').value = +atual.horas_dia || 8;
+  $('#cfFolgas').value = atual.folgas_separadas ? 'separadas' : 'juntas'; $('#cfSetor').value = atual.setor; $('#cfHoras').value = hhmmDia(+atual.horas_dia || 8);
   $('#cfAbre').value = atual.abre || seg(atual.setor).abre; $('#cfFecha').value = atual.fecha || seg(atual.setor).fecha;
   diasConfig();
 }
@@ -2641,10 +2645,11 @@ function feriadosConfig() {
 $('#cfSetor').onchange = () => { const s = seg($('#cfSetor').value); cfg = {abertos: [...s.abertos], minimo: [...s.minimo], criticas: s.criticas.map(c => ({...c, minimo: [...c.minimo]}))}; $('#cfAbre').value = s.abre; $('#cfFecha').value = s.fecha; diasConfig(); };
 $('#btnSalvarCfg').onclick = async () => {
   // mudar as horas de quem já trabalha com a escala publicada: aviso do art. 468 da CLT
-  if (atual.publicada && Math.abs((+$('#cfHoras').value || 8) - (+atual.horas_dia || 8)) > 0.01 && !await avisoArt468()) return;
+  { const hd = leHorasDia($('#cfHoras').value); if (!(hd >= 1 && hd <= 12)) { toast('Horas por dia: escreva como no relógio, por exemplo 08:24 ou 08:00.'); $('#cfHoras').focus(); return; } }
+  if (atual.publicada && Math.abs((leHorasDia($('#cfHoras').value) || 8) - (+atual.horas_dia || 8)) > 0.01 && !await avisoArt468()) return;
   if ($('#folha').open) fechaFolha();
   try {
-    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), modelo: $('#cfModelo').value, cep: Cadastro.soNum($('#cfCep').value), uf: $('#cfUf').value, cidade: $('#cfCidade').value.trim(), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: $('#cfHoras').value, abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
+    const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {...cfg, nome: $('#cfNome').value, cnpj: Cadastro.soCnpj($('#cfCnpj').value), modelo: $('#cfModelo').value, cep: Cadastro.soNum($('#cfCep').value), uf: $('#cfUf').value, cidade: $('#cfCidade').value.trim(), folgas_separadas: $('#cfFolgas').value === 'separadas', setor: $('#cfSetor').value, horas_dia: leHorasDia($('#cfHoras').value), abre: $('#cfAbre').value, fecha: $('#cfFecha').value}});
     await carregaEquipes(); atual = equipes.find(x => x.id === e.id) || atual; pintaTopo(); semana = null;
     toast('Salvo. A escala das próximas semanas se ajusta sozinha.'); ir('escala');
   } catch (err) { toast(err.message); }
@@ -2681,7 +2686,7 @@ async function telaOcorrencias() {
   fil.innerHTML = chips.map(([k, t]) => `<button type="button" class="chip${ocFiltro === k ? ' on' : ''}" aria-pressed="${ocFiltro === k}" data-ocf="${k}">${t} <span>${conta_(k)}</span></button>`).join('');
   fil.querySelectorAll('[data-ocf]').forEach(b => b.onclick = () => { ocFiltro = b.dataset.ocf; telaOcorrencias(); });
   const lista = todas.filter(o => !ocFiltro || grupoOc(o.tipo) === ocFiltro);
-  const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${String(+o.horas).replace('.', ',')}h` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
+  const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${hmBH(+o.horas)}` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
   $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li class="oc-item">${avc(o.funcionario)}<div class="oc-meio"><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span><br>
       <span class="dica">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)} · ${dias(o)}${equipes.length > 1 ? ' · ' + esc(o.equipe) : ''}</span></div>
       <div class="oc-acoes">${o.anexo_tipo ? `<button class="link" data-ver-anx="${o.id}">Ver ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : COM_ANEXO.includes(o.tipo) && podeEditar() ? `<button class="link" data-add-anx="${o.id}">Guardar ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : ''}
@@ -2749,7 +2754,7 @@ async function telaFechamento() {
     </ul></section>`;
   }
   const n = v => v ? `<b>${v}</b>` : '<span class="dica">0</span>';
-  const h = v => v ? `<b>${v > 0 ? '+' : ''}${String(v).replace('.', ',')}h</b>` : '<span class="dica">0</span>';
+  const h = v => v ? `<b>${v > 0 ? '+' : ''}${hmBH(v)}</b>` : '<span class="dica">0</span>';
   $('#fechResumo').innerHTML = `<table class="tab"><thead><tr><th>Colaborador</th>${equipes.length > 1 ? '<th>Unidade</th>' : ''}<th class="n">Trabalhou</th><th class="n">Folgas</th><th class="n">Domingos</th><th class="n">Feriados</th><th class="n">Faltas</th><th class="n">Atestado</th><th class="n">Férias</th><th class="n">Afast.</th><th class="n">Banco</th></tr></thead><tbody>
     ${L.map(l => `<tr><td><span class="nm-av">${avc(l.nome, 'pq')}<b>${esc(l.nome)}</b></span>${l.matricula ? ` <span class="dica">${esc(l.matricula)}</span>` : ''}</td>${equipes.length > 1 ? `<td>${esc(l.equipe)}</td>` : ''}
       <td class="n">${n(l.trabalhados)}</td><td class="n">${n(l.folgas)}</td><td class="n">${n(l.domingos)}</td><td class="n">${n(l.feriados)}</td><td class="n">${n(l.faltas)}</td><td class="n">${n(l.atestado)}</td>

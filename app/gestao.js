@@ -5,7 +5,7 @@ const express = require('express');
 // "Conta" = a empresa (o usuário dono). Quem entra pode ser o dono, um gestor (edita tudo)
 // ou o contador (só consulta e baixa relatórios). O front manda a conta escolhida no cabeçalho x-conta.
 const crypto = require('crypto');
-const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, diasFeriadoAberto, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2, domingoSemanasPessoa } = require('./public/scheduler.js');
+const { gerarEscala, estadoAnterior, SETORES, OCORRENCIAS, COD_NOME, DIAS, UFS, feriado, somaDias, gruposDaUnidade, domingoSemanasDe, diasFeriadoFechado, diasFeriadoAberto, configFeriados, textoPlanilha, ehCiclo, INICIO_5X2, domingoSemanasPessoa, horasRelogio } = require('./public/scheduler.js');
 // dia em que a 5x2 passa a valer (nova lei, 16/12/2026): semana inteira antes é 6x1. ESCALA_INICIO='' desliga (testes).
 const INICIO = process.env.ESCALA_INICIO ?? INICIO_5X2;
 
@@ -157,7 +157,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const setor = SETORES[b.setor] ? b.setor : 'outro';
     const abertos = Array.isArray(b.abertos) && b.abertos.length === 7 ? b.abertos.map(x => (x ? 1 : 0)) : SETORES[setor].abertos;
     const minimo = Array.isArray(b.minimo) && b.minimo.length === 7 ? b.minimo.map(x => Math.max(0, Math.min(200, Math.round(+x) || 0))) : SETORES[setor].minimo;
-    const horas_dia = Math.max(1, Math.min(12, Math.round((+String(b.horas_dia ?? 8).replace(',', '.') || 8) * 60) / 60));
+    const horas_dia = Math.max(1, Math.min(12, Math.round((horasRelogio(b.horas_dia ?? 8) || 8) * 60) / 60));
     const hora = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
     const abre = hora(b.abre) || SETORES[setor].abre, fecha = hora(b.fecha) || SETORES[setor].fecha;
     // função que não pode faltar: vem do segmento e a empresa ajusta o mínimo por dia

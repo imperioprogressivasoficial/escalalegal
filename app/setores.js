@@ -1,3 +1,4 @@
+const { horasRelogio } = require('./public/scheduler.js');
 // Sua Escala 5x2 — setores da unidade (açougue, frente de caixa, cozinha...).
 // Cada setor tem o próprio mínimo por dia; o motor garante esse mínimo com as mesmas regras por pessoa
 // (2 folgas, domingo no rodízio, folga fixa). Unidade sem setor continua como antes.
@@ -85,7 +86,7 @@ module.exports = function setores({ app, q, erro, L, LE, minhaEquipe, auditar })
     const ordem = Number.isInteger(b.ordem) ? b.ordem : s.ordem;
     const func = b.funcionamento === undefined ? s.funcionamento : funcionamentoValido(b.funcionamento);
     if (func && !func.some(x => x)) return res.status(400).json({ erro: 'O setor precisa abrir pelo menos um dia.' });
-    const horas = b.horas_dia === undefined ? s.horas_dia : (b.horas_dia === null || b.horas_dia === '' ? null : Math.round(Math.max(1, Math.min(24, +String(b.horas_dia).replace(',', '.') || 0)) * 100) / 100);
+    const horas = b.horas_dia === undefined ? s.horas_dia : (b.horas_dia === null || b.horas_dia === '' ? null : Math.round(Math.max(1, Math.min(24, horasRelogio(b.horas_dia) || 0)) * 100) / 100);
     if (horas !== null && horas !== undefined && !Number.isFinite(+horas)) return res.status(400).json({ erro: 'Horas por dia inválidas.' });
     const { rows: [n] } = await q('update setores set nome=$1, minimo=$2, ordem=$3, funcionamento=$4, horas_dia=$5 where id=$6 returning *', [nome, minimo && JSON.stringify(minimo), ordem, func && JSON.stringify(func), horas ?? null, s.id]);
     auditar(req, `Alterou o setor ${nome} (${s.equipe})`);

@@ -170,11 +170,11 @@ function resumoPeriodo(sems) {
   const mesma = []; for (const w of sems) { if (mesma.length && ids(w) !== ids(mesma[0])) break; mesma.push(w); }
   const a = mesma.length ? Escala.analisar({inicio: mesma[0].inicio, semanas: mesma.length, funcionarios: mesma[0].funcionarios, abertos: mesma[0].abertos, minimo: mesma[0].minimo, dados: mesma.map(w => w.linhas)}, opcoesAnalise(atual, mesma[0].funcionarios)) : null;
   const s = seg(atual.setor), ds = Escala.domingoSemanasDe(atual.setor), lim = Escala.limiteSemanal(sems[0].inicio);
-  const h = +atual.horas_dia || 8;
+  const h = +atual.horas_dia || 8, hmLei = x => { const m = Math.round(x * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
   const regras = [
     ...(sems[0].inicio < Escala.INICIO_5X2 ? ['Até 15/12/2026 vale a 6x1: 1 folga por semana. A partir de 16/12/2026, a 5x2 da nova lei.'] : []),
     'Cada pessoa tem 2 folgas por semana. Ninguém trabalha 6 dias seguidos (Emenda 141/2026).',
-    `${String(h).replace('.', ',')}h por dia, ${String(h * 5).replace('.', ',')}h por semana. O limite agora é ${lim}h${lim > 40 ? ` e cai para ${lim === 44 ? '42h em 16/12/2026 e 40h em 16/12/2027' : '40h em 16/12/2027'}` : ''}. Sem reduzir salário.`,
+    `${hmLei(h)} por dia, ${hmLei(h * 5)} por semana. O limite agora é ${lim}h${lim > 40 ? ` e cai para ${lim === 44 ? '42h em 16/12/2026 e 40h em 16/12/2027' : '40h em 16/12/2027'}` : ''}. Sem reduzir salário.`,
     `Domingo: cada pessoa folga pelo menos 1 domingo a cada ${ds} semanas${s.comercio ? ' (comércio, Lei 10.101)' : ' (Portaria do Ministério do Trabalho)'}.`,
     'Feriado trabalhado: pague o dia em dobro ou dê outra folga na mesma semana (Lei 605/49).',
     'Entre um dia e outro, a pessoa descansa pelo menos 11 horas (CLT, art. 66).',
