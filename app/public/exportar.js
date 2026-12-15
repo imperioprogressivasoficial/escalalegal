@@ -735,10 +735,13 @@ async function canvasAgenda(f, ano, mes, ds) {
   x.fillStyle = '#b7c8e6'; x.font = '600 24px "Public Sans"'; x.fillText([atual?.nome, conta?.empresa].filter(Boolean).join(' · ').slice(0, 60), 60, 306);
   // resumo
   const r = resumoAgenda(ds), chips = [[`${r.trab}`, r.trab === 1 ? 'dia de trabalho' : 'dias de trabalho', '#e8f0fb', '#1351b4'], [`${r.folgas}`, r.folgas === 1 ? 'folga' : 'folgas', '#ffcd07', '#4a3a00']];
-  if (f.horario) chips.push([f.horario, 'horário', '#e3f5e1', '#0f5c17']);
+  // horário: o normal em cima e os dias diferentes embaixo ("09:00–18:24" / "horário · Dom 13:00–21:00"), sem passar da caixa
+  if (f.horario) { const [base, ...extra] = String(f.horario).split(' · '); chips.push([f.hora_base || base, ['horário', ...(f.hora_base ? String(f.horario).split(' · ').filter(t => t !== f.hora_base) : extra)].join(' · '), '#e3f5e1', '#0f5c17']); }
   if (r.aus) chips.push([`${r.aus}`, (ds.find(d => d.tipo === 'A')?.rot || 'ausência').toLowerCase(), '#ece7fb', '#4b2a9a']);
   let cx = 60; const cy = topo + 30, cw = (W - 120 - (chips.length - 1) * 14) / chips.length;
-  for (const [n, t, bg, tx] of chips) { x.fillStyle = bg; ret(cx, cy, cw, 96, 18); x.fill(); x.fillStyle = tx; x.font = '900 40px Archivo'; x.fillText(n, cx + 20, cy + 50); x.font = '700 20px "Public Sans"'; x.fillText(t, cx + 20, cy + 80); cx += cw + 14; }
+  for (const [n, t, bg, tx] of chips) { x.fillStyle = bg; ret(cx, cy, cw, 96, 18); x.fill(); x.fillStyle = tx;
+    const cabe = (txt, peso, tam, fam, min) => { let z = tam; do { x.font = `${peso} ${z}px ${fam}`; } while (x.measureText(txt).width > cw - 40 && --z > min); return z; };
+    cabe(n, 900, 40, 'Archivo', 20); x.fillText(n, cx + 20, cy + 50, cw - 40); cabe(t, 700, 20, '"Public Sans"', 13); x.fillText(t, cx + 20, cy + 80, cw - 40); cx += cw + 14; }
   // calendário
   let y = topo + 160;
   x.font = '800 20px "Public Sans"'; x.fillStyle = '#566173'; x.textAlign = 'center';
