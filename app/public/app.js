@@ -2284,6 +2284,7 @@ function folhaFunc(f) {
     </details>
     <p class="erro" id="efErro"></p>
     <button class="btn cheio" id="efSalvar">Salvar</button>
+    <button class="btn cheio sec" id="efMover" style="margin-top:8px">Mover para outra unidade ou empresa</button>
     <button class="btn cheio perigo" id="efTirar" style="margin-top:8px">Tirar ${esc(nomeCurto(f.nome))} da equipe</button>`);
   const pref = [...(f.folga_pref || [])];
   // dias com horário diferente: {d: {entrada, saida}}
@@ -2381,6 +2382,7 @@ function folhaFunc(f) {
       else toast('Salvo.');
     } catch (err) { if ($('#efErro')) $('#efErro').textContent = err.message; else toast(err.message); }
   };
+  $('#efMover').onclick = () => folhaMover(f);
   $('#efTirar').onclick = async () => {
     try {
       await api(`/api/funcionarios/${f.id}`, {method: 'DELETE'}); fechaFolha(); funcs = funcs.filter(x => x.id !== f.id); semana = null; telaPessoas();
@@ -2389,6 +2391,38 @@ function folhaFunc(f) {
   };
 }
 
+// mover o colaborador para outra unidade (ou outra empresa da mesma conta): leva o cadastro, as ausências e o banco de horas
+async function folhaMover(f) {
+  const n1 = nomeCurto(f.nome);
+  let ds;
+  try { ds = await api(`/api/funcionarios/${f.id}/destinos`); } catch (err) { toast(err.message); return; }
+  if (!ds.length) {
+    folha(`<h2>Mover ${esc(n1)}</h2><p style="margin-top:8px">Você ainda não tem outra unidade.</p>
+      <div class="opcoes-grandes" style="margin-top:12px"><button data-ir="unidades">Criar outra unidade<small>Menu → Configurações → Unidades e empresas</small></button></div>`);
+    return;
+  }
+  const grupos = [...new Set(ds.map(d => d.empresa))];
+  folha(`<h2>Mover ${esc(n1)}</h2><p style="margin-top:6px">De <b>${esc(atual.nome)}</b> para:</p>
+    <label for="mvPara">Unidade</label><select id="mvPara">${grupos.map(g => `<optgroup label="${esc(g)}">${ds.filter(d => d.empresa === g).map(d => `<option value="${d.id}">${esc(d.nome)}${d.mesma_empresa ? '' : ' · outra empresa'}</option>`).join('')}</optgroup>`).join('')}</select>
+    <label style="margin-top:12px">A partir de quando</label>
+    <div class="opcoes-grandes hd-vale"><button type="button" data-mv="1" class="on">Já nesta semana<small>Refaz a escala desta semana nas duas unidades</small></button>
+      <button type="button" data-mv="0">A partir da semana que vem<small>Esta semana fica como está</small></button></div>
+    <p class="dica" style="margin-top:8px">Vão junto o cadastro, as ausências e o banco de horas. O setor fica vazio na unidade nova.</p>
+    <p class="erro" id="mvErro"></p>
+    <button class="btn cheio" id="mvOk">Mover ${esc(n1)}</button>`);
+  let agora = true;
+  $$('[data-mv]').forEach(b => b.onclick = () => { agora = b.dataset.mv === '1'; $$('[data-mv]').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#mvOk').onclick = async () => {
+    const para = ds.find(d => d.id === +$('#mvPara').value);
+    $('#mvOk').disabled = true;
+    try {
+      const r = await api(`/api/funcionarios/${f.id}/mover`, {method: 'POST', body: {equipe_id: para.id, agora}});
+      fechaFolha(); semana = null; semsMes = null;
+      funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
+      toast(`Pronto. ${n1} agora está em ${para.nome}${para.mesma_empresa ? '' : ' (' + para.empresa + ')'}${agora ? ', já nesta semana' : ', a partir da semana que vem'}.${r.aviso ? ' ' + r.aviso : ''}`);
+    } catch (err) { $('#mvErro').textContent = err.message; $('#mvOk').disabled = false; }
+  };
+}
 async function sair() {
   if (!confirm('Sair da sua conta?')) return;
   await api('/api/sair', {method: 'POST'}).catch(() => {}); gravar('conta', ''); location.href = '/app';

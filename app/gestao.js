@@ -298,6 +298,43 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       await client.query('commit');
     } catch (err) { await client.query('rollback').catch(() => {}); throw err; } finally { client.release(); }
   }
+  // ---------- mover colaborador para outra unidade (da mesma empresa ou de outra empresa que a pessoa administra) ----------
+  // unidades para onde dá para mover: as da empresa aberta e as das empresas em que quem está logado é dono ou gestor
+  const destinosSql = `select e.id, e.nome, e.usuario_id conta_id, coalesce(u.empresa, c.razao_social, u.nome) empresa
+    from equipes e join usuarios u on u.id=e.usuario_id left join empresa_config c on c.conta_id=e.usuario_id
+    where e.usuario_id=$1 or e.usuario_id=$2 or e.usuario_id in (select conta_id from membros where usuario_id=$2 and papel in ('dono','gestor'))`;
+  app.get('/api/funcionarios/:fid/destinos', LE, erro(async (req, res) => {
+    const { rows: fr } = await q('select f.equipe_id from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1 and e.usuario_id=$2', [+req.params.fid || 0, req.conta.id]);
+    if (!fr[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    const { rows } = await q(destinosSql + ' order by (e.usuario_id=$1) desc, empresa, e.nome', [req.conta.id, req.u.id]);
+    res.json(rows.filter(r => r.id !== fr[0].equipe_id).map(r => ({ ...r, mesma_empresa: r.conta_id === req.conta.id })));
+  }));
+  app.post('/api/funcionarios/:fid/mover', LE, limite(30), erro(async (req, res) => {
+    const b = req.body || {};
+    const { rows: fr } = await q(`select f.*, e.nome equipe_nome from funcionarios f join equipes e on e.id=f.equipe_id where f.id=$1 and e.usuario_id=$2 and f.ativo`, [+req.params.fid || 0, req.conta.id]);
+    if (!fr[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    const { rows: ds } = await q(`select * from (${destinosSql}) x where x.id=$3`, [req.conta.id, req.u.id, +b.equipe_id || 0]);
+    if (!ds[0]) return res.status(404).json({ erro: 'Unidade não encontrada.' });
+    if (ds[0].id === fr[0].equipe_id) return res.status(400).json({ erro: 'Já está nesta unidade.' });
+    const { rows: [orig] } = await q('select * from equipes where id=$1', [fr[0].equipe_id]);
+    const { rows: [dest] } = await q('select * from equipes where id=$1', [ds[0].id]);
+    // o setor é da unidade antiga: na nova a pessoa fica sem setor
+    await q('update funcionarios set equipe_id=$2, setor_id=null where id=$1', [fr[0].id, dest.id]);
+    // as trocas à mão dessa pessoa nas escalas da unidade antiga não valem mais
+    const h = hojeBR(), seg = somaDias(h, -((new Date(h + 'T12:00:00Z').getUTCDay() + 6) % 7));
+    await q(`update escalas set overrides = coalesce((select jsonb_agg(o) from jsonb_array_elements(overrides) o where (o->>'fid')::int <> $1), '[]'::jsonb)
+      where equipe_id=$2 and inicio + semanas * 7 > $3::date and exists (select 1 from jsonb_array_elements(overrides) o where (o->>'fid')::int = $1)`, [fr[0].id, orig.id, seg]);
+    // refaz as duas unidades: já nesta semana (agora) ou a partir da semana que vem; o que não der (mês fechado, plano) fica com o botão Refazer
+    const de = b.agora === false ? somaDias(seg, 7) : seg, avisos = [];
+    const reqDest = { ...req, conta: { ...req.conta, id: dest.usuario_id } };
+    if (req.conta.liberado) for (const [r, eq] of [[req, orig], [reqDest, dest]]) {
+      try { await gerarParaEquipe(r, eq, de, 4); }
+      catch (e) { if (!e.status) throw e; if (e.status !== 400) avisos.push(`${eq.nome}: ${e.message}`); }
+    }
+    auditar(req, `Moveu ${fr[0].nome} de ${orig.nome} para ${dest.nome}`);
+    if (dest.usuario_id !== req.conta.id) auditar(reqDest, `Recebeu ${fr[0].nome} de ${orig.nome}`);
+    res.json({ ok: true, de, para: { id: dest.id, nome: dest.nome, conta_id: dest.usuario_id }, aviso: avisos.join(' ') || null });
+  }));
   // horário de um dia mudado na escala: só naquela data, ou em todo dia da semana igual (vira horarios_dia).
   // entrada/saída vazias = volta ao horário normal daquele dia
   app.put('/api/funcionarios/:fid/horario-dia', LE, erro(async (req, res) => {
