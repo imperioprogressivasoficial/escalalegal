@@ -353,6 +353,8 @@ alter table funcionarios add column if not exists sem_feriado boolean not null d
 alter table funcionarios add column if not exists horarios_dia jsonb;
 -- horário só de uma data (mudado na escala, ex.: sai mais cedo no dia 24/12): {"2026-12-24": {"entrada": "08:00", "saida": "14:00"}}
 alter table funcionarios add column if not exists horarios_data jsonb;
+-- cargo de confiança (gerente, CLT art. 62, II): fora do controle de jornada; pode trabalhar 6 dias, com o descanso semanal (Lei 605/49)
+alter table funcionarios add column if not exists confianca boolean not null default false;
 -- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros
 alter table funcionarios add column if not exists por_ultimo boolean not null default false;
 

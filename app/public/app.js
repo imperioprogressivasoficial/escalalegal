@@ -26,6 +26,7 @@ const II_TEXTO = {
   prazo: 'Tempo para compensar as horas do banco: 6 meses com acordo individual por escrito, 12 meses só com acordo ou convenção coletiva (CLT, art. 59). Hora não compensada no prazo é paga como hora extra.',
   feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
   descontar: 'Marcado: vira FB (folga banco) e as horas do dia saem do banco de horas. Desmarcado: fica FX (folga extra), uma folga a mais sem desconto.',
+  confianca: 'Gerente ou quem tem cargo de confiança (CLT, art. 62, II): fica fora do controle de jornada, então o app não avisa horas por dia ou por semana e aceita até 6 dias de trabalho. O descanso semanal continua: pelo menos 1 dia de folga por semana (Lei 605/49). O dia em que a unidade fecha conta como esse descanso. Na escala aparece um escudo ao lado do nome. Para valer, a pessoa precisa ter poder de gestão e, em geral, gratificação de pelo menos 40% do salário. Confirme com o contador.',
   horaDif: 'Para quem entra ou sai em outro horário em algum dia, como o sábado que fecha mais cedo. A escala, as horas da semana, o PDF e o link do colaborador mostram o horário certo de cada dia. Nos outros dias vale a entrada e a saída de cima.',
   jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. Plantão (12x36, 12x60, 24x48, 24x72, 24x96): um plantão e depois os dias de descanso. Ciclos (2x2, 3x3, 4x2, 6x2, 5x1): dias seguidos de trabalho e de folga, contados do primeiro dia. Quem faz plantão de 12 horas precisa estar numa jornada de plantão; na 5x2 a escala acusa fora da lei.',
   folgaFixa: 'O dia que a pessoa sempre folga, se vocês combinaram. O app monta a outra folga em volta. Mudar aqui refaz a escala a partir da semana que vem.',
@@ -1507,7 +1508,7 @@ const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h
 function gradeSemana(w, comToque = true) {
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
     <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}">${d}<small>${dm(data)}${f ? ' · feriado' : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
-    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
+    <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr><td>${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}</td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && w.abertos[d] && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
 }
@@ -1649,7 +1650,7 @@ function desenhaSemana() {
       if (!naVisao(f)) return '';
       const dias = sem[fi], folgas = dias.map((c, d) => c === 'F' && e.abertos[d] ? DIA_LONGO[d].toLowerCase() : null).filter(Boolean);
       const fora = [...new Set(dias.map(c => COD[c]).filter(Boolean))];
-      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'} · ${fmtH(horasTrab(f, dias, semData))} na semana</span></div>
+      return `<li data-pessoa="${fi}"><div class="top"><b class="nm-av">${avc(f.nome)}${esc(f.nome)}${escudo(f)}</b><span class="folga">${fora.length ? esc(fora.join(', ')) : folgas.length ? 'Folga ' + folgas.join(' e ') : 'Sem folga'} · ${fmtH(horasTrab(f, dias, semData))} na semana</span></div>
         <div class="sem sem-h">${dias.map((c, d) => { const fe = !e.abertos[d] || c === 'P'; return `<span class="c-${fe ? '0' : c}"><em>${DIAS[d].slice(0, 3)} <small>${dm(soma(semData, d))}</small></em>${fe ? '<b>–</b><i>fechado</i>' : c === 'T' ? `<b>${fmtH(horasDiaPessoa(f, d, soma(semData, d)))}</b><i>de trabalho</i>${(hp => hp ? `<i class="sem-hr">${hp[0]}<br>${hp[1]}</i>` : '')(horarioPessoa(f, d, soma(semData, d)))}` : c === 'F' ? '<b>Folga</b>' : `<b>${esc(CURTO[c] || '')}</b><i>${esc(COD[c] || '')}</i>`}</span>`; }).join('')}</div></li>`;
     }).join('')}</ul>`;
   } else {
@@ -1658,7 +1659,7 @@ function desenhaSemana() {
     else {
       const grupo = cod => sem.map((x, f) => ({x: x[d], f})).filter(o => naVisao(e.funcionarios[o.f]) && (cod === 'A' ? COD[o.x] : o.x === cod));
       const T = grupo('T'), F = grupo('F'), A = grupo('A');
-      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? (hp => hp ? hp.join('–') : '')(horarioDe1(e.funcionarios[o.f], d, data)) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
+      const btn = (o, cls) => `<button class="nome ${cls}" data-f="${o.f}">${avc(e.funcionarios[o.f]?.nome, 'pq')}<span class="nome-tx">${esc(e.funcionarios[o.f]?.nome)}${escudo(e.funcionarios[o.f])}${cls === 'A' ? `<small>${esc(COD[o.x])}</small>` : (cargoVisivel(e.funcionarios[o.f]) || e.funcionarios[o.f]?.horario) ? `<small>${esc([cargoVisivel(e.funcionarios[o.f]), cls === 'T' ? (hp => hp ? hp.join('–') : '')(horarioDe1(e.funcionarios[o.f], d, data)) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`;
       corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T.length >= minV[d] ? 'ok' : 'baixo'}">${T.length} trabalhando · mínimo ${minV[d]}</span></div>
         ${fer ? (ferF(d) ? `<div class="nota info" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade fecha e todos folgam. Para abrir, marque em Funcionamento.</div>`
           : `<div class="nota" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade abre: quem trabalha hoje recebe em dobro ou ganha outra folga (Lei 605/49).</div>`) : ''}
@@ -2229,7 +2230,7 @@ function telaPessoas() {
   const fs = funcoesDaUnidade();
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasDiaPessoa(f) * (f.dias_semana || 5)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}${escudo(f)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasDiaPessoa(f) * (f.dias_semana || 5)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -2275,7 +2276,9 @@ function folhaFunc(f) {
     <p class="dica" style="margin-top:4px">Desmarcado: nos feriados em que a unidade abre, ${esc(nomeCurto(f.nome || 'a pessoa'))} folga e continua com as folgas da semana.</p>
     <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido) ${ii('preferencia')}</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
-    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana ${ii('diasSemana')}</label><select id="efDias">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
+    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana ${ii('diasSemana')}</label><select id="efDias">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''} ${n === 6 && !f.confianca ? 'hidden disabled' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}${n === 6 ? ' (cargo de confiança)' : ''}</option>`).join('')}</select></div>
+    <label class="ck" style="margin-top:12px"><input type="checkbox" id="efConf" ${f.confianca ? 'checked' : ''}> Cargo de confiança (gerente) ${ii('confianca')}</label>
+    <p class="dica" style="margin-top:4px">Fora do controle de jornada: pode trabalhar até 6 dias, com 1 dia de descanso na semana.</p>
     <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala ${ii('ultimo')}</label>
     <p class="dica" style="margin-top:4px">Para quem fica de fora da ordem alfabética, como o gerente ou o dono.</p>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
@@ -2321,11 +2324,15 @@ function folhaFunc(f) {
     const base = minDoDia(ent, sai), ok = Object.entries(difs).filter(([, x]) => x.entrada && x.saida);
     const porDia = DIAS.map((_, d) => !atual.abertos[d] ? null : difs[d]?.entrada && difs[d]?.saida ? minDoDia(difs[d].entrada, difs[d].saida) : base).filter(x => x != null).sort((a, b) => b - a);
     const j = jornadaDe({entrada: ent, saida: sai, intervalo: intv, dias: nDias, ...(ok.length && {semanaMin: porDia.slice(0, nDias).reduce((a, b) => a + b, 0)})});
-    const longo = ok.filter(([, x]) => minDoDia(x.entrada, x.saida) > 600).map(([d]) => DIA_LONGO[d]);
+    const longo = $('#efConf')?.checked ? [] : ok.filter(([, x]) => minDoDia(x.entrada, x.saida) > 600).map(([d]) => DIA_LONGO[d]);
+    // cargo de confiança: fora do controle de jornada (CLT, art. 62, II), mostra as horas sem os avisos
+    if ($('#efConf')?.checked) { j.bloqueia = []; j.avisa = ['Cargo de confiança: fora do controle de jornada (CLT, art. 62, II).']; }
     const msgs = [...j.bloqueia, ...(longo.length ? [`${longo.join(' e ')}: passa de 10h no dia (CLT, art. 59).`] : []), ...j.avisa];
     const extra = ok.map(([d, x]) => `${DIAS[d]} ${Escala.hm(minDoDia(x.entrada, x.saida) / 60)}`).join(' · ');
     $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia${extra ? ' · ' + esc(extra) : ''} · ${ok.length ? 'até ' : ''}${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length || longo.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
   };
+  $('#efConf').addEventListener('change', () => { const c = $('#efConf').checked, o6 = $('#efDias option[value="6"]');
+    if (o6) { o6.hidden = !c; o6.disabled = !c; if (c && $('#efDias').value === '5') $('#efDias').value = '6'; if (!c && $('#efDias').value === '6') $('#efDias').value = '5'; } contaJornada(); });
   ['#efEnt', '#efSai', '#efAlm', '#efDias'].forEach(k => { if (!$(k)) return; $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); pintaDif(); contaJornada();
   const dicaCiclo = () => { const r = $('#efRegime').value, c = Escala.CICLOS[r]; $('#efPlantaoRot').textContent = Escala.ehPlantao(r) ? 'Dia de um plantão' : 'Primeiro dia de trabalho do ciclo';
     if (!c) { $('#efCicloDica').textContent = ''; return; }
@@ -2340,12 +2347,12 @@ function folhaFunc(f) {
     const ciclo = Escala.ehCiclo(regime);
     const body = {regime, plantao_inicio: ciclo ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: ciclo ? [] : fixa,
       folga_pref: ciclo ? [] : pref, dias_semana: ciclo ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
-      sem_feriado: !$('#efFeriado').checked,
+      sem_feriado: !$('#efFeriado').checked, confianca: !ciclo && $('#efConf').checked,
       ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
       por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value,
       horarios_dia: ciclo ? null : Object.fromEntries(Object.entries(difs).filter(([, x]) => x.entrada && x.saida))};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
-    const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || JSON.stringify(f.horarios_dia || {}) !== JSON.stringify(body.horarios_dia || {}) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
+    const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || !!f.confianca !== body.confianca || JSON.stringify(f.horarios_dia || {}) !== JSON.stringify(body.horarios_dia || {}) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
       || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana
       || (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;
@@ -3077,6 +3084,8 @@ const ICO_VER = {
   agenda: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7 13.5h5M7 17h8"/>'
 };
 // foto do colaborador: as iniciais num círculo, com uma cor fixa para cada nome
+// escudo do cargo de confiança (gerente), ao lado do nome
+const escudo = f => f?.confianca ? `<svg class="escudo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cargo de confiança"><title>Cargo de confiança</title><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>` : '';
 function avc(nome, cls = '') {
   let h = 0; for (const ch of String(nome || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return `<span class="avc ${cls}" style="--h:${h}" aria-hidden="true">${esc(iniciaisDe(nome))}</span>`;
