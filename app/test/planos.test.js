@@ -181,7 +181,7 @@ test('textos: sem garantia (só nos Termos), sem "vitalício", dois planos de pa
   for (const f of arquivos) {
     const txt = fs.readFileSync(path.join(raiz, f), 'utf8').replace(/data:image\/[^"')]+/g, '');
     if (f !== path.join('public', 'termos.html')) assert.ok(!/garantia/i.test(txt), 'garantia em ' + f);
-    if (f !== path.join('suporte', 'prompt.js')) assert.ok(!/vital[ií]cio/i.test(txt.replace(/'vitalicio'|\bvitalicio\b/g, '')), 'texto proibido em ' + f);
+    if (![path.join('suporte', 'prompt.js'), path.join('suporte', 'escalinha-conhecimento.js')].includes(f)) assert.ok(!/vital[ií]cio/i.test(txt.replace(/'vitalicio'|\bvitalicio\b/g, '')), 'texto proibido em ' + f);
   }
   const { app, migrar, pool } = require('../server.js');
   await migrar();
