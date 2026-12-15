@@ -602,6 +602,38 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     try { const nova = await gerarParaEquipe(req, req.equipe, seg, semanas); res.json({ ok: true, refeito: true, de: seg, overrides: nova.overrides_aplicados || 0 }); }
     catch (e) { if (e.status) return res.json({ ok: true, refeito: false, aviso: e.message }); throw e; }
   }));
+  // fechar ou abrir a unidade num dia só (feriado, véspera, inventário...): toque no cabeçalho do dia na Escala.
+  // Grava em feriados_config como os feriados de Funcionamento e refaz a semana daquele dia (inclusive a semana em curso).
+  app.put('/api/equipes/:id/dia', LE, pago, minhaEquipe, limite(60), erro(async (req, res) => {
+    const data = dataValida(req.body?.data), fecha = !!req.body?.fecha;
+    if (!data) return res.status(400).json({ erro: 'Data inválida.' });
+    const travado = await mesFechadoEntre(req.conta.id, data, data);
+    if (travado) return res.status(409).json({ erro: erroFechado(travado) });
+    const e = req.equipe, fc = validaFeriados(e.feriados_config), padraoAbre = configFeriados(fc, e.abertos).padraoAbre;
+    const tira = (l, d) => { const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); };
+    const dow = (new Date(data + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const c0 = await ctxDe(req.conta.id), base = { uf: e.uf || c0?.uf, locais: c0?.locais };
+    const ehFeriado = !!feriado(data, base), extra = fc.extras.find(x => x.data === data);
+    tira(fc.removidos, data); tira(fc.abre, data); tira(fc.fecha, data);
+    if (fecha) {
+      if (!ehFeriado && !extra) fc.extras.push({ data, nome: limpa(req.body?.nome, 60) || 'Fechado' });
+      if (padraoAbre) fc.fecha.push(data);
+    } else {
+      if (!(e.abertos || [])[dow]) return res.status(400).json({ erro: `A unidade não abre ${['às segundas', 'às terças', 'às quartas', 'às quintas', 'às sextas', 'aos sábados', 'aos domingos'][dow]}. Mude os dias em Menu → Configurações → Funcionamento.` });
+      if (extra && ['Fechado', 'Recesso'].includes(extra.nome) && !ehFeriado) fc.extras = fc.extras.filter(x => x.data !== data);
+      else if (!padraoAbre) fc.abre.push(data);
+    }
+    const nova = validaFeriados(fc);
+    await q('update equipes set feriados_config=$1 where id=$2', [JSON.stringify(nova), e.id]);
+    req.equipe = { ...e, feriados_config: nova };
+    auditar(req, `${fecha ? 'Fechou' : 'Abriu'} a unidade ${e.nome} em ${data.split('-').reverse().join('/')}`);
+    const hoje = hojeBR(), seg = segundaDe(data);
+    let refeito = false;
+    if (somaDias(seg, 6) >= hoje) {
+      try { await gerarParaEquipe(req, req.equipe, seg < segundaDe(hoje) ? segundaDe(hoje) : seg, 4); refeito = true; } catch (err) { if (!err.status) throw err; }
+    }
+    res.json({ ok: true, feriados_config: nova, refeito });
+  }));
   // ajuste manual de uma célula (trabalha <-> folga)
   app.patch('/api/escalas/:eid', LE, erro(async (req, res) => {
     const { semana, funcionario, dia } = req.body || {};

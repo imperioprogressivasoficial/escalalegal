@@ -1508,9 +1508,11 @@ const horasTrab = (f, linha, datas) => (linha || []).reduce((t, c, i) => { if (c
   const dt = Array.isArray(datas) ? datas[i] : datas ? soma(datas, i) : null;
   return t + horasDiaPessoa(f, dt ? diaSemDe(dt) : i % 7, dt); }, 0);
 const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
-function gradeSemana(w, comToque = true) {
+function gradeSemana(w0, comToque = true) {
+  // feriado ou dia em que a unidade fechou só naquela data também conta como fechado
+  const w = {...w0, abertos: DIAS.map((_, i) => !!w0.abertos[i] && !Escala.feriadoFechado(soma(w0.inicio, i), ctxU()))};
   return `<div class="cartao tab-sem"><div class="rolagem" tabindex="0" role="region" aria-label="Semana de ${dm(w.inicio)}"><table class="tabela-escala">
-    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); return `<th class="${f ? 'fer' : ''}"${f ? ` title="Feriado: ${esc(f)}"` : ''}>${d}<small>${dm(data)}${f ? ' · ' + esc(f) : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small></th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
+    <thead><tr><th></th>${DIAS.map((d, i) => { const data = soma(w.inicio, i), f = Escala.feriado(data, ctxU()); const ed = comToque && podeEditar(); return `<th class="${f ? 'fer' : ''}${ed ? ' cab-dia' : ''}"${f ? ` title="Feriado: ${esc(f)}"` : ''}${ed ? ` data-dia-un="${data}" data-aberto="${w.abertos[i] ? 1 : 0}" role="button" tabindex="0"` : ''}>${d}<small>${dm(data)}${f ? ' · ' + esc(f) : data < Escala.INICIO_5X2 ? ' · 6x1' : ''}</small>${ed ? `<span class="cab-acao">${w.abertos[i] ? 'Fechar dia' : 'Abrir dia'}</span>` : ''}</th>`; }).join('')}<th class="tot-horas">Horas</th></tr></thead>
     <tbody>${w.linhas.map((l, f) => !naVisao(w.funcionarios[f]) ? '' : `<tr${w.funcionarios[f].oculto ? ' class="oculto-lin"' : ''}><td><span class="nm-olho">${esc(w.funcionarios[f].nome)}${escudo(w.funcionarios[f])}${olho(w.funcionarios[f])}</span></td>${l.map((c, d) => `<td class="${!w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c}" ${comToque && podeEditar() && c !== 'P' ? `data-cel="${f}:${d}" role="button" tabindex="0"` : ''}><span class="cel-l">${esc(rotuloCel(c, w.abertos[d]))}</span><span class="cel-c" aria-hidden="true">${w.abertos[d] && c !== 'P' ? (c === 'T' ? fmtH(horasDiaPessoa(w.funcionarios[f], d, soma(w.inicio, d))) + ((hp => hp ? `<small class="cel-hr">${hp[0]}–${hp[1]}</small>` : '')(horarioPessoa(w.funcionarios[f], d, soma(w.inicio, d)))) : CURTO[c] || '') : '–'}</span></td>`).join('')}<td class="tot-horas" title="Horas trabalhadas na semana"><b>${fmtH(horasTrab(w.funcionarios[f], l, w.inicio))}</b></td></tr>`).join('')}
     <tr class="tot"><td>Trabalhando (mínimo) ${ii('minimo')}</td>${DIAS.map((_, d) => { if (!w.abertos[d]) return '<td>–</td>'; const p = w.linhas.filter((x, f) => naVisao(w.funcionarios[f]) && x[d] === 'T').length; return `<td class="${p >= w.minimo[d] ? 'ok' : 'baixo'}"><b>${p}</b> <small class="cel-l">(mín. ${w.minimo[d]})</small><small class="cel-c" aria-hidden="true">mín ${w.minimo[d]}</small></td>`; }).join('')}<td></td></tr>
     </tbody></table></div></div>`;
@@ -3135,6 +3137,31 @@ document.addEventListener('click', async ev => {
     toast(oc ? `${nomeCurto(nome)} não aparece mais na escala enviada. Continua trabalhando normalmente.` : `${nomeCurto(nome)} volta a aparecer na escala enviada.`);
   } catch (err) { toast(err.message); }
 });
+// fechar ou abrir a unidade num dia só: toque no cabeçalho do dia (Semana)
+function folhaDiaUnidade(data, aberto) {
+  const f = Escala.feriado(data, ctxU()), nomeDia = `${dataLonga(data)}${f ? ' · ' + f : ''}`;
+  folha(aberto ? `<h2>Fechar a unidade neste dia?</h2><p class="dica" style="margin-top:4px">${esc(atual.nome)} · ${esc(nomeDia)}</p>
+      <p style="margin-top:10px">Ninguém trabalha nesse dia e ele conta como descanso de todos, fora das 2 folgas da semana. A semana é refeita na hora.</p>
+      <button class="btn cheio" id="duSim" style="margin-top:14px">Fechar a unidade neste dia</button><button class="btn" id="duNao" style="margin-top:8px">Deixar aberta</button>`
+    : `<h2>Abrir a unidade neste dia?</h2><p class="dica" style="margin-top:4px">${esc(atual.nome)} · ${esc(nomeDia)}</p>
+      <p style="margin-top:10px">A equipe volta a trabalhar nesse dia, com o mínimo de pessoas de sempre. A semana é refeita na hora.</p>
+      <button class="btn cheio" id="duSim" style="margin-top:14px">Abrir a unidade neste dia</button><button class="btn" id="duNao" style="margin-top:8px">Deixar fechada</button>`);
+  $('#duNao').onclick = fechaFolha;
+  $('#duSim').onclick = async () => {
+    const b = $('#duSim'); b.disabled = true; b.textContent = 'Refazendo a semana…';
+    try {
+      const r = await api(`/api/equipes/${atual.id}/dia`, {method: 'PUT', body: {data, fecha: aberto}});
+      atual.feriados_config = r.feriados_config; const eq = equipes.find(x => x.id === atual.id); if (eq) eq.feriados_config = r.feriados_config;
+      fechaFolha(); semana = null; semsMes = null; telaEscala();
+      toast(aberto ? `Pronto. ${atual.nome} fecha em ${dm(data)}.` : `Pronto. ${atual.nome} abre em ${dm(data)}.`);
+    } catch (e) { b.disabled = false; b.textContent = aberto ? 'Fechar a unidade neste dia' : 'Abrir a unidade neste dia'; toast(e.message); }
+  };
+}
+document.addEventListener('click', ev => {
+  const th = ev.target.closest('[data-dia-un]'); if (!th) return;
+  folhaDiaUnidade(th.dataset.diaUn, th.dataset.aberto === '1');
+});
+document.addEventListener('keydown', ev => { const th = ev.target.closest?.('[data-dia-un]'); if (th && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); folhaDiaUnidade(th.dataset.diaUn, th.dataset.aberto === '1'); } });
 const escudo = f => f?.confianca ? `<svg class="escudo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cargo de confiança"><title>Cargo de confiança</title><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>` : '';
 function avc(nome, cls = '') {
   let h = 0; for (const ch of String(nome || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;
