@@ -48,7 +48,7 @@ test('colaborador confirma a escala e pede troca de folga', { skip: pular }, asy
   const { dias, hoje } = r.json, p = r.json.pessoas.find(x => x.nome === 'Ana');
   let de = -1, para = -1;
   for (let i = 0; i < 28 && para < 0; i++) {
-    if (p.dias[i] !== 'F' || dias[i].data <= hoje) continue;
+    if (p.dias[i] !== 'F' || dias[i].data <= hoje || i % 7 === 6) continue; // domingo fica de fora: a regra do domingo pode segurar a troca
     const s = Math.floor(i / 7), j = p.dias.findIndex((c, k) => c === 'T' && dias[k].aberto && dias[k].data > hoje && Math.floor(k / 7) === s);
     if (j >= 0) { de = i; para = j; }
   }

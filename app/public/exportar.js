@@ -343,7 +343,7 @@ async function imprimirSems(sems) {
   $('#areaImpressao').style.setProperty('--cor-folga', corFolga()[0]); $('#areaImpressao').style.setProperty('--cor-folga-tx', corFolga()[1]);
   $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
     ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] && c !== 'P' ? c : ''}">${!w.abertos[d] || c === 'P' ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
-    + '<p style="font-size:.8rem">Trabalha = em branco. FOLGA = dia de folga. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
+    + '<p style="font-size:.8rem"><b>Legenda:</b> em branco = trabalha · FOLGA = dia de folga · FÉRIAS · ATEST. = atestado · FALTA · AFAST. = afastamento · FOLGA EXTRA · FOLGA BANCO = folga descontada do banco de horas. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
   window.print();
 }
 
@@ -404,7 +404,7 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   const confLinhas = conf.ok ? ['✓ Tudo certo: folgas, domingos e cobertura'] : ['Conferência: ' + plural(conf.problemas.length, 'ponto precisa', 'pontos precisam') + ' de atenção', ...conf.problemas.slice(0, 3)];
   const medir = document.createElement('canvas').getContext('2d'); medir.font = '500 16px "Public Sans", Arial, sans-serif';
   const confQuebra = confLinhas.flatMap(t => quebra(medir, t, W - 2 * M));
-  const H = 90 + 40 + 48 + q.funcs.length * linH + 12 + (24 + confQuebra.length * 24) + 50;
+  const H = 90 + 40 + 48 + q.funcs.length * linH + 12 + (24 + confQuebra.length * 24) + 20 + 70 + 50;
   const cv = document.createElement('canvas'); cv.width = W * esc2; cv.height = H * esc2;
   const ctx = cv.getContext('2d'); ctx.scale(esc2, esc2);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
@@ -455,6 +455,23 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   ctx.fillStyle = conf.ok ? '#e3f5e1' : '#fff5c2'; arred(ctx, M - 10, y, W - 2 * M + 20, 24 + confQuebra.length * 24, 14);
   ctx.textAlign = 'left'; ctx.fillStyle = '#0c1b33'; ctx.font = '700 17px "Public Sans", Arial, sans-serif';
   confQuebra.forEach(l => { ctx.fillText(l, M, y + 22); y += 24; });
+  // legenda: o que cada sigla quer dizer (só as que aparecem no quadro de verdade, mais Trabalha e Folga)
+  y += 40;
+  const usados = new Set(q.linhas.flat().filter(Boolean));
+  const LEG = [['T', 'T', 'Trabalha'], ['F', 'F', 'Folga'], ['V', 'FÉ', 'Férias'], ['M', 'AT', 'Atestado'], ['L', 'AF', 'Afastamento'], ['E', 'FX', 'Folga extra'], ['B', 'FB', 'Folga banco']]
+    .filter(([c]) => c === 'T' || c === 'F' || usados.has(c));
+  ctx.textAlign = 'left'; ctx.font = '600 15px "Public Sans", Arial, sans-serif';
+  let lx = M, ly = y + 14;
+  if (usados.has('X') || q.linhas.flat().includes(null)) LEG.push(['-', '–', 'Dia sem escala ou unidade fechada']);
+  for (const [c, sig, nome] of LEG) {
+    const k = COD[c] ? 'A' : c, [fundo, tinta] = c === '-' ? ['#f3f5f8', '#9aa3b2'] : k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
+    const larg = 34 + ctx.measureText(nome).width + 22;
+    if (lx + larg > W - M && lx > M) { lx = M; ly += 30; }
+    ctx.fillStyle = fundo; arred(ctx, lx, ly - 11, 30, 22, 6);
+    ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = '700 12px "Public Sans", Arial, sans-serif'; ctx.fillText(sig, lx + 15, ly);
+    ctx.fillStyle = '#3d4a5c'; ctx.textAlign = 'left'; ctx.font = '600 15px "Public Sans", Arial, sans-serif'; ctx.fillText(nome, lx + 38, ly);
+    lx += larg;
+  }
   ctx.textAlign = 'center'; ctx.fillStyle = '#6b778a'; ctx.font = '500 14px "Public Sans", Arial, sans-serif';
   ctx.fillText(`Feita em ${br(hojeIso())} na Sua Escala 5x2 · suaescala5x2.com`, W / 2, H - 22);
   return cv;

@@ -2615,17 +2615,19 @@ function feriadosConfig() {
       <p class="dica" style="margin-top:6px">Nos dias do recesso a unidade fica fechada e todos folgam. Some na escala e no link da equipe.</p>
       <div class="lado"><div><label for="recDe">De</label><input id="recDe" type="date" value="${a}-12-24"></div><div><label for="recAte">Até</label><input id="recAte" type="date" value="${a + 1}-01-01"></div></div>
       <button type="button" class="btn sec" id="recAdd" style="margin-top:8px">Fechar nesses dias</button></details>`;
+  // cada mudança de feriado já grava na unidade (sem precisar do Salvar lá embaixo)
+  const fer = async () => { feriadosConfig(); try { const e = await api(`/api/equipes/${atual.id}`, {method: 'PUT', body: {feriados_config: fc}}); await carregaEquipes(); atual = equipes.find(x => x.id === e.id) || atual; semana = null; semsMes = null; toast('Feriado salvo na escala.'); } catch (err) { toast(err.message); } };
   const tira = (l, d) => { const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); };
-  $('#ferPadrao').onchange = () => { fc.padrao = $('#ferPadrao').value; fc.abre = []; fc.fecha = []; feriadosConfig(); };
+  $('#ferPadrao').onchange = () => { fc.padrao = $('#ferPadrao').value; fc.abre = []; fc.fecha = []; fer(); };
   $('#ferAnt').onclick = () => { if (a > a0) { ferMes = (a - 1) + '-01'; feriadosConfig(); } };
   $('#ferProx').onclick = () => { if (a < FER_ATE) { ferMes = (a + 1) + '-01'; feriadosConfig(); } };
   // ponto facultativo: vira feriado da unidade (fechada, todos folgam)
   $$('[data-fer-vira]').forEach(b => b.onclick = () => { const d = b.dataset.ferVira; fc.fecha ||= []; tira(fc.removidos, d); fc.extras = fc.extras.filter(x => x.data !== d);
-    fc.extras.push({data: d, nome: b.dataset.nome}); tira(fc.abre, d); if (padrao) fc.fecha.push(d); feriadosConfig(); });
-  $$('[data-fer-abre]').forEach(c => c.onchange = () => { const d = c.dataset.ferAbre; fc.fecha ||= []; tira(fc.abre, d); tira(fc.fecha, d); if (c.checked !== padrao) (c.checked ? fc.abre : fc.fecha).push(d); feriadosConfig(); });
+    fc.extras.push({data: d, nome: b.dataset.nome}); tira(fc.abre, d); if (padrao) fc.fecha.push(d); fer(); });
+  $$('[data-fer-abre]').forEach(c => c.onchange = () => { const d = c.dataset.ferAbre; fc.fecha ||= []; tira(fc.abre, d); tira(fc.fecha, d); if (c.checked !== padrao) (c.checked ? fc.abre : fc.fecha).push(d); fer(); });
   $$('[data-fer-tira]').forEach(b => b.onclick = () => { const d = b.dataset.ferTira, ex = fc.extras.findIndex(x => x.data === d); tira(fc.abre, d);
-    if (ex >= 0) fc.extras.splice(ex, 1); else fc.removidos.push(d); feriadosConfig(); });
-  $$('[data-fer-volta]').forEach(b => b.onclick = () => { tira(fc.removidos, b.dataset.ferVolta); feriadosConfig(); });
+    if (ex >= 0) fc.extras.splice(ex, 1); else fc.removidos.push(d); fer(); });
+  $$('[data-fer-volta]').forEach(b => b.onclick = () => { tira(fc.removidos, b.dataset.ferVolta); fer(); });
   // recesso: cada dia do período vira um dia fechado da unidade (feriado de nome "Recesso", ou o feriado que já existe naquele dia)
   $('#recAdd').onclick = () => {
     const de = $('#recDe').value, ate = $('#recAte').value;
@@ -2640,14 +2642,14 @@ function feriadosConfig() {
       if (!ja) fc.extras.push({data: d, nome: 'Recesso'});
       if (padrao && !fc.fecha.includes(d)) fc.fecha.push(d);
     }
-    ferMes = de.slice(0, 7); feriadosConfig();
-    toast(`Recesso marcado: ${dm(de)} a ${dm(ate)}. Toque em Salvar para valer na escala.`);
+    ferMes = de.slice(0, 7); fer();
+    toast(`Recesso marcado: ${dm(de)} a ${dm(ate)}.`);
   };
   $('#ferAdd').onclick = () => {
     const d = $('#ferData').value, nome = $('#ferNome').value.trim();
     if (!d) return $('#ferData').focus();
     tira(fc.removidos, d); fc.extras = fc.extras.filter(x => x.data !== d); fc.extras.push({data: d, nome: nome || 'Feriado'});
-    ferMes = d.slice(0, 7); feriadosConfig();
+    ferMes = d.slice(0, 7); fer();
   };
 }
 $('#cfSetor').onchange = () => { const s = seg($('#cfSetor').value); cfg = {abertos: [...s.abertos], minimo: [...s.minimo], criticas: s.criticas.map(c => ({...c, minimo: [...c.minimo]}))}; $('#cfAbre').value = s.abre; $('#cfFecha').value = s.fecha; diasConfig(); };
