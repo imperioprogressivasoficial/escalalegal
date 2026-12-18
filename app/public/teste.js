@@ -150,7 +150,39 @@
       fim + '</div>');
     $('#tgDeNovo').onclick = passo1;
     $('#tgFechar').onclick = function () { $('#folha').close(); };
+    if (android()) ofertaPlay();
     var c = $('#tgComprar'); if (c) c.onclick = function () { rastrear('InitiateCheckout', { value: 19.9, currency: 'BRL', origem: 'app-teste' }); };
+  }
+
+  // no app da Play Store, quem gostou do teste assina pelo pagamento do Google; a conta nasce da compra e o link de criar a senha vai por e-mail
+  function ofertaPlay() {
+    if (!window.Play) return;
+    window.Play.pronto().then(function (ok) {
+      var fim = $('#folha .tg-fim'), d = dadosSalvos();
+      if (!ok || !fim || !d.email) return;
+      var box = document.createElement('div'); box.className = 'planos-bt play-bt';
+      box.innerHTML = '<button type="button" class="btn cheio" data-tp="anual">Plano anual: <span data-tpp="anual"></span></button><small>1 ano de acesso.</small>' +
+        '<button type="button" class="btn sec cheio" data-tp="mensal">1 mês: <span data-tpp="mensal"></span></button><small>Pagamento único pelo Google Play, sem cobrança automática.</small>';
+      fim.insertAdjacentElement('afterend', box);
+      ['anual', 'mensal'].forEach(function (k) {
+        var fallback = k === 'anual' ? 'R$ 97,90' : 'R$ 19,90';
+        box.querySelector('[data-tpp="' + k + '"]').textContent = fallback;
+        window.Play.preco(k).then(function (v) { if (v) box.querySelector('[data-tpp="' + k + '"]').textContent = v; });
+      });
+      box.addEventListener('click', function (ev) {
+        var bt = ev.target.closest('[data-tp]'); if (!bt || bt.disabled) return;
+        var produto = bt.getAttribute('data-tp'); bt.disabled = true;
+        window.Play.comprar(produto, function (token) {
+          return fetch('/api/play/comprar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: d.email, nome: d.nome, whatsapp: d.whatsapp, produto: produto, token: token }) })
+            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Não consegui concluir a compra.'); return j; }); });
+        }).then(function (r) {
+          if (!r) { bt.disabled = false; return; }
+          folha('<div class="tg"><h2>Pagamento aprovado.</h2><p>Enviamos para <b>' + esc(d.email) + '</b> o link para você criar a sua senha. Confira também o spam.</p>' +
+            '<div class="lado tg-pe"><button type="button" class="btn" id="tgFechar">Entendi</button></div></div>');
+          $('#tgFechar').onclick = function () { $('#folha').close(); };
+        }, function (e) { bt.disabled = false; toast(e.message || 'Não consegui concluir a compra.'); });
+      });
+    });
   }
 
   function linkCompra() {

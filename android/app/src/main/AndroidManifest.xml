@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Trusted Web Activity: abre suaescala5x2.com/app em tela cheia. Sem compra dentro do app (?origem=android esconde os checkouts). -->
+<!-- Trusted Web Activity: abre suaescala5x2.com/app em tela cheia. Sem link de checkout da Kiwify dentro do app (?origem=android esconde); a compra é pelo Google Play (Digital Goods API). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
@@ -40,10 +40,26 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/filepaths" />
         </provider>
-        <service android:name="com.google.androidbrowserhelper.trusted.DelegationService" android:exported="true" android:enabled="true">
+        <service android:name=".DelegationService" android:exported="true" android:enabled="true">
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <!-- Pagamento do Google Play pedido pelo site (Payment Request com https://play.google.com/billing) -->
+        <activity
+            android:name="com.google.androidbrowserhelper.playbilling.provider.PaymentActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|colorMode|fontScale|fontWeightAdjustment|grammaticalGender"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.chromium.intent.action.PAY" />
+            </intent-filter>
+            <meta-data android:name="org.chromium.default_payment_method_name" android:value="https://play.google.com/billing" />
+        </activity>
+        <service android:name="com.google.androidbrowserhelper.playbilling.provider.PaymentService" android:exported="true">
+            <intent-filter>
+                <action android:name="org.chromium.intent.action.IS_READY_TO_PAY" />
             </intent-filter>
         </service>
     </application>

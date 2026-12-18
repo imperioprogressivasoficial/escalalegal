@@ -322,7 +322,7 @@ async function marcaAssinatura(email, status) {
 
 // ---------- conta ----------
 const infoPlanos = () => ({ mensal: PLANOS.mensal, anual: PLANOS.anual, por_mes_anual: PLANOS.por_mes_anual, economia: PLANOS.economia, economia_pct: PLANOS.economia_pct });
-app.get('/api/config', (_req, res) => res.json({ checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO }));
+app.get('/api/config', (_req, res) => res.json({ play: playMod.config(), checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO }));
 
 app.post('/api/cadastro', limite(8), erro(async (req, res) => {
   const b = req.body || {};
@@ -636,6 +636,7 @@ function adminAuth(req, res, next) {
 }
 const admin = [limite(120), adminAuth];
 // materiais extras (order bumps): /api/extras, download e /api/admin/extras
+const playMod = require('./play.js').rotas({ app, q, erro, limite, logado, limpa, emailValido, liberarCompra, PLANOS });
 const extrasMod = require('./extras.js')({ app, q, erro, limpa, logado, fila, modelo, APP_URL, rodapeSuporte, admin, emailValido });
 // suporte: dúvidas frequentes, assistente de IA (n8n) e chamados no /admin
 require('./suporte.js')({ app, q, erro, limpa, logado, limite, admin, LIBERAR_TUDO, seg });

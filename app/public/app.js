@@ -236,6 +236,7 @@ async function iniciar() {
     modoEntrada(qs.has('contador') ? 'contador' : 'login');
     return;
   }
+  await iniciaPlay();
   const salva = +ler('conta') || null;
   const escolhida = eu.contas.find(c => c.id === salva) || (!eu.empresa && !eu.contador && eu.contas[1]) || eu.contas[0];
   conta = {id: escolhida.id};
@@ -1256,9 +1257,37 @@ function telaPagar() {
 
 // ================= plano: mensal, anual ou acesso sem vencimento =================
 const reaisPlano = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(',00', '');
+// Google Play: no app Android, quando o servidor está configurado, a compra é pelo pagamento do próprio Google (play.js)
+let playOk = false;
+async function iniciaPlay() {
+  playOk = false;
+  if (!window.APP_ANDROID || !window.Play) return;
+  playOk = await Promise.race([Play.pronto().catch(() => false), new Promise(r => setTimeout(() => r(false), 3500))]);
+  if (playOk) Play.recuperar((produto, token) => api('/api/play/renovar', { method: 'POST', body: { produto, token } })).then(l => { if (l.some(x => x && x.ok && !x.repetido)) location.reload(); }).catch(() => {});
+}
+function htmlPlay() {
+  if (!playOk || conta?.papel !== 'dono') return '';
+  const p = eu?.planos || {};
+  setTimeout(() => ['anual', 'mensal'].forEach(k => Play.preco(k).then(v => { if (v) document.querySelectorAll(`[data-play-preco="${k}"]`).forEach(e => { e.textContent = v; }); })), 60);
+  return `<div class="planos-bt play-bt"><button type="button" class="btn cheio" data-play="anual">Plano anual: <span data-play-preco="anual">${reaisPlano(p.anual)}</span></button>
+    <small>1 ano de acesso${p.por_mes_anual ? `, sai ${reaisPlano(p.por_mes_anual)} por mês` : ''}.</small>
+    <button type="button" class="btn sec cheio" data-play="mensal">1 mês: <span data-play-preco="mensal">${reaisPlano(p.mensal)}</span></button>
+    <small>Pagamento único pelo Google Play, sem cobrança automática.</small></div>`;
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest?.('[data-play]');
+  if (!b || b.disabled) return;
+  const produto = b.dataset.play; b.disabled = true;
+  try {
+    const r = await Play.comprar(produto, token => api('/api/play/renovar', { method: 'POST', body: { produto, token } }));
+    if (r) { toast('Pagamento aprovado. Plano liberado.'); setTimeout(() => location.reload(), 900); }
+  } catch (e) { toast(e.message || 'Não consegui concluir a compra. Tente de novo.'); }
+  b.disabled = false;
+});
 // links de compra dos dois planos (o anual em destaque). Só o dono compra.
 function botoesPlano(comPlanoAtual) {
   const c = eu?.checkouts, p = eu?.planos;
+  if (!c && playOk) return htmlPlay();
   if (!c || !p || conta?.papel !== 'dono') return '';
   const atualMensal = comPlanoAtual && conta?.plano === 'mensal';
   return `<div class="planos-bt"><a class="btn cheio" href="${esc(c.anual)}" target="_blank" rel="noopener">Plano anual: ${reaisPlano(p.anual)} por ano</a>
@@ -1293,7 +1322,8 @@ function pintaPlano(el = $('#mcPlano')) {
     else if (eu.recorrente) sit = `<p class="plano-sit">Acesso até ${ate}. A renovação é automática, pelo mesmo preço.</p>`;
     else sit = `<p class="plano-sit">Acesso até ${ate}. Pagamento único, sem renovação automática: para continuar depois disso, renove por aqui.</p>`;
   } else sit = '<p class="plano-sit">Seu acesso não tem data para acabar e inclui as atualizações da lei.</p>';
-  const renovar = pl !== 'vitalicio' && eu.checkouts && (eu.vencido || !eu.recorrente || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada')
+  const precisa = pl !== 'vitalicio' && (eu.vencido || !eu.recorrente || eu.plano_status === 'atrasada' || eu.plano_status === 'cancelada');
+  const renovar = precisa && !eu.checkouts ? htmlPlay() : precisa
     ? `<a class="btn cheio" style="margin-top:10px" href="${esc(eu.checkouts[pl])}" target="_blank" rel="noopener">${eu.plano_status === 'atrasada' ? 'Regularizar pagamento' : 'Renovar meu plano'}</a>` : '';
   const trocar = pl === 'mensal' && eu.checkouts
     ? `<p style="margin-top:10px"><a href="${esc(eu.checkouts.anual)}" target="_blank" rel="noopener">Trocar para o anual e economizar ${reaisPlano(p.economia)}</a></p>` : '';
@@ -1334,7 +1364,8 @@ async function telaPlano() {
     ${typeof ganhaIndicando === 'function' && ganhaIndicando() ? `<article class="cartao pl-card pl-ind"><div><h3>Indique e ganhe 10% de desconto</h3><p>Cada empresa que comprar pelo seu link dá 10% de desconto no seu próximo pagamento.</p></div><button type="button" class="btn sec" data-ir="indique">Pegar meu link</button></article>` : ''}`;
   if (!dono) return;
   const pl = eu.plano, p = eu.planos || {}, c = eu.checkouts;
-  $('#plRenovar').innerHTML = !c ? `<h3>Renovar</h3><p>Para renovar ou levar o ano inteiro, abra <b>suaescala5x2.com/app</b> no navegador.</p>`
+  $('#plRenovar').innerHTML = !c && playOk && pl !== 'vitalicio' ? `<h3>${pl === 'anual' ? 'Renovar' : 'Leve o ano inteiro'}</h3>${htmlPlay()}<p class="dica">O tempo novo soma ao que você ainda tem${eu.acesso_ate && !eu.vencido ? ` (hoje vai até ${br(eu.acesso_ate)})` : ''}.</p>`
+    : !c ? `<h3>Renovar</h3><p>Para renovar ou levar o ano inteiro, abra <b>suaescala5x2.com/app</b> no navegador.</p>`
     : pl === 'vitalicio' ? `<h3>Renovar</h3><p>Seu acesso não vence. Não precisa renovar.</p>`
     : `<h3>${pl === 'anual' ? 'Renovar' : 'Leve o ano inteiro'}</h3>
       ${pl === 'anual' ? '' : `<p>No anual sai ${reaisPlano(p.por_mes_anual)} por mês e você economiza ${reaisPlano(p.economia)} no ano.</p>`}

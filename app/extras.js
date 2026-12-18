@@ -203,7 +203,7 @@ module.exports = function extras({ app, q, erro, limpa, logado, fila, modelo, AP
     const { classificaPlano } = require('./pagamento.js');
     const { rows } = await q(`select criado_em, acao, evento, payload from pagamentos_eventos
       where lower(email)=lower($1) and acao in ('liberar','bloquear') order by criado_em asc limit 300`, [req.u.email]);
-    const FORMA = { credit_card: 'Cartão de crédito', pix: 'Pix', boleto: 'Boleto', bank_slip: 'Boleto', debit_card: 'Cartão de débito' };
+    const FORMA = { credit_card: 'Cartão de crédito', pix: 'Pix', boleto: 'Boleto', google_play: 'Google Play', bank_slip: 'Boleto', debit_card: 'Cartão de débito' };
     const NOMES = { kit_rh: 'Kit RH', calculadora: 'Calculadora', plaquinhas: 'Plaquinhas' };
     const pedidos = new Map();
     for (const r of rows) {
@@ -222,7 +222,7 @@ module.exports = function extras({ app, q, erro, limpa, logado, fila, modelo, AP
         data: ant?.data || (Number.isNaN(+new Date(String(data).replace(' ', 'T'))) ? r.criado_em : new Date(String(data).replace(' ', 'T'))),
         descricao: ant?.descricao || nome,
         forma: ant?.forma || FORMA[String(b.payment_method || '').toLowerCase()] || null,
-        valor: ant?.valor ?? (c.valor || null),
+        valor: ant?.valor ?? (c.valor || b.valor_pago || null),
         situacao: sit,
         pedido: idReal && /^[\w-]{4,60}$/.test(String(idReal)) ? String(idReal).slice(-8).toUpperCase() : null,
       });

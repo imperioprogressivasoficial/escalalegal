@@ -83,6 +83,17 @@ create table if not exists pagamentos_eventos (
 );
 create index if not exists pagamentos_eventos_email_idx on pagamentos_eventos (email, criado_em desc);
 
+-- compras feitas pelo Google Play (app Android): o purchaseToken é único, então a mesma compra não libera duas vezes
+create table if not exists play_compras (
+  token text primary key,
+  criado_em timestamptz not null default now(),
+  order_id text,
+  email text not null,
+  produto text not null,        -- mensal | anual
+  situacao text                 -- consumida | reconhecida | pendente
+);
+create index if not exists play_compras_email_idx on play_compras (email);
+
 -- links de criar/redefinir senha (guarda só o hash do token)
 create table if not exists acesso_tokens (
   token_hash text primary key,
