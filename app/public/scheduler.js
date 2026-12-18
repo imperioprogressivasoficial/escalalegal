@@ -78,7 +78,7 @@
   const casaFuncao = (cargo, chave) => !!chave && semAcento(cargo).includes(semAcento(chave));
   // quem conta para a função: com "cargo" (vem do primeiro acesso por função) o cargo tem que ser igual;
   // sem ele vale a chave (ex.: "farmac" casa com Farmacêutica)
-  const daFuncao = (f, c) => c.cargo ? semAcento(f.cargo).trim() === semAcento(c.cargo).trim() : casaFuncao(f.cargo, c.chave);
+  const daFuncao = (f, c) => c.turno ? !!f.turno && String(f.turno) === String(c.turno) : c.cargo ? semAcento(f.cargo).trim() === semAcento(c.cargo).trim() : casaFuncao(f.cargo, c.chave);
   // 8.4 -> "8h24", 42 -> "42h"
   const hm = h => { const m = Math.round((+h || 0) * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
   const domingoSemanasDe = setor => (SETORES[setor] || SETORES.outro).comercio ? 3 : 4;
@@ -427,11 +427,22 @@
   }
 
 
+  // Turnos da unidade (Manhã, Tarde, Noite, plantão dia/noite): cada turno é uma "função que não pode faltar" cujos membros são
+  // as pessoas daquele turno. Assim o motor, a análise e o aviso de cobertura tratam turno do mesmo jeito que o caixa ou o farmacêutico.
+  // turno: { id, nome, inicio 'HH:MM', fim 'HH:MM', minimo: [7] }
+  const minutosDe = h => { const m = /^(\d{2}):(\d{2})$/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  // horas do turno, virando a noite (22:00–06:00 = 8h)
+  const horasTurno = t => { const a = minutosDe(t?.inicio), b = minutosDe(t?.fim); if (a === null || b === null) return null; return ((b - a + 1440) % 1440 || 1440) / 60; };
+  const turnosComoCriticas = (turnos, abertos) => (Array.isArray(turnos) ? turnos : []).filter(t => t && t.id && t.nome).map(t => ({
+    nome: t.nome, chave: 'turno', turno: String(t.id),
+    minimo: Array.from({ length: 7 }, (_, d) => (abertos && !abertos[d]) ? 0 : Math.max(0, Math.round(+(t.minimo || [])[d] || 0))),
+    explica: `O turno ${t.nome} (${t.inicio} às ${t.fim}) precisa de gente em todo dia aberto: a escala garante o mínimo de cada turno.` }));
+
   // funções obrigatórias da unidade -> grupos para o motor (quem tem o cargo que casa com a chave)
   // "Funcionário(a)" é o nome de quando a empresa não diz a função: vale para todo mundo, nunca é função obrigatória
   const ehFuncaoGenerica = c => /^funcionari[oa]s?(\s*\(a\))?$/.test(semAcento(c?.cargo || c?.nome).trim());
   function gruposDaUnidade(funcionarios, criticas) {
-    return (criticas || []).filter(c => !ehFuncaoGenerica(c)).map(c => ({ nome: c.nome, chave: c.chave, cargo: c.cargo, minimo: c.minimo || [0, 0, 0, 0, 0, 0, 0],
+    return (criticas || []).filter(c => c.turno || !ehFuncaoGenerica(c)).map(c => ({ nome: c.nome, chave: c.chave, cargo: c.cargo, turno: c.turno, minimo: c.minimo || [0, 0, 0, 0, 0, 0, 0],
       membros: funcionarios.map((f, i) => daFuncao(f, c) ? i : -1).filter(i => i >= 0) }));
   }
 
@@ -485,7 +496,7 @@
       if (!ruim.length && !ruimM.length) itens.push({ ok: true, titulo: 'Rodízio de domingo em dia', texto: regra.replace('deve cair', 'cai') + regraM });
     }
     // 4b. função que não pode faltar (farmacêutico, caixa, cozinha...)
-    for (const c of (opts.criticas || []).filter(c => !ehFuncaoGenerica(c))) {
+    for (const c of (opts.criticas || []).filter(c => c.turno || !ehFuncaoGenerica(c))) {
       const membros = e.funcionarios.map((f, i) => daFuncao(f, c) ? i : -1).filter(i => i >= 0);
       if (!(c.minimo || []).some(m => m > 0)) continue;
       if (!membros.length) { itens.push({ ok: false, titulo: `Ninguém com a função ${c.nome}`, texto: `${c.explica || ''} Em Colaboradores, toque na pessoa e escolha a função ${c.nome}. Se ninguém faz mais esse trabalho, remova a função em Colaboradores → Funções.`.trim() }); continue; }
@@ -631,7 +642,7 @@
     if (!m) return NaN;
     return m[2].length === 2 && +m[2] < 60 ? +m[1] + +m[2] / 60 : +(m[1] + '.' + m[2]);
   }
-  const api = { ehFuncaoGenerica, horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { turnosComoCriticas, horasTurno, minutosDe, ehFuncaoGenerica, horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, diasFeriadoAberto, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

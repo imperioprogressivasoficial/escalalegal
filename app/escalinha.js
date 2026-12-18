@@ -81,15 +81,16 @@ module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CI
   async function contexto(contaId, nomeEmpresa) {
     const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
     const dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7;
-    const { rows: eqs } = await q('select id, nome, abertos, minimo, abre, fecha, setor, folgas_separadas, feriados_config, criticas from equipes where usuario_id=$1 order by id limit 30', [contaId]);
+    const { rows: eqs } = await q('select id, nome, abertos, minimo, abre, fecha, setor, folgas_separadas, feriados_config, criticas, turnos from equipes where usuario_id=$1 order by id limit 30', [contaId]);
     const linhas = [`Empresa: ${nomeEmpresa || ''}`, `Hoje: ${DIA_CURTO[dow]} ${br(hoje)}`, `Limite semanal hoje: ${Escala.limiteSemanal(hoje)}h`, `Unidades: ${eqs.length}`];
     for (const e of eqs) {
       const ab = Array.isArray(e.abertos) ? e.abertos : [], mi = Array.isArray(e.minimo) ? e.minimo : [];
       linhas.push(`\n### Unidade ${e.nome} (${Escala.SETORES[e.setor]?.nome || e.setor || 'negócio'})`);
       linhas.push(`Abre: ${DIA_CURTO.map((d, i) => ab[i] ? `${d} (mínimo ${mi[i] || 1})` : null).filter(Boolean).join(', ') || '?'}${e.abre ? `; horário ${e.abre}–${e.fecha}` : ''}; feriados: ${e.feriados_config?.padrao === 'abre' ? 'abre' : 'fecha'}; folgas ${e.folgas_separadas ? 'sempre separadas' : 'juntas quando dá'}.`);
+      if (Array.isArray(e.turnos) && e.turnos.length) linhas.push('Turnos: ' + e.turnos.map(t => `${t.nome} ${t.inicio}–${t.fim} (${Escala.hm(Escala.horasTurno(t))}, mínimo ${Math.max(...(t.minimo || [1]))}/dia)`).join('; '));
       if (Array.isArray(e.criticas) && e.criticas.length) linhas.push('Não pode faltar: ' + e.criticas.map(c => `${c.nome} (mínimo ${Math.max(...(c.minimo || [1]))}/dia)`).join(', '));
-      const { rows: fs } = await q('select id, nome, cargo, entrada, saida, folga_fixa, regime, dias_semana, sem_feriado from funcionarios where equipe_id=$1 and ativo is not false order by nome limit 120', [e.id]);
-      linhas.push(`Colaboradores (${fs.length}): ` + fs.map(f => `${f.nome}${f.cargo ? ` (${f.cargo})` : ''}${f.entrada ? ` ${String(f.entrada).slice(0, 5)}–${String(f.saida).slice(0, 5)}` : ''}${f.regime && f.regime !== '5x2' ? ` ${f.regime}` : f.dias_semana && f.dias_semana !== 5 ? ` ${f.dias_semana} dias/sem` : ''}${f.folga_fixa?.length ? ` folga fixa ${f.folga_fixa.map(d => DIA_CURTO[d]).join('/')}` : ''}${f.sem_feriado ? ' não trabalha feriado' : ''}`).join('; '));
+      const { rows: fs } = await q('select id, nome, cargo, entrada, saida, folga_fixa, regime, dias_semana, sem_feriado, turno from funcionarios where equipe_id=$1 and ativo is not false order by nome limit 120', [e.id]);
+      linhas.push(`Colaboradores (${fs.length}): ` + fs.map(f => `${f.nome}${f.cargo ? ` (${f.cargo})` : ''}${f.turno ? ` [turno ${(e.turnos || []).find(t => t.id === f.turno)?.nome || f.turno}]` : ''}${f.entrada ? ` ${String(f.entrada).slice(0, 5)}–${String(f.saida).slice(0, 5)}` : ''}${f.regime && f.regime !== '5x2' ? ` ${f.regime}` : f.dias_semana && f.dias_semana !== 5 ? ` ${f.dias_semana} dias/sem` : ''}${f.folga_fixa?.length ? ` folga fixa ${f.folga_fixa.map(d => DIA_CURTO[d]).join('/')}` : ''}${f.sem_feriado ? ' não trabalha feriado' : ''}`).join('; '));
       const ids = fs.map(f => f.id);
       if (ids.length) {
         const { rows: oc } = await q(`select f.nome, o.tipo, o.inicio::text as inicio, o.fim::text as fim, o.horas from ocorrencias o join funcionarios f on f.id=o.funcionario_id

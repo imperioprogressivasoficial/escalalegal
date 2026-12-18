@@ -19,6 +19,7 @@ const CURTO = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 
 const II_TEXTO = {
   fx: 'Folga extra (FX): uma folga a mais, lançada à mão, além das 2 da semana que a 5x2 já dá. Não é falta e não desconta salário nem banco de horas. Acontece muito no Natal e no Ano Novo.',
   fb: 'Folga banco (FB): um dia de folga pago com as horas do banco. As horas de um dia de trabalho saem do saldo da pessoa sozinhas. Não digite o negativo de novo na planilha.',
+  turnos: 'Turno é um horário fixo dentro do dia (manhã, tarde, noite ou plantão). Cada pessoa fica num turno e a escala garante o mínimo de gente em cada um, todo dia aberto. Para o plantão de 12 horas use o modelo dia e noite.',
   minimo: 'Quantas pessoas trabalham no dia e, entre parênteses, o mínimo que você definiu em Menu → Configurações → Funcionamento. Em vermelho: faltou gente.',
   saldoAntes: 'Horas que a pessoa já trazia antes deste mês. Só dá para digitar no primeiro mês dela; depois vem sozinho do mês anterior.',
   noMes: 'Soma do mês: as horas digitadas em cada dia mais a folga banco (FB) e o que foi lançado à mão em Ausências e férias.',
@@ -549,9 +550,9 @@ function perguntas() {
   q.push('modelo', 'como');
   if (wz.como === 'audio') q.push('audio', 'revisao');
   // em 6x1 só há 1 folga: não tem "juntas ou separadas"
-  q.push('dias', 'feriados', ...(wz.modelo === '6x1' ? [] : ['jeito']), 'funcoes', 'nomes');
+  q.push('dias', 'feriados', 'turnos', ...(wz.modelo === '6x1' ? [] : ['jeito']), 'funcoes', 'nomes');
   if (comPessoas().length >= 2) q.push('setores');
-  q.push('regimes');
+  if (!wz.un?.turnosOpt || wz.un.turnosOpt === 'nao') q.push('regimes');
   // dias certos de não trabalhar: só para quem está em 5x2 (plantão e fim de semana revezado já têm os dias definidos)
   if (comPessoas().some(([x, fi2]) => Array.from({length: x.n}, (_, k) => wz.regimes?.[fi2 + ':' + k]).some(r => !Escala.ehCiclo(r) && r !== 'fds'))) q.push('naotrab');
   if (wz.ajustar) comPessoas().forEach(([, i]) => q.push('jornada:' + i, 'folgas:' + i));
@@ -745,6 +746,11 @@ function wizDesenha() {
     const abre = feriadoAbreWz();
     corpo = `<h1>Nos <mark>feriados</mark>, ${local} abre?</h1><p class="sub">Natal, Ano Novo, Carnaval... Dá para mudar um feriado de cada vez depois, em Configurações.</p>
       <div class="q-ops">${opcao('data-fer', 'abre', 'Abre nos feriados', 'Quem trabalha recebe em dobro ou ganha outra folga', abre)}${opcao('data-fer', 'fecha', 'Fecha nos feriados', 'Todo mundo folga, fora as 2 folgas da semana', !abre)}</div>`;
+  } else if (id === 'turnos') {
+    etapa = 'Funcionamento';
+    const t = u.turnosOpt || 'nao';
+    corpo = `<h1>${local[0].toUpperCase() + local.slice(1)} trabalha por <mark>turnos</mark>?</h1><p class="sub">Turno é um horário fixo dentro do dia: manhã, tarde, noite ou plantão. Se tiver, a escala garante gente em cada turno, todo dia. Dá para ajustar depois em Menu → Configurações → Funcionamento.</p>
+      <div class="q-ops">${opcao('data-turnos', 'nao', 'Não, todos no mesmo horário', 'O horário de abrir e fechar vale para todo mundo.', t === 'nao')}${opcao('data-turnos', 'duas', 'Manhã e tarde', 'Manhã 08:00–14:00 e tarde 14:00–20:00.', t === 'duas')}${opcao('data-turnos', 'tres', 'Manhã, tarde e noite (24 horas)', 'Manhã 06:00–14:00, tarde 14:00–22:00 e noite 22:00–06:00.', t === 'tres')}${opcao('data-turnos', 'plantao', 'Plantão de dia e de noite (12 horas)', 'Dia 07:00–19:00 e noite 19:00–07:00, em 12x36. Hospital, clínica veterinária, portaria.', t === 'plantao')}</div>`;
   } else if (id === 'modelo') {
     etapa = 'Escala';
     corpo = `<h1>Qual <mark>escala</mark> você está montando?</h1><p class="sub">${wz.nomeUn ? `Para a unidade ${esc(wz.nomeUn)}. ` : ''}A gente monta a que você escolher.</p>
@@ -938,6 +944,10 @@ function wizDesenha() {
     $('#falaConferir').onclick = () => { quizDir = 1; wz.i++; wizDesenha(); };
     $('#falaDeNovo').onclick = () => { quizDir = -1; wz.i--; wizDesenha(); };
     ok(() => { if (!totalWz()) return erro('A Escalinha não achou ninguém da equipe. Fale de novo ou confira pergunta por pergunta.'); comPessoas().forEach(([x]) => sugereFuncao(x)); wizGerar(); });
+  }
+  if (id === 'turnos') {
+    escolheESegue($$('[data-turnos]'), b => { u.turnosOpt = b.dataset.turnos; }, prox);
+    ok(() => { u.turnosOpt ||= 'nao'; prox(); });
   }
   if (id === 'jeito') {
     escolheESegue($$('[data-jeito]'), b => { u.folgas_separadas = b.dataset.jeito === 'separadas'; }, prox);
@@ -1133,7 +1143,7 @@ function dadosDoQuiz() {
   // 12x36 e fim de semana revezado: alterna entre as pessoas (plantão um dia sim, outro não; sábado/domingo)
   const ini = semanaInicial(), cont = {f: 0}, fiDe = f => wz.funcoes.indexOf(f);
   const regDe = (f, i) => {
-    const r = wz.regimes?.[fiDe(f) + ':' + i];
+    const r = wz.regimes?.[fiDe(f) + ':' + i] || (u.turnosOpt === 'plantao' ? '12x36' : undefined);
     // cada esquema reveza o próprio grupo: 12x36 um em cada dia, 24x72 um em cada um dos 4 dias, 4x2 começa 2 dias depois...
     if (Escala.ehCiclo(r)) { const c = Escala.CICLOS[r], k = (cont[r] = (cont[r] ?? -1) + 1);
       // plantão de 12h: 07:00–19:00; de 24h: sem horário (o dia inteiro); 4x2, 6x2, 5x1: o horário da função
@@ -1145,11 +1155,24 @@ function dadosDoQuiz() {
   const pessoas = fs.flatMap(f => Array.from({length: f.n}, (_, i) => ({sem_feriado: !!wz.semFeriado?.[fiDe(f) + ':' + i], nome: (f.nomes?.[i] || '').trim().slice(0, 80) || `${rotuloFuncao(f.nome)} ${i + 1}`, cargo: f.nome, dias_semana: f.dias,
     entrada: f.entrada, saida: f.saida, intervalo_min: f.intervalo,
     folga_fixa: wz.naoTrab?.[fiDe(f) + ':' + i]?.length ? wz.naoTrab[fiDe(f) + ':' + i].slice(0, 2) : f.folga.modo === 'fixa' ? f.folga.dias.slice(0, 2) : [], folga_pref: f.folga.modo === 'preferidos' ? f.folga.dias : [], ...regDe(f, i)}))).slice(0, 200);
+  // turnos: cada função se divide em blocos seguidos (1ª metade no 1º turno...), com o mínimo que cabe em cada turno
+  const tdef = TURNOS_PRONTOS[u.turnosOpt]?.t || [];
+  const turnos = tdef.map(([nome, inicio, fim]) => ({id: semAcentoWz(nome), nome, inicio, fim, minimo: []}));
+  if (turnos.length) {
+    const tamanho = turnos.map(() => 0); let k = 0;
+    fs.forEach(f => { for (let i = 0; i < f.n; i++, k++) { const ti = Math.min(turnos.length - 1, Math.floor(i * turnos.length / f.n)); pessoas[k].turno = turnos[ti].id; tamanho[ti]++; } });
+    turnos.forEach((t, ti) => { t.minimo = u.abertos.map(a => (a ? Math.max(1, Math.floor(tamanho[ti] / 2)) : 0)); });
+    // plantão 12x36: dentro de cada turno as pessoas se alternam (uma trabalha hoje, a outra amanhã), senão o turno fica vazio em dias alternados
+    if (u.turnosOpt === 'plantao') turnos.forEach(t => { let n = 0; pessoas.forEach(pp => { if (pp.turno === t.id && pp.regime === '12x36') pp.plantao_inicio = soma(ini, n++ % 2); }); });
+    const ocupados = turnos.filter((t, ti) => tamanho[ti] > 0);
+    turnos.splice(0, turnos.length, ...ocupados);
+  }
   const setores = wz.setores?.sim && fs.length >= 2 ? fs.filter(f => !wz.setores.fora.includes(f.nome)).map(f => ({nome: f.nome, cargo: f.nome, minimo: u.abertos.map(a => a ? minF.get(f) : 0)})) : [];
   // CNPJ próprio da unidade, informado no cadastro junto com o nome
   const iUn = (conta.unidades_nomes || []).findIndex(n => semAcentoWz(n) === semAcentoWz(wz.nomeUn)), cnpjUn = iUn >= 0 ? (conta.unidades_cnpj || [])[iUn] || null : null;
   const endUn = iUn >= 0 ? (conta.unidades_end || [])[iUn] || {} : {};
-  return {setores, unidade: {...u, modelo: wz.modelo === '6x1' ? '6x1' : '5x2', cnpj: cnpjUn, cep: endUn.cep || null, uf: endUn.uf || null, cidade: endUn.cidade || null, endereco: endUn.endereco || null, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
+  const minTurnos = u.abertos.map((a, d) => (a ? turnos.reduce((x, t) => x + (t.minimo[d] || 0), 0) : 0));
+  return {setores, unidade: {...u, turnos, minimo: minimo.map((m, d) => Math.max(m, minTurnos[d])), modelo: wz.modelo === '6x1' ? '6x1' : '5x2', cnpj: cnpjUn, cep: endUn.cep || null, uf: endUn.uf || null, cidade: endUn.cidade || null, endereco: endUn.endereco || null, feriados_config: {padrao: feriadoAbreWz() ? 'abre' : 'fecha'}, nome: wz.nomeUn || conta.empresa || 'Minha unidade', setor: wz.setor || 'outro', minimo, criticas, funcoes,
     abre: horaDe(Math.min(...entradas, abreSeg)), fecha: horaDe(Math.min(Math.max(...saidas, fechaSeg), 1439)), horas_dia: Math.round(semanaMax / (wz.modelo === '6x1' ? 6 : 5) * 60) / 60}, pessoas};
 }
 // antes x agora: como a equipe trabalhava (6x1, o que a pessoa contou) e a primeira semana da escala nova (5x2)
@@ -1400,7 +1423,7 @@ const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id)
 const leHorasDia = v => Escala.horasRelogio(String(v ?? ''));
 const hhmmDia = h => { const mm = Math.round((+h || 0) * 60); return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`; };
 // exigência de função que ficou sem dono (função renomeada ou removida antes da correção) não vira aviso
-const criticasVivas = (eq, fs) => (eq.criticas || []).filter(c => !Escala.ehFuncaoGenerica(c)).filter(c => !c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()));
+const criticasVivas = (eq, fs) => [...Escala.turnosComoCriticas(eq.turnos || [], eq.abertos), ...(eq.criticas || [])].filter(c => c.turno || (!Escala.ehFuncaoGenerica(c) && (!c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()))));
 const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: criticasVivas(eq, fs), domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
 // sexo vem do cadastro atual (escalas antigas não guardavam) e os domingos seguidos de antes da semana entram na conta
 const comSexo = fs => fs.map(f => ({...f, sexo: f.sexo || funcs.find(x => x.id === f.id)?.sexo || null}));
@@ -2316,7 +2339,7 @@ function telaPessoas() {
   const fs = funcoesDaUnidade();
   $('#pesSub').textContent = `${plural(funcs.length, 'colaborador', 'colaboradores')} em ${atual.nome}. Toque em um colaborador para editar nome, função ou folga fixa.`;
   const pedeSexo = jor?.etapa === 'sexo' && atual.abertos?.[6];
-  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}${escudo(f)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasSemanaPessoa(f)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
+  const linha = f => `<li data-fid="${f.id}">${avc(f.nome)}<div><b>${esc(f.nome)}${escudo(f)}</b><small>${[f.cargo && !cargoVisivel(f) ? f.cargo + ' · toque para identificar' : f.cargo, (atual.turnos || []).find(t => t.id === f.turno) ? 'turno ' + (atual.turnos.find(t => t.id === f.turno).nome) + ' ' + atual.turnos.find(t => t.id === f.turno).inicio + '–' + atual.turnos.find(t => t.id === f.turno).fim : '', Escala.ehCiclo(f.regime) ? Escala.CICLOS[f.regime].curto : '', !Escala.ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1) && atual.abertos[5] && atual.abertos[6] ? 'reveza sáb/dom' : '', f.folga_fixa.length ? 'folga fixa ' + f.folga_fixa.map(d => DIAS[d]).join(' e ') : '', (f.folga_pref || []).length ? 'prefere ' + f.folga_pref.map(d => DIAS[d]).join(' e ') : '', (f.dias_semana || 5) !== 5 ? (f.dias_semana || 5) + ' dias por semana' : '', Escala.ehCiclo(f.regime) ? 'média de ' + fmtH(horasDiaPessoa(f) * 7 * Escala.CICLOS[f.regime].trab / Escala.CICLOS[f.regime].ciclo) + ' por semana' : fmtH(horasSemanaPessoa(f)) + ' por semana', pedeSexo && !f.sexo ? 'falta informar o sexo' : ''].filter(Boolean).map(esc).join(' · ') || (fs.length ? 'Toque para escolher a função' : '')}</small></div><span class="seta">›</span></li>`;
   // com setores: um bloco por setor (e "Sem setor" no fim)
   const blocos = setoresU.length ? [...setoresU.map(s => [s.nome, funcs.filter(f => f.setor_id === s.id)]), ['Sem setor', funcs.filter(f => !setoresU.some(s => s.id === f.setor_id))]].filter(([, l]) => l.length) : [[null, funcs]];
   $('#listaP').innerHTML = funcs.length ? blocos.map(([t, l]) => (t ? `<li class="lista-sec" aria-hidden="true">${esc(t)} <em>${l.length}</em></li>` : '') + l.map(linha).join('')).join('')
@@ -2340,6 +2363,7 @@ function folhaFunc(f) {
   folha(`<h2 class="h-av">${avc(f.nome)}${esc(f.nome)}</h2>
     <label for="efNome">Nome</label><input id="efNome" value="${esc(f.nome)}">
     <label for="efCargo">Função</label>${fs.length ? `<select id="efCargo"><option value="">—</option>${[...new Set([...fs, f.cargo].filter(Boolean))].map(x => `<option ${x === f.cargo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<input id="efCargo" value="${esc(f.cargo || '')}" placeholder="Ex.: Atendente">`}
+    ${(atual.turnos || []).length ? `<label for="efTurno">Turno ${ii('turnos')}</label><select id="efTurno"><option value="">Sem turno (horário próprio)</option>${atual.turnos.map(t => `<option value="${esc(t.id)}" ${t.id === f.turno ? 'selected' : ''}>${esc(t.nome)} · ${esc(t.inicio)}–${esc(t.fim)}</option>`).join('')}</select>` : ''}
     ${setoresU.length ? `<label for="efSetor">Setor</label><select id="efSetor"><option value="">Sem setor</option>${setoresU.map(s => `<option value="${s.id}" ${s.id === f.setor_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : `<label>Setor</label><p class="dica" style="margin:4px 0 0">Esta unidade ainda não tem setores. <button type="button" class="link" data-ir="setores">Criar setores</button></p>`}
     <label for="efSexo">Sexo</label><select id="efSexo"><option value="">Não informar</option><option value="F" ${f.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${f.sexo === 'M' ? 'selected' : ''}>Masculino</option></select>
     <p class="dica" style="margin-top:4px">Usado só para o revezamento de domingo previsto em lei.</p>
@@ -2427,6 +2451,7 @@ function folhaFunc(f) {
       : `${c.nome}, contado dessa data. Precisa estar no acordo ou na convenção coletiva da categoria.`)
       + ` Dá ${Escala.hm(med)} por semana na média${med > lim + 1e-9 ? `, acima de ${lim}h: só vale se a convenção coletiva autorizar. Confirme com o contador.` : '.'}`; };
   dicaCiclo();
+  if ($('#efTurno')) $('#efTurno').onchange = () => { const t = (atual.turnos || []).find(x => x.id === $('#efTurno').value); if (t) { $('#efEnt').value = t.inicio; $('#efSai').value = t.fim; } };
   $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efDifBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
@@ -2443,8 +2468,10 @@ function folhaFunc(f) {
       || (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;
     const setorNovo = $('#efSetor') ? +$('#efSetor').value || null : f.setor_id ?? null, setorAntes = f.setor_id ?? null;
+    const turnoNovo = $('#efTurno') ? $('#efTurno').value || null : f.turno ?? null, turnoAntes = f.turno ?? null;
     try {
       await api(`/api/funcionarios/${f.id}`, {method: 'PUT', body});
+      if (turnoNovo !== turnoAntes) { await api(`/api/funcionarios/${f.id}/turno`, {method: 'PUT', body: {turno_id: turnoNovo}}); semana = null; semsMes = null; }
       if (!!f.por_ultimo !== body.por_ultimo) { semana = null; semsMes = null; }
       if (setorNovo !== setorAntes) { await api(`/api/funcionarios/${f.id}/setor`, {method: 'PUT', body: {setor_id: setorNovo}}); await carregaSetores(); semana = null; }
       fechaFolha(); funcs = await api(`/api/equipes/${atual.id}/funcionarios`); telaPessoas();
@@ -2596,7 +2623,7 @@ function desenhaConfig() {
   if (!atual) return ir('comecar');
   pintaLogoUnidade();
   const fc = atual.feriados_config || {};
-  cfg = {abertos: [...atual.abertos], minimo: [...atual.minimo], criticas: (atual.criticas || []).map(c => ({...c, minimo: [...c.minimo]})),
+  cfg = {abertos: [...atual.abertos], minimo: [...atual.minimo], turnos: (atual.turnos || []).map(t => ({...t, minimo: [...(t.minimo || [])]})), criticas: (atual.criticas || []).map(c => ({...c, minimo: [...c.minimo]})),
     feriados_config: {abre: [...(fc.abre || [])], fecha: [...(fc.fecha || [])], removidos: [...(fc.removidos || [])], extras: (fc.extras || []).map(x => ({...x})), ...(fc.padrao && {padrao: fc.padrao})}};
   ferMes = hojeIso().slice(0, 7);
   $('#cfSetor').innerHTML = SEG_ORDEM.map(k => `<option value="${k}">${esc(seg(k).nome)}</option>`).join('');
@@ -2613,11 +2640,44 @@ function desenhaConfig() {
 }
 function diasConfig() {
   $('#cfDias').innerHTML = DIAS.map((d, i) => `<div><button type="button" class="tg ${cfg.abertos[i] ? 'on' : ''}" data-i="${i}">${d}</button><input type="number" min="0" max="200" value="${cfg.minimo[i]}" data-m="${i}" aria-label="Mínimo ${d}" ${cfg.abertos[i] ? '' : 'disabled'}></div>`).join('');
-  $$('#cfDias .tg').forEach(b => b.onclick = () => { const i = +b.dataset.i; cfg.abertos[i] = cfg.abertos[i] ? 0 : 1; if (!cfg.abertos[i]) { cfg.minimo[i] = 0; cfg.criticas.forEach(c => c.minimo[i] = 0); } else if (!cfg.minimo[i]) cfg.minimo[i] = 1; diasConfig(); });
+  $$('#cfDias .tg').forEach(b => b.onclick = () => { const i = +b.dataset.i; cfg.abertos[i] = cfg.abertos[i] ? 0 : 1; if (!cfg.abertos[i]) { cfg.minimo[i] = 0; cfg.criticas.forEach(c => c.minimo[i] = 0); cfg.turnos.forEach(t => t.minimo[i] = 0); } else if (!cfg.minimo[i]) cfg.minimo[i] = 1; diasConfig(); });
   $$('#cfDias input').forEach(inp => inp.oninput = () => cfg.minimo[+inp.dataset.m] = +inp.value || 0);
+  turnosConfig();
   $('#cfCriticas').innerHTML = cfg.criticas.map((c, ci) => `<label>Mínimo de ${esc(c.nome.toLowerCase())} em cada dia</label><div class="dias-conf">${DIAS.map((d, i) => `<div><span class="dia-rot">${d}</span><input type="number" min="0" max="50" value="${c.minimo[i]}" data-cc="${ci}" data-ci="${i}" aria-label="${DIA_LONGO[i]}: mínimo de ${esc(c.nome.toLowerCase())}" ${cfg.abertos[i] ? '' : 'disabled'}></div>`).join('')}</div><p class="dica" style="margin-top:6px">${esc(c.explica || '')}</p>`).join('');
   $$('[data-cc]').forEach(inp => inp.oninput = () => cfg.criticas[+inp.dataset.cc].minimo[+inp.dataset.ci] = +inp.value || 0);
   feriadosConfig();
+}
+// turnos da unidade: manhã, tarde, noite ou plantão dia/noite, cada um com horário e quantas pessoas no mínimo
+const TURNOS_PRONTOS = {
+  duas: {rot: 'Manhã e tarde', t: [['Manhã', '08:00', '14:00'], ['Tarde', '14:00', '20:00']]},
+  tres: {rot: 'Manhã, tarde e noite (24h)', t: [['Manhã', '06:00', '14:00'], ['Tarde', '14:00', '22:00'], ['Noite', '22:00', '06:00']]},
+  plantao: {rot: 'Plantão dia e noite (12h)', t: [['Dia', '07:00', '19:00'], ['Noite', '19:00', '07:00']]},
+};
+const novoTurno = (nome, inicio, fim, qtd = 1, abertos = cfg.abertos) => ({id: 't' + Math.random().toString(36).slice(2, 7), nome, inicio, fim, minimo: abertos.map(a => (a ? qtd : 0))});
+function turnosConfig() {
+  const el = $('#cfTurnos'); if (!el) return;
+  const ts = cfg.turnos;
+  const h = t => Escala.hm(Escala.horasTurno(t));
+  el.innerHTML = `<label style="margin-top:18px">Turnos ${ii('turnos')}</label>
+    <p class="dica" style="margin-top:0">Se a unidade tem manhã, tarde, noite ou plantão, cadastre os turnos. A escala garante gente em cada um, todo dia.</p>
+    ${ts.map((t, i) => `<div class="turno-lin" data-ti="${i}">
+      <div class="lado"><div><label for="tn${i}">Nome do turno</label><input id="tn${i}" data-tf="nome" value="${esc(t.nome)}" maxlength="30"></div>
+      <div><label for="ti${i}">Começa às</label><input id="ti${i}" type="time" data-tf="inicio" value="${esc(t.inicio)}"></div>
+      <div><label for="tf${i}">Termina às</label><input id="tf${i}" type="time" data-tf="fim" value="${esc(t.fim)}"></div>
+      <div><label for="tq${i}">Pessoas por dia</label><input id="tq${i}" type="number" min="0" max="50" data-tf="qtd" value="${Math.max(0, ...t.minimo)}"></div></div>
+      <p class="dica" style="margin:4px 0 0">${h(t)} de turno${t.fim <= t.inicio ? ' (termina no dia seguinte)' : ''}. <button type="button" class="link perigo" data-turno-tira="${i}">Tirar este turno</button></p></div>`).join('')}
+    <div class="lado" style="margin-top:8px"><button type="button" class="btn sec" id="turnoAdd">Adicionar turno</button>
+    ${ts.length ? '' : `<select id="turnoPronto" aria-label="Modelos de turnos"><option value="">Usar um modelo…</option>${Object.entries(TURNOS_PRONTOS).map(([k, v]) => `<option value="${k}">${v.rot}</option>`).join('')}</select>`}</div>`;
+  $$('#cfTurnos [data-tf]').forEach(inp => {
+    const grava = () => { const t = ts[+inp.closest('[data-ti]').dataset.ti], f = inp.dataset.tf;
+      if (f === 'qtd') t.minimo = cfg.abertos.map(a => (a ? Math.max(0, Math.min(50, +inp.value || 0)) : 0)); else t[f] = inp.value; };
+    inp.oninput = grava;
+    inp.onchange = () => { grava(); if (inp.dataset.tf === 'inicio' || inp.dataset.tf === 'fim') turnosConfig(); };
+  });
+  $$('#cfTurnos [data-turno-tira]').forEach(b => b.onclick = () => { ts.splice(+b.dataset.turnoTira, 1); turnosConfig(); });
+  $('#turnoAdd').onclick = () => { if (ts.length >= 6) return toast('No máximo 6 turnos por unidade.'); ts.push(novoTurno('Turno ' + (ts.length + 1), '08:00', '16:00')); turnosConfig(); };
+  const pr = $('#turnoPronto');
+  if (pr) pr.onchange = () => { const m = TURNOS_PRONTOS[pr.value]; if (m) { cfg.turnos = m.t.map(([n, a, b]) => novoTurno(n, a, b)); turnosConfig(); toast('Turnos criados. Agora escolha o turno de cada pessoa em Colaboradores.'); } };
 }
 // feriados do ano (do ano atual até 2030): "A empresa abre neste feriado", Remover, pontos facultativos e Adicionar outro
 let ferMes = null;

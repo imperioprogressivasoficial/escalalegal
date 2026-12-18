@@ -497,3 +497,7 @@ create table if not exists escalinha_conversas (
   primary key (usuario_id, id)
 );
 create index if not exists escalinha_conversas_recentes on escalinha_conversas (usuario_id, conta_id, atualizado_em desc);
+
+-- turnos da unidade (ex.: Manhã 06:00–14:00, Tarde, Noite): cada um com mínimo de pessoas por dia; cada colaborador fica em um turno
+alter table equipes add column if not exists turnos jsonb not null default '[]'::jsonb;
+alter table funcionarios add column if not exists turno text;

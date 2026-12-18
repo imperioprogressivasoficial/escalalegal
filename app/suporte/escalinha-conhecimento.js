@@ -34,6 +34,7 @@ function regrasDoMotor() {
 - Domingo em rodízio: comércio pelo menos 1 domingo de folga a cada 3 semanas (Lei 10.101/2000); demais atividades 1 a cada 4 (Portaria MTE 2.041/2026); mulheres a cada 15 dias, ou seja, domingo sim, domingo não (CLT art. 386).
 - Feriado: segue o que a unidade marcou (abre ou fecha). Quem tem "Trabalha nos feriados" desmarcado folga sozinho no feriado em que a unidade abre, sem contar nas 2 folgas.
 - Plantões e ciclos ficam fora do rodízio de folgas e de domingo, mas contam na cobertura.
+- Turnos da unidade (manhã, tarde, noite, plantão dia e noite): cada turno tem nome, início, fim e mínimo de pessoas por dia; cada colaborador fica em um turno (o horário dele vira o do turno) e o motor garante o mínimo de cada turno em todo dia aberto. Turno que passa da meia-noite (22:00–06:00) conta as horas certas. Cadastro em Menu → Configurações → Funcionamento → Turnos; a pessoa recebe o turno em Colaboradores → toque na pessoa → Turno. No primeiro acesso a pergunta "trabalha por turnos?" já monta os turnos e distribui a equipe.
 - A escala se monta sozinha: semana sem escala é montada quando alguém abre; mudar folga fixa, folga preferida ou dias por semana refaz as semanas a partir da que vem; a semana em curso nunca é refeita sozinha.
 - Mês fechado (Fechamento) congela a escala e as ausências daquele mês; só o dono reabre.
 
