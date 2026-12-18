@@ -3371,7 +3371,7 @@ function htmlMesAgenda(q) {
     const folgam = q.funcs.filter((_, fi) => q.linhas[fi][k] === 'F'), aus = q.funcs.filter((_, fi) => COD[q.linhas[fi][k]]);
     const fech = !d.aberto || d.ferFechado;
     return `<div class="ma-d ${d.data === hojeIso() ? 'hoje' : ''} ${fech ? 'fech' : ''}"><b>${Number(d.data.slice(8))}</b>${d.feriado ? `<em>${icoFer(d.feriado)} ${esc(d.feriado)}</em>` : ''}
-      ${!d.semana ? '' : fech ? '<span class="ma-f">Fechado</span>' : `<span class="ma-t">${q.trabalhando[k]}<span class="ma-tx"> trabalham</span></span>${folgam.map(f => `<span class="ma-p">${avc(f.nome, 'mi')}${esc(f.nome)}</span>`).join('')}${aus.map(f => `<span class="ma-p aus">${avc(f.nome, 'mi')}${esc(f.nome)}</span>`).join('')}`}</div>`;
+      ${!d.semana ? '' : fech ? '<span class="ma-f">Fechado</span>' : `<span class="ma-t">${q.trabalhando[k]}<span class="ma-tx"> trabalham</span></span>${folgam.length ? '<small class="ma-fl">Folgam:</small>' : ''}${folgam.map(f => `<span class="ma-p">${avc(f.nome, 'mi')}${esc(f.nome)}</span>`).join('')}${aus.length ? '<small class="ma-fl">Ausentes:</small>' : ''}${aus.map(f => `<span class="ma-p aus">${avc(f.nome, 'mi')}${esc(f.nome)}</span>`).join('')}`}</div>`;
   }).join('')}</div></div><p class="legenda"><span>Em cada dia aparecem os nomes de quem <b>folga</b>.</span></p>`;
 }
 
