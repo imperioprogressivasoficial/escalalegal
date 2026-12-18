@@ -53,10 +53,11 @@ test('cadastro: CNPJ de cada unidade é opcional, mas se vier tem de ser válido
 
 test('Escalinha: conversa só para quem foi liberado no /admin ou pela lista de e-mails', () => {
   const { liberadaPara, urlDo } = require('../escalinha.js');
-  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: false }, {}), false);
-  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: true }, {}), true);
-  assert.equal(liberadaPara({ email: 'Bruno@Gmail.com' }, { ESCALINHA_EMAILS: 'x@y.com, bruno@gmail.com' }), true);
-  assert.equal(liberadaPara(null, { ESCALINHA_EMAILS: 'bruno@gmail.com' }), false);
+  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: false }, { ESCALINHA_TODOS: '0' }), false);
+  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: false }, {}), true);
+  assert.equal(liberadaPara({ email: 'a@b.com', escalinha: true }, { ESCALINHA_TODOS: '0' }), true);
+  assert.equal(liberadaPara({ email: 'Bruno@Gmail.com' }, { ESCALINHA_TODOS: '0', ESCALINHA_EMAILS: 'x@y.com, bruno@gmail.com' }), true);
+  assert.equal(liberadaPara(null, { ESCALINHA_TODOS: '0', ESCALINHA_EMAILS: 'bruno@gmail.com' }), false);
   assert.equal(urlDo({ SUPORTE_N8N_URL: 'https://n8n.exemplo.com/webhook/suporte' }, 'chat'), 'https://n8n.exemplo.com/webhook/escalinha-chat-5x2-9e2c47d1b6');
   assert.equal(urlDo({}, 'audio'), null);
 });

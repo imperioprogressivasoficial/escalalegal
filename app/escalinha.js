@@ -51,8 +51,8 @@ async function chamaN8n(url, corpo, E, ms) {
     return await resp.json();
   } finally { clearTimeout(t); }
 }
-// quem tem a Escalinha (conversa) liberada: marcado no /admin (usuarios.escalinha) ou na lista ESCALINHA_EMAILS
-const liberadaPara = (u, E) => !!u && (u.escalinha === true || String(E.ESCALINHA_EMAILS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(String(u.email || '').toLowerCase()));
+// Escalinha (conversa) liberada para todos desde 18/12/2026; ESCALINHA_TODOS=0 volta a liberar só quem foi marcado no /admin (usuarios.escalinha) ou está em ESCALINHA_EMAILS
+const liberadaPara = (u, E) => !!u && (String(E.ESCALINHA_TODOS || '1') !== '0' || u.escalinha === true || String(E.ESCALINHA_EMAILS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(String(u.email || '').toLowerCase()));
 const DIA_CURTO = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CICLOS, SETORES, E = process.env }) {
