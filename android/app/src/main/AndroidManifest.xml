@@ -2,6 +2,7 @@
 <!-- Trusted Web Activity: abre suaescala5x2.com/app em tela cheia. Sem link de checkout da Kiwify dentro do app (?origem=android esconde); a compra é pelo Google Play (Digital Goods API). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.android.vending.BILLING" />
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
