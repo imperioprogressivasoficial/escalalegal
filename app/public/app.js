@@ -260,25 +260,32 @@ async function carregaEquipes() {
   pintaTopo();
 }
 // ===== setores da unidade (Empresa > Unidade > Setores > Colaboradores) =====
-let setoresU = [], setorSel = null; // setorSel: filtro da Escala e do Publicar (null = todos)
+let setoresU = [], setorSel = []; // setorSel: ids dos setores escolhidos na Escala e no Publicar (vazio = todos; dá para escolher mais de um)
 async function carregaSetores() {
   setoresU = atual && !ehModoContador() ? await api(`/api/equipes/${atual.id}/setores`).catch(() => []) : [];
-  const s = +ler('setor:' + atual?.id) || null;
-  setorSel = setoresU.some(x => x.id === s) ? s : null;
+  const ids = String(ler('setor:' + atual?.id) || '').split(',').map(Number).filter(Boolean);
+  setorSel = ids.filter(i => setoresU.some(x => x.id === i));
 }
 const setorDe = id => funcs.find(f => f.id === id)?.setor_id ?? null;
-const naVisao = f => !setorSel || (!!f && setorDe(f.id) === setorSel);
-const setorVisto = () => setoresU.find(s => s.id === setorSel) || null;
-const minVisto = min => { const s = setorVisto(); return s ? (s.minimo || min.map(() => 0)) : min; };
-const nomeVisao = () => atual.nome + (setorVisto() ? ' · ' + setorVisto().nome : '');
+const naVisao = f => !setorSel.length || (!!f && setorSel.includes(setorDe(f.id)));
+const setoresVistos = () => setoresU.filter(s => setorSel.includes(s.id));
+const setorVisto = () => { const v = setoresVistos(); return v.length === 1 ? v[0] : null; };
+const nomeSetoresVistos = () => { const v = setoresVistos(); return v.length <= 2 ? v.map(s => s.nome).join(' + ') : v.length + ' setores'; };
+// mínimo do que está na tela: o do setor; com mais de um setor, a soma dos mínimos deles em cada dia
+const minVisto = min => { const v = setoresVistos(); return v.length ? min.map((_, d) => v.reduce((t, s) => t + ((s.minimo || [])[d] || 0), 0)) : min; };
+const nomeVisao = () => atual.nome + (setoresVistos().length ? ' · ' + nomeSetoresVistos() : '');
 const minSetor = s => { const m = (s.minimo || []).filter((x, i) => atual?.abertos?.[i]); return m.length ? Math.max(...m) : 0; };
 function chipsSetor() {
   if (!setoresU.length) return '';
-  const chip = (id, t) => `<button type="button" data-setor="${id}" class="${(setorSel || '') == id ? 'on' : ''}" aria-pressed="${(setorSel || '') == id}">${esc(t)}</button>`;
-  return `<div class="setor-chips" role="group" aria-label="Setor">${chip('', 'Todos')}${setoresU.map(s => chip(s.id, s.nome)).join('')}</div>`;
+  const chip = (id, t, on) => `<button type="button" data-setor="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}">${esc(t)}</button>`;
+  return `<div class="setor-chips" role="group" aria-label="Setor (toque em mais de um para juntar)">${chip('', 'Todos', !setorSel.length)}${setoresU.map(s => chip(s.id, s.nome, setorSel.includes(s.id))).join('')}</div>`;
 }
 function ligaChipsSetor(redesenha) {
-  $$('[data-setor]').forEach(b => b.onclick = () => { setorSel = +b.dataset.setor || null; gravar('setor:' + atual.id, setorSel || ''); redesenha(); });
+  $$('[data-setor]').forEach(b => b.onclick = () => {
+    const id = +b.dataset.setor || 0;
+    setorSel = !id ? [] : setorSel.includes(id) ? setorSel.filter(x => x !== id) : [...setorSel, id];
+    gravar('setor:' + atual.id, setorSel.join(',')); redesenha();
+  });
 }
 function telaSetores() {
   queueMicrotask(() => pintaAbas('colaboradores', 'setores'));
@@ -1736,7 +1743,7 @@ function desenhaSemana() {
       corpo = `<div class="dia-tit"><h2>${dataLonga(data)}</h2><span class="${T.length >= minV[d] ? 'ok' : 'baixo'}">${T.length} trabalhando · mínimo ${minV[d]}</span></div>
         ${fer ? (ferF(d) ? `<div class="nota info" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade fecha e todos folgam. Para abrir, marque em Funcionamento.</div>`
           : `<div class="nota" style="margin:0 0 10px">${icoFer(fer)} Feriado: <b>${esc(fer)}</b>. A unidade abre: quem trabalha hoje recebe em dobro ou ganha outra folga (Lei 605/49).</div>`) : ''}
-        ${!ferF(d) && T.length < minV[d] ? `<div class="nota" style="margin:0 0 10px">Falta gente${setorVisto() ? ' em ' + esc(setorVisto().nome) : ''}: precisa de pelo menos ${minV[d]} trabalhando.${ed ? ' Toque em quem folga para trocar.' : ''}</div>` : ''}
+        ${!ferF(d) && T.length < minV[d] ? `<div class="nota" style="margin:0 0 10px">Falta gente${setoresVistos().length ? ' em ' + esc(nomeSetoresVistos()) : ''}: precisa de pelo menos ${minV[d]} trabalhando.${ed ? ' Toque em quem folga para trocar.' : ''}</div>` : ''}
         <div class="grupo T"><h3>Trabalham <em>${T.length}</em></h3><div class="nomes">${T.map(o => btn(o, 'T')).join('') || '<span class="vazio-grupo">Ninguém</span>'}</div></div>
         <div class="grupo F"><h3>Folgam <em>${F.length}</em></h3><div class="nomes">${F.map(o => btn(o, 'F')).join('') || '<span class="vazio-grupo">Ninguém</span>'}</div></div>
         ${A.length ? `<div class="grupo A"><h3>Não vêm <em>${A.length}</em></h3><div class="nomes">${A.map(o => btn(o, 'A')).join('')}</div></div>` : ''}`;
