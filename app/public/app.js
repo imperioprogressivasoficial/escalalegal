@@ -27,7 +27,7 @@ const II_TEXTO = {
   prazo: 'Tempo para compensar as horas do banco: 6 meses com acordo individual por escrito, 12 meses só com acordo ou convenção coletiva (CLT, art. 59). Hora não compensada no prazo é paga como hora extra.',
   feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
   descontar: 'Marcado: vira FB (folga banco) e as horas do dia saem do banco de horas. Desmarcado: fica FX (folga extra), uma folga a mais sem desconto.',
-  confianca: 'Gerente ou quem tem cargo de confiança (CLT, art. 62, II): fica fora do controle de jornada, então o app não avisa horas por dia ou por semana e aceita até 6 dias de trabalho. O descanso semanal continua: pelo menos 1 dia de folga por semana (Lei 605/49). O dia em que a unidade fecha conta como esse descanso. Na escala aparece um escudo ao lado do nome. Para valer, a pessoa precisa ter poder de gestão e, em geral, gratificação de pelo menos 40% do salário. Confirme com o contador.',
+  prestador: 'Para quem não é empregado CLT (autônomo, PJ, médico ou veterinário terceirizado). O app aceita até 6 dias de trabalho, tira a pessoa da conta de horas e do rodízio de domingo da CLT, e ela continua contando na cobertura do dia. Use folga fixa e "Dias com horário diferente" para o combinado com ela.', soFds: 'Para o plantonista de fim de semana: a pessoa trabalha todo sábado, todo domingo e todo feriado em que a unidade abre, e folga nos outros dias, sem entrar no rodízio de folgas. Se a unidade fecha no feriado, ela folga também.', confianca: 'Gerente ou quem tem cargo de confiança (CLT, art. 62, II): fica fora do controle de jornada, então o app não avisa horas por dia ou por semana e aceita até 6 dias de trabalho. O descanso semanal continua: pelo menos 1 dia de folga por semana (Lei 605/49). O dia em que a unidade fecha conta como esse descanso. Na escala aparece um escudo ao lado do nome. Para valer, a pessoa precisa ter poder de gestão e, em geral, gratificação de pelo menos 40% do salário. Confirme com o contador.',
   horaDif: 'Para quem entra ou sai em outro horário em algum dia, como o sábado que fecha mais cedo. A escala, as horas da semana, o PDF e o link do colaborador mostram o horário certo de cada dia. Nos outros dias vale a entrada e a saída de cima.',
   jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. Plantão (12x36, 12x60, 24x48, 24x72, 24x96): um plantão e depois os dias de descanso. Ciclos (2x2, 3x3, 4x2, 6x2, 5x1): dias seguidos de trabalho e de folga, contados do primeiro dia. Quem faz plantão de 12 horas precisa estar numa jornada de plantão; na 5x2 a escala acusa fora da lei.',
   folgaFixa: 'O dia que a pessoa sempre folga, se vocês combinaram. O app monta a outra folga em volta. Mudar aqui refaz a escala a partir da semana que vem.',
@@ -2383,19 +2383,23 @@ function folhaFunc(f) {
       <p class="dica" style="margin:2px 0 6px">Ex.: no sábado sai às 12:00. Toque no dia.</p>
       <div class="dias-chip" id="efDif"></div><div id="efDifHoras"></div></div>
     <p class="dica" id="efJornada" style="margin-top:4px" aria-live="polite"></p>
-    <div id="efFixaBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram) ${ii('folgaFixa')}</label><div class="dias-chip" id="efFixa"></div></div>
+    <div id="efSoFdsBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label class="ck" style="margin-top:12px"><input type="checkbox" id="efSoFds" ${f.so_fds ? 'checked' : ''}> Trabalha só no fim de semana e nos feriados ${ii('soFds')}</label>
+      <p class="dica" style="margin-top:4px">Para o plantonista de sábado, domingo e feriado: entra sozinho nesses dias e folga nos outros.</p></div>
+    <div id="efFixaBox" ${Escala.ehCiclo(f.regime) || f.so_fds ? 'hidden' : ''}><label>Folga fixa (só se vocês combinaram) ${ii('folgaFixa')}</label><div class="dias-chip" id="efFixa"></div></div>
     ${atual.abertos[5] && atual.abertos[6] ? (() => { const sg = segundaDe(hojeIso()), at = f.fds_alterna === 0 || f.fds_alterna === 1 ? Escala.folgaFdsNa(f.fds_alterna, sg) : null;
-      return `<div id="efFdsBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efFds">Sábado e domingo ${ii('fds')}</label><select id="efFds"><option value="">A escala decide</option>
+      return `<div id="efFdsBox" ${Escala.ehCiclo(f.regime) || f.so_fds ? 'hidden' : ''}><label for="efFds">Sábado e domingo ${ii('fds')}</label><select id="efFds"><option value="">A escala decide</option>
         <option value="5" ${at === 5 ? 'selected' : ''}>Revezar: folga no sábado ${br(soma(sg, 5)).slice(0, 5)} e trabalha no domingo</option>
         <option value="6" ${at === 6 ? 'selected' : ''}>Revezar: folga no domingo ${br(soma(sg, 6)).slice(0, 5)} e trabalha no sábado</option></select>
         <p class="dica" style="margin-top:4px">Revezar: todo fim de semana folga num dia e trabalha no outro, alternando sozinho a cada semana. A outra folga cai num dia de semana (a folga fixa, se tiver).</p></div>`; })() : ''}
     <label class="ck" style="margin-top:14px"><input type="checkbox" id="efFeriado" ${f.sem_feriado ? '' : 'checked'}> Trabalha nos feriados ${ii('feriadoPessoa')}</label>
     <p class="dica" style="margin-top:4px">Desmarcado: nos feriados em que a unidade abre, ${esc(nomeCurto(f.nome || 'a pessoa'))} folga e continua com as folgas da semana.</p>
-    <div id="efPrefBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido) ${ii('preferencia')}</label><div class="dias-chip" id="efPref"></div>
+    <div id="efPrefBox" ${Escala.ehCiclo(f.regime) || f.so_fds ? 'hidden' : ''}><label>Dias de preferência (prefiro folgar — não é garantido) ${ii('preferencia')}</label><div class="dias-chip" id="efPref"></div>
       <p class="dica" style="margin-top:4px">A escala tenta dar a folga nestes dias, mas a folga fixa e a lei do domingo passam na frente.</p></div>
-    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana ${ii('diasSemana')}</label><select id="efDias">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''} ${n === 6 && !f.confianca ? 'hidden disabled' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}${n === 6 ? ' (cargo de confiança)' : ''}</option>`).join('')}</select></div>
+    <div id="efDiasBox" ${Escala.ehCiclo(f.regime) || f.so_fds ? 'hidden' : ''}><label for="efDias">Dias de trabalho por semana ${ii('diasSemana')}</label><select id="efDias">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === (f.dias_semana || 5) ? 'selected' : ''} ${n === 6 && !f.confianca && !f.prestador ? 'hidden disabled' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select></div>
     <label class="ck" style="margin-top:12px"><input type="checkbox" id="efConf" ${f.confianca ? 'checked' : ''}> Cargo de confiança (gerente) ${ii('confianca')}</label>
     <p class="dica" style="margin-top:4px">Fora do controle de jornada: pode trabalhar até 6 dias, com 1 dia de descanso na semana.</p>
+    <label class="ck" style="margin-top:12px"><input type="checkbox" id="efPrest" ${f.prestador ? 'checked' : ''}> Prestador de serviço (não é CLT) ${ii('prestador')}</label>
+    <p class="dica" style="margin-top:4px">Autônomo ou PJ, como o médico ou o veterinário terceirizado: pode trabalhar até 6 dias, fora da conta de horas.</p>
     <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala ${ii('ultimo')}</label>
     <p class="dica" style="margin-top:4px">Para quem fica de fora da ordem alfabética, como o gerente ou o dono.</p>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
@@ -2441,15 +2445,21 @@ function folhaFunc(f) {
     const base = minDoDia(ent, sai), ok = Object.entries(difs).filter(([, x]) => x.entrada && x.saida);
     const porDia = DIAS.map((_, d) => !atual.abertos[d] ? null : difs[d]?.entrada && difs[d]?.saida ? minDoDia(difs[d].entrada, difs[d].saida) : base).filter(x => x != null).sort((a, b) => b - a);
     const j = jornadaDe({entrada: ent, saida: sai, intervalo: intv, dias: nDias, ...(ok.length && {semanaMin: porDia.slice(0, nDias).reduce((a, b) => a + b, 0)})});
-    const longo = $('#efConf')?.checked ? [] : ok.filter(([, x]) => minDoDia(x.entrada, x.saida) > 600).map(([d]) => DIA_LONGO[d]);
+    const livre = $('#efConf')?.checked || $('#efPrest')?.checked;
+    const longo = livre ? [] : ok.filter(([, x]) => minDoDia(x.entrada, x.saida) > 600).map(([d]) => DIA_LONGO[d]);
     // cargo de confiança: fora do controle de jornada (CLT, art. 62, II), mostra as horas sem os avisos
     if ($('#efConf')?.checked) { j.bloqueia = []; j.avisa = ['Cargo de confiança: fora do controle de jornada (CLT, art. 62, II).']; }
+    else if ($('#efPrest')?.checked) { j.bloqueia = []; j.avisa = ['Prestador de serviço: fora da conta de horas da CLT.']; }
     const msgs = [...j.bloqueia, ...(longo.length ? [`${longo.join(' e ')}: passa de 10h no dia (CLT, art. 59).`] : []), ...j.avisa];
     const extra = ok.map(([d, x]) => `${DIAS[d]} ${Escala.hm(minDoDia(x.entrada, x.saida) / 60)}`).join(' · ');
     $('#efJornada').innerHTML = `<b>${Escala.hm(j.dia / 60)} por dia${extra ? ' · ' + esc(extra) : ''} · ${ok.length ? 'até ' : ''}${Escala.hm(j.semana)} por semana</b>${alm ? '' : ' (sem almoço informado)'}${msgs.length ? `<br><span class="${j.bloqueia.length || longo.length ? 'erro-tx' : ''}">${esc(msgs.join(' '))}</span>` : ''}`;
   };
-  $('#efConf').addEventListener('change', () => { const c = $('#efConf').checked, o6 = $('#efDias option[value="6"]');
-    if (o6) { o6.hidden = !c; o6.disabled = !c; if (c && $('#efDias').value === '5') $('#efDias').value = '6'; if (!c && $('#efDias').value === '6') $('#efDias').value = '5'; } contaJornada(); });
+  const seisDias = () => { const c = $('#efConf').checked || $('#efPrest').checked, o6 = $('#efDias option[value="6"]');
+    if (o6) { o6.hidden = !c; o6.disabled = !c; if (c && $('#efDias').value === '5') $('#efDias').value = '6'; if (!c && $('#efDias').value === '6') $('#efDias').value = '5'; } contaJornada(); };
+  $('#efConf').addEventListener('change', seisDias); $('#efPrest').addEventListener('change', seisDias);
+  // só fim de semana e feriado: a escala já decide os dias; some o que não vale para essa pessoa
+  const soFdsVis = () => { const so = $('#efSoFds').checked && !Escala.ehCiclo($('#efRegime').value); ['#efFixaBox', '#efPrefBox', '#efDiasBox', '#efFdsBox'].forEach(k => { if ($(k)) $(k).hidden = so || Escala.ehCiclo($('#efRegime').value); }); if (so) $('#efFeriado').checked = true; };
+  $('#efSoFds').addEventListener('change', soFdsVis);
   ['#efEnt', '#efSai', '#efAlm', '#efDias'].forEach(k => { if (!$(k)) return; $(k).addEventListener('input', contaJornada); $(k).addEventListener('change', contaJornada); }); $('#efRegime').addEventListener('change', contaJornada); pintaDif(); contaJornada();
   const dicaCiclo = () => { const r = $('#efRegime').value, c = Escala.CICLOS[r]; $('#efPlantaoRot').textContent = Escala.ehPlantao(r) ? 'Dia de um plantão' : 'Primeiro dia de trabalho do ciclo';
     if (!c) { $('#efCicloDica').textContent = ''; return; }
@@ -2459,18 +2469,19 @@ function folhaFunc(f) {
       + ` Dá ${Escala.hm(med)} por semana na média${med > lim + 1e-9 ? `, acima de ${lim}h: só vale se a convenção coletiva autorizar. Confirme com o contador.` : '.'}`; };
   dicaCiclo();
   if ($('#efTurno')) $('#efTurno').onchange = () => { const t = (atual.turnos || []).find(x => x.id === $('#efTurno').value); if (t) { $('#efEnt').value = t.inicio; $('#efSai').value = t.fim; } };
-  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efDifBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; parPlantao(); };
+  $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efDifBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; $('#efSoFdsBox').hidden = p; soFdsVis(); parPlantao(); };
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const ciclo = Escala.ehCiclo(regime);
     const body = {regime, plantao_inicio: ciclo ? $('#efPlantao').value || hojeIso() : null, nome: $('#efNome').value, cargo: $('#efCargo').value, matricula: $('#efMat').value, admissao: $('#efAdm').value, telefone: $('#efTel').value, folga_fixa: ciclo ? [] : fixa,
       folga_pref: ciclo ? [] : pref, dias_semana: ciclo ? (f.dias_semana || 5) : (+$('#efDias').value || 5),
-      sem_feriado: !$('#efFeriado').checked, confianca: !ciclo && $('#efConf').checked,
+      sem_feriado: !$('#efFeriado').checked && !(!ciclo && $('#efSoFds').checked), confianca: !ciclo && $('#efConf').checked,
+      prestador: !ciclo && $('#efPrest').checked, so_fds: !ciclo && $('#efSoFds').checked,
       ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
       por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value,
       horarios_dia: ciclo ? null : Object.fromEntries(Object.entries(difs).filter(([, x]) => x.entrada && x.saida))};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
-    const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || !!f.confianca !== body.confianca || JSON.stringify(f.horarios_dia || {}) !== JSON.stringify(body.horarios_dia || {}) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
+    const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || !!f.confianca !== body.confianca || !!f.prestador !== body.prestador || !!f.so_fds !== body.so_fds || JSON.stringify(f.horarios_dia || {}) !== JSON.stringify(body.horarios_dia || {}) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join()
       || [...(f.folga_pref || [])].sort().join() !== [...body.folga_pref].sort().join() || (f.dias_semana || 5) !== body.dias_semana
       || (f.regime || '5x2') !== regime || (ciclo && String(f.plantao_inicio || '').slice(0, 10) !== body.plantao_inicio);
     if (mudou && atual.publicada && !await avisoArt468()) return;

@@ -259,10 +259,12 @@
   const ehCiclo = r => !!CICLOS[r];
   function gerarEscala({ funcionarios, abertos, minimo, semanas = 4, ausencias, grupos = [], domingoSemanas = 3, feriadosFechados = [], feriadosAbertos = [], anteriores, inicio, aPartirDe, semRodizio, folgasSeparadas }) {
     const n = funcionarios.length;
-    const plantao = funcionarios.map(f => ehCiclo(f.regime) ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : null);
+    // só fim de semana e feriado (soFds): trabalha sábado, domingo e feriado em que a unidade abre; como o plantão, fica fora do rodízio
+    const sf = funcionarios.map(f => !ehCiclo(f.regime) && !!f.soFds);
+    const plantao = funcionarios.map((f, i) => ehCiclo(f.regime) ? (/^\d{4}-\d{2}-\d{2}$/.test(f.plantao || '') && inicio ? diasEntreIso(f.plantao, inicio) : 0) : sf[i] ? 0 : null);
     const e12 = f => plantao[f] !== null;
     const cic = funcionarios.map(f => CICLOS[f.regime] || null);
-    const deServico = (f, s, d) => (((plantao[f] + s * 7 + d) % cic[f].ciclo) + cic[f].ciclo) % cic[f].ciclo < cic[f].trab;
+    const deServico = (f, s, d) => sf[f] ? (d >= 5 || abertoFer.has(s * 7 + d)) : (((plantao[f] + s * 7 + d) % cic[f].ciclo) + cic[f].ciclo) % cic[f].ciclo < cic[f].trab;
     const semAbs = inicio ? Math.floor(diasEntreIso('2024-01-01', inicio) / 7) : 0;
     // fora: dias em que o setor da pessoa não abre (ex.: laboratório de segunda a sábado). Ela folga ali, e isso conta como folga.
     const foraDe = f => (funcionarios[f].fora || []).filter(d => d >= 0 && d < 7 && abertos[d]);
@@ -276,7 +278,7 @@
     const pre = aPartirDe && inicio ? Math.max(0, diasEntreIso(inicio, aPartirDe)) : 0;
     const seisPorUm = s => (s + 1) * 7 <= pre;
     const fechadoFer = new Set(feriadosFechados), abertoFer = new Set(feriadosAbertos);
-    const folgasDe = f => e12(f) ? 0 : Math.max(funcionarios[f].confianca ? 1 : 2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
+    const folgasDe = f => e12(f) ? 0 : Math.max(funcionarios[f].confianca || funcionarios[f].prestador ? 1 : 2, Math.min(7, 7 - (Math.round(+funcionarios[f].dias) || 5))); // escala[s][f] = array 7 de 'T' | 'F'
     const dsDe = f => domingoSemanasPessoa(funcionarios[f], domingoSemanas);
     // rodízio do domingo: continua de onde a escala anterior parou; sem histórico (ou com todos iguais), escalona
     const hist = funcionarios.map((_, i) => Number.isInteger(anteriores?.[i]?.domingos) ? Math.max(0, anteriores[i].domingos) : null);
@@ -302,7 +304,7 @@
       }
       // feriado com a unidade aberta: quem está marcado "não trabalha nos feriados" folga nele (fora as folgas da semana)
       for (let d = 0; d < 7; d++) if (abertos[d] && abertoFer.has(s * 7 + d))
-        for (let f = 0; f < n; f++) if (funcionarios[f].semFeriado && semana[f][d] === 'T') folgaEm(f, d);
+        for (let f = 0; f < n; f++) if (funcionarios[f].semFeriado && !sf[f] && semana[f][d] === 'T') folgaEm(f, d);
 
       // dias fechados: todos folgam (conta como folga)
       const fechados = [];
@@ -421,7 +423,7 @@
 
     const total = minimo.reduce((a, m, d) => a + (abertos[d] ? m : 0), 0);
     const necessarios = Math.ceil(total / 5);
-    const capacidade = funcionarios.reduce((a, _, f) => a + (e12(f) ? 7 * cic[f].trab / cic[f].ciclo : 7 - folgasDe(f)), 0);
+    const capacidade = funcionarios.reduce((a, _, f) => a + (sf[f] ? 2 : e12(f) ? 7 * cic[f].trab / cic[f].ciclo : 7 - folgasDe(f)), 0);
     if (n < necessarios || capacidade < total) alertas.unshift(`Equipe pequena: para essa cobertura você precisa de pelo menos ${necessarios} pessoas trabalhando 5x2.`);
     return { escala, alertas, necessarios, ajustes };
   }
@@ -472,7 +474,7 @@
       : { ok: true, titulo: 'Todos os dias cobertos', texto: 'Nenhum dia fica com menos gente que o mínimo.' });
     // 3. duas folgas por semana
     const semDuas = [];
-    e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length, seis = somaDias(e.inicio, s * 7 + 6) < INICIO_5X2 || opts.modelo === '6x1' || !!e.funcionarios[i]?.confianca; if (livres < (seis ? 1 : 2) && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
+    e.dados.forEach((sem, s) => sem.forEach((f, i) => { const livres = f.filter((c, d) => c === 'F' && !(e.abertos[d] && ferF(s * 7 + d))).length, fora = f.filter(c => COD_NOME[c]).length, seis = somaDias(e.inicio, s * 7 + 6) < INICIO_5X2 || opts.modelo === '6x1' || !!e.funcionarios[i]?.confianca || !!e.funcionarios[i]?.prestador; if (livres < (seis ? 1 : 2) && fora < 5) semDuas.push(`${e.funcionarios[i]?.nome} (semana ${s + 1})`); }));
     // unidade em 6x1 por escolha do cliente: 1 folga por semana, mas a partir de 16/12/2026 a lei pede 2
     if (opts.modelo === '6x1' && somaDias(e.inicio, (e.dados.length || 1) * 7 - 1) >= INICIO_5X2)
       itens.push({ ok: false, lei: true, titulo: 'Escala 6x1', texto: 'Esta unidade está em 6x1 (1 folga por semana). Desde 16/12/2026 a lei pede 2 folgas por semana (EC 141/2026). Para mudar: Menu → Configurações → Funcionamento.' });
@@ -486,7 +488,8 @@
         return { nome: f.nome, max, ds: domingoSemanasPessoa(f, ds), mulher: f.sexo === 'F' }; });
       // jornada em ciclo (12x36, 6x2, 4x2...) fica fora do rodízio do domingo: o ciclo e a convenção cuidam do descanso
       const ciclo = seguidos.filter((x, i) => ehCiclo(e.funcionarios[i].regime) && x.max >= x.ds);
-      seguidos.splice(0, seguidos.length, ...seguidos.filter((x, i) => !ehCiclo(e.funcionarios[i].regime)));
+      // prestador de serviço (não é CLT) e quem trabalha só fim de semana e feriado também ficam fora
+      seguidos.splice(0, seguidos.length, ...seguidos.filter((x, i) => !ehCiclo(e.funcionarios[i].regime) && !e.funcionarios[i].prestador && !e.funcionarios[i].soFds));
       if (ciclo.length && e.funcionarios.some(f => ehCiclo(f.regime) && !ehPlantao(f.regime))) itens.push({ ok: null, titulo: 'Domingo de quem faz ciclo', texto: `${ciclo.map(x => x.nome).join(', ')} ${ciclo.length === 1 ? 'pega' : 'pegam'} ${ds} ou mais domingos seguidos pelo ciclo. Confira na convenção coletiva como fica o domingo de folga dessa jornada.` });
       const ruimM = seguidos.filter(x => x.mulher && x.ds < ds && x.max >= x.ds), ruim = seguidos.filter(x => !ruimM.includes(x) && x.max >= x.ds);
       const regra = ds === 3 ? 'No comércio, a folga no domingo deve cair pelo menos 1 vez a cada 3 semanas (Lei 10.101).' : `Nesta atividade, a folga deve cair no domingo pelo menos 1 vez a cada ${ds} semanas (Portaria MTE 2.041/2026).`;
@@ -509,7 +512,7 @@
     // 5. horas por semana (EC 141/2026). Cada setor pode ter as próprias horas (opts.horasPessoa); vale a maior jornada de quem é 5x2
     const horasDe = i => +opts.horasPessoa?.[i] || horasDia;
     // cargo de confiança (CLT, art. 62, II) fica fora da conta de horas
-    const idx5 = e.funcionarios.map((_, i) => i).filter(i => !ehCiclo(e.funcionarios[i].regime) && !e.funcionarios[i].confianca);
+    const idx5 = e.funcionarios.map((_, i) => i).filter(i => !ehCiclo(e.funcionarios[i].regime) && !e.funcionarios[i].confianca && !e.funcionarios[i].prestador && !e.funcionarios[i].soFds);
     const hDia = idx5.length ? Math.max(...idx5.map(horasDe)) : horasDia;
     const ondeH = idx5.length && new Set(idx5.map(horasDe)).size > 1 ? opts.setorPessoa?.[idx5.find(i => horasDe(i) === hDia)] : null;
     const emH = ondeH ? ` (${ondeH})` : '';
@@ -559,7 +562,7 @@
     const out = [], visto = new Set(), n = e.funcionarios.length;
     const LONGO = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
     const dm = d => `${d.slice(8)}/${d.slice(5, 7)}`, pl = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
-    const diasDe = i => Math.max(1, Math.min(e.funcionarios[i]?.confianca ? 6 : 5, Math.round(+e.funcionarios[i]?.dias) || 5));
+    const diasDe = i => e.funcionarios[i]?.soFds ? 2 : Math.max(1, Math.min(e.funcionarios[i]?.confianca || e.funcionarios[i]?.prestador ? 6 : 5, Math.round(+e.funcionarios[i]?.dias) || 5));
     const add = (chave, item) => { if (!visto.has(chave)) { visto.add(chave); out.push(item); } };
     const comFolgas = ids => ids.every(i => diasDe(i) === 5) ? '2 folgas cada' : 'as folgas de cada um';
     // a conta da semana: dias de trabalho que a equipe tem x dias de trabalho que o mínimo pede
