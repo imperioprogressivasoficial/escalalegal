@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Public+Sans:wght@500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Molde dos Reels 1080x1920. Cada vídeo é um roteiro de roteiros.js: um tema e uma lista de cenas.
+   O tempo não roda sozinho: render.js chama desenha(t) a cada quadro. */
+:root{--azul:#1351b4;--verde:#168821;--verde-vivo:#23b53a;--amarelo:#ffcd07;--tinta:#0c1b33;--vermelho:#e5484d;
+  --tx:#fff;--sub:#c9d8f0;--ac:#ffcd07;--marca:#ffcd07;--card:#fff;--cardtx:#0c1b33;--linha:rgba(255,255,255,.14)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden}
+body{font-family:"Public Sans",Arial,sans-serif;color:var(--tx);background:#061533;position:relative}
+#fundo,#palcos,#topo{position:absolute;inset:0}
+#fundo{overflow:hidden}
+.camada{position:absolute;inset:-200px}
+.cena{position:absolute;inset:0;visibility:hidden;display:flex;flex-direction:column;justify-content:center;padding:300px 72px 400px}
+.cena.alto{justify-content:flex-start;padding-top:330px}
+.cena.baixo{justify-content:flex-end}
+.c{text-align:center;align-items:center}
+.ttl{font:900 120px/1.0 "Archivo";font-stretch:82%;letter-spacing:-.035em;word-spacing:.14em}
+.ttl2{font:900 84px/1.06 "Archivo";font-stretch:84%;letter-spacing:-.03em;word-spacing:.12em}
+.sub{font:600 50px/1.3 "Public Sans";color:var(--sub)}
+.sub b{color:var(--tx)}
+em.hl{font-style:normal;color:var(--ac)}
+mark{background:linear-gradient(transparent 58%,var(--marca) 58%) no-repeat;background-size:var(--mk,100%) 100%;color:inherit;padding:0 .06em}
+.kick{display:inline-block;align-self:flex-start;font:800 36px "Public Sans";padding:14px 30px;border-radius:99px;background:var(--ac);color:var(--tinta);margin-bottom:38px}
+.c .kick{align-self:center}
+.esp{height:40px}
+.w{display:inline-block;white-space:pre}
+
+/* marca no topo */
+#topo .marca{position:absolute;top:150px;left:84px;display:flex;align-items:center;gap:16px;font:800 36px "Archivo";font-stretch:86%;letter-spacing:-.01em;color:var(--tx)}
+#topo .marca img{width:54px;height:54px;border-radius:14px}
+#topo .marca span{color:var(--marca2,#7be08a)}
+#barra{position:absolute;left:84px;right:84px;top:230px;height:6px;border-radius:3px;background:var(--linha);overflow:hidden}
+#barra i{display:block;height:100%;width:0;background:var(--ac)}
+
+/* temas */
+body.noite{background:#061533}
+.noite .camada{background:radial-gradient(900px 900px at 90% 10%,rgba(38,112,232,.55),transparent 60%),radial-gradient(800px 800px at 0% 95%,rgba(35,181,58,.3),transparent 60%),linear-gradient(170deg,#061533 0%,#0a2557 55%,#0f3f8f 100%)}
+.noite .grade{position:absolute;inset:-200px;background-image:linear-gradient(rgba(255,255,255,.045) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.045) 2px,transparent 2px);background-size:90px 90px}
+
+body.papel{--tx:#0c1b33;--sub:#44546f;--ac:#1351b4;--marca:#ffe066;--linha:rgba(12,27,51,.1);--marca2:#168821;background:#f4f7fc}
+.papel .camada{background:radial-gradient(800px 600px at 100% 0%,rgba(19,81,180,.12),transparent 60%),#f4f7fc}
+.papel .grade{position:absolute;inset:-200px;background-image:radial-gradient(rgba(19,81,180,.18) 3px,transparent 3.5px);background-size:60px 60px}
+
+body.amarelo{--tx:#0c1b33;--sub:#3d3200;--ac:#1351b4;--marca:#fff;--linha:rgba(0,0,0,.12);--card:#0c1b33;--cardtx:#fff;--marca2:#1351b4;background:#ffcd07}
+.amarelo .camada{background:radial-gradient(900px 900px at 0% 0%,#ffe066,transparent 60%),#ffcd07}
+.amarelo .grade{position:absolute;inset:-200px;font:900 520px/0.8 "Archivo";font-stretch:75%;color:rgba(0,0,0,.05);white-space:nowrap;letter-spacing:-.05em}
+
+body.azul{--ac:#ffcd07;--sub:#d6e4ff;background:#1351b4}
+.azul .camada{background:linear-gradient(160deg,#1a5fcc,#1351b4 50%,#0d3d8c)}
+.azul .grade{position:absolute;inset:-400px;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.05) 0 60px,transparent 60px 120px)}
+
+body.verde{--ac:#ffcd07;--sub:#d8f5dc;--marca2:#ffcd07;background:#0f6b1a}
+.verde .camada{background:radial-gradient(900px 900px at 100% 0%,#23b53a,transparent 65%),linear-gradient(170deg,#0f6b1a,#0a4d13)}
+.verde .grade{position:absolute;inset:-200px;background-image:radial-gradient(rgba(255,255,255,.1) 3px,transparent 3.5px);background-size:70px 70px}
+
+body.foto{--sub:#e6edf7;background:#000}
+.foto .ft{position:absolute;inset:0;background-size:cover;background-position:center}
+.foto .veu{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,14,34,.55) 0%,rgba(4,14,34,.25) 30%,rgba(4,14,34,.55) 55%,rgba(4,14,34,.92) 80%)}
+
+body.caderno{--tx:#1d2a4a;--sub:#3b4a6b;--ac:#d03a2f;--marca:#ffe066;--linha:rgba(29,42,74,.12);--marca2:#168821;background:#fffdf4}
+.caderno .camada{background:#fffdf4}
+.caderno .grade{position:absolute;inset:-200px;background:linear-gradient(90deg,transparent 260px,rgba(208,58,47,.45) 260px 263px,transparent 263px),repeating-linear-gradient(180deg,transparent 0 76px,rgba(19,81,180,.18) 76px 78px)}
+.caderno .ttl,.caderno .ttl2{font-family:"Caveat",cursive;font-weight:700;font-stretch:100%;letter-spacing:0}
+.caderno .ttl{font-size:150px;line-height:.95}
+.caderno .sub{font-family:"Caveat",cursive;font-size:66px;font-weight:600;line-height:1.15}
+
+body.plantao{--tx:#0c1b33;--sub:#334;--ac:#d81e1e;--marca:#ffe066;--linha:rgba(0,0,0,.1);--marca2:#d81e1e;background:#fff}
+.plantao .camada{background:linear-gradient(180deg,#fff 0%,#eef2f8 100%)}
+.plantao .grade{position:absolute;left:200px;right:200px;bottom:200px;height:110px;background:#d81e1e}
+.tarja{position:absolute;left:0;right:0;top:250px;display:flex;align-items:stretch;height:96px;font:900 46px/96px "Archivo";font-stretch:85%}
+.tarja b{background:#d81e1e;color:#fff;padding:0 40px 0 84px}
+.tarja span{flex:1;background:#0c1b33;color:#fff;padding:0 30px;font:700 36px/96px "Public Sans"}
+.letreiro{position:absolute;left:0;right:0;bottom:300px;height:84px;background:#0c1b33;color:#fff;overflow:hidden;font:800 38px/84px "Public Sans";white-space:nowrap}
+.letreiro i{font-style:normal;display:inline-block;padding-left:40px}
+.plantao .cena{padding-top:400px}
+
+body.zap{--tx:#111b21;--sub:#3b4a54;--ac:#168821;--linha:rgba(0,0,0,.1);--marca2:#168821;background:#efeae2}
+.zap .camada{background:#efeae2}
+.zap .grade{position:absolute;inset:-200px;background-image:radial-gradient(rgba(0,0,0,.06) 2px,transparent 2.5px),radial-gradient(rgba(0,0,0,.04) 2px,transparent 2.5px);background-size:48px 48px,48px 48px;background-position:0 0,24px 24px}
+
+/* cartões e peças */
+.card{background:var(--card);color:var(--cardtx);border-radius:40px;padding:44px 50px;box-shadow:0 40px 80px -36px rgba(0,0,0,.55)}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;width:100%}
+.dia{aspect-ratio:.78;border-radius:28px;display:grid;place-items:center;align-content:center;gap:4px;font:900 64px "Archivo";background:#e8f0fb;color:var(--azul);box-shadow:0 24px 40px -24px rgba(0,0,0,.6)}
+.dia small{font:800 22px "Public Sans";letter-spacing:.04em}
+.dia.f{background:var(--amarelo);color:#4a3a00}
+.dia.x{background:var(--vermelho);color:#fff}
+.papel .dia,.plantao .dia,.caderno .dia,.zap .dia{background:#fff;border:3px solid #dbe5f3}
+.amarelo .dia{background:#fff}
+.amarelo .dia.f{background:#0c1b33;color:#ffcd07}
+
+.big{font:900 330px/.9 "Archivo";font-stretch:78%;letter-spacing:-.05em}
+.big small{font-size:140px;letter-spacing:-.03em}
+.riscado{position:relative;display:inline-block;opacity:.55}
+.risco{position:absolute;left:-4%;right:-4%;top:46%;height:26px;border-radius:13px;background:var(--vermelho);transform-origin:left}
+
+.lista{display:flex;flex-direction:column;gap:26px;width:100%}
+.it{display:flex;align-items:center;gap:32px;font:700 58px/1.18 "Public Sans";background:var(--itbg,rgba(255,255,255,.1));border:2px solid var(--linha);border-radius:34px;padding:34px 38px;text-align:left}
+.papel .it,.plantao .it,.zap .it{--itbg:#fff;box-shadow:0 18px 40px -28px rgba(12,27,51,.4)}
+.amarelo .it{--itbg:rgba(255,255,255,.55)}
+.caderno .it{--itbg:transparent;border:none;padding:6px 0;font:700 64px/1.1 "Caveat"}
+.mk{flex:none;width:86px;height:86px;border-radius:50%;display:grid;place-items:center;font:900 40px "Archivo";color:#fff;background:var(--verde-vivo)}
+.mk.x{background:var(--vermelho)}
+.mk.n{background:var(--ac);color:var(--tinta)}
+.papel .mk.n,.plantao .mk.n,.amarelo .mk.n{color:#fff}
+.mk svg{width:50px;height:50px}
+
+.vs{display:flex;flex-direction:column;gap:30px;width:100%}
+.lado{border-radius:40px;padding:38px 44px;text-align:left}
+.lado h3{font:900 72px "Archivo";font-stretch:85%;margin-bottom:18px;display:flex;align-items:center;gap:18px}
+.lado p{font:700 52px/1.25 "Public Sans";display:flex;gap:16px;align-items:flex-start;margin-top:10px}
+.lado.ruim{background:#fde8e8;color:#5b1214;border:3px solid #f3b4b4}
+.lado.bom{background:#e3f6e6;color:#0b3d12;border:3px solid #a8e0b0}
+.lado.ruim h3{color:#c22b30}.lado.bom h3{color:#168821}
+
+.chat{width:100%;display:flex;flex-direction:column;gap:22px}
+.chathd{display:flex;align-items:center;gap:22px;background:#075e54;color:#fff;border-radius:34px;padding:26px 34px;font:800 44px "Public Sans";margin-bottom:18px}
+.chathd i{width:78px;height:78px;border-radius:50%;background:#dfe5e7 center/70% no-repeat;flex:none}
+.chathd small{display:block;font:600 28px "Public Sans";opacity:.8}
+.bal{max-width:88%;font:600 58px/1.26 "Public Sans";padding:24px 32px;border-radius:30px;box-shadow:0 6px 0 -2px rgba(0,0,0,.08);text-align:left;color:#111b21}
+.bal.eu{align-self:flex-end;background:#d9fdd3;border-top-right-radius:6px}
+.bal.ele{align-self:flex-start;background:#fff;border-top-left-radius:6px}
+.bal.dig{font:900 46px/1 "Archivo";letter-spacing:.2em;color:#8696a0;padding:22px 30px}
+.noite .bal,.azul .bal,.verde .bal,.foto .bal{box-shadow:0 20px 40px -20px rgba(0,0,0,.6)}
+
+.fone{position:relative;width:560px;border-radius:70px;padding:18px;background:#111;box-shadow:0 50px 90px -40px rgba(0,0,0,.8),0 0 0 3px #333 inset}
+.fone .tela{border-radius:54px;overflow:hidden;height:900px;background:#fff}
+.fone .tela img{width:100%;display:block}
+.fone-img{height:1080px}
+
+.icones{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;width:100%}
+.ico{display:flex;flex-direction:column;align-items:center;gap:18px;font:800 42px "Public Sans"}
+.ico i{width:210px;height:210px;border-radius:46px;background:#fff;display:grid;place-items:center;box-shadow:0 30px 50px -30px rgba(0,0,0,.6)}
+.ico img{width:120px;height:120px}
+
+.cal{width:100%;background:var(--card);color:var(--cardtx);border-radius:40px;padding:36px 34px;box-shadow:0 40px 80px -36px rgba(0,0,0,.55)}
+.cal h4{font:900 66px "Archivo";font-stretch:85%;margin-bottom:22px;text-align:center}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.calg b{font:800 26px "Public Sans";text-align:center;opacity:.55}
+.calg span{aspect-ratio:1;border-radius:18px;display:grid;place-items:center;font:800 42px "Public Sans";background:rgba(19,81,180,.07)}
+.amarelo .calg span{background:rgba(255,255,255,.08)}
+.calg span.v{background:none}
+.calg span.lei{background:#1351b4;color:#fff}
+.calg span.fer{background:#e5484d;color:#fff}
+.calg span.f{background:#ffcd07;color:#4a3a00}
+.calg span.ok{background:#23b53a;color:#fff}
+.leg{display:flex;gap:30px;justify-content:center;flex-wrap:wrap;margin-top:28px;font:700 36px "Public Sans"}
+.leg i{display:inline-block;width:30px;height:30px;border-radius:9px;vertical-align:-6px;margin-right:10px}
+
+.tab{width:100%;background:var(--card);color:var(--cardtx);border-radius:36px;padding:30px 26px;box-shadow:0 40px 80px -36px rgba(0,0,0,.55)}
+.tr{display:grid;grid-template-columns:190px repeat(7,1fr);gap:9px;align-items:center;margin-bottom:10px}
+.tr b{font:800 38px "Public Sans";text-align:left;white-space:nowrap;overflow:hidden}
+.tr i{height:92px;border-radius:16px;display:grid;place-items:center;font:900 36px "Archivo";font-style:normal;background:#dbe7fb;color:#1351b4}
+.tr i.f{background:#ffcd07;color:#4a3a00}
+.tr i.v{background:#f3f4f6;color:#c22b30;outline:3px dashed #e5484d;outline-offset:-3px}
+.tr.cab i{background:none;height:auto;font:800 30px "Public Sans";color:inherit;opacity:.6}
+.tr.cab i.furo{color:#e5484d;opacity:1}
+
+.sheet{width:100%;background:#fff;color:#222;border-radius:12px;overflow:hidden;font:600 30px "Public Sans";box-shadow:0 40px 80px -36px rgba(0,0,0,.6);position:relative}
+.sheet .sr{display:grid;grid-template-columns:70px 210px repeat(7,1fr)}
+.sheet .sr>*{border:1px solid #d6d6d6;height:66px;display:grid;place-items:center;white-space:nowrap;overflow:hidden}
+.sheet .sr.h>*{background:#eef0f3;font-weight:800;color:#555}
+.sheet .sr>:first-child{background:#eef0f3;color:#888}
+.sheet .q{color:#c22b30;font-weight:900}
+.rabisco{position:absolute;inset:0;pointer-events:none}
+.rabisco path{fill:none;stroke:#e5484d;stroke-width:9;stroke-linecap:round}
+
+.carimbo{display:inline-block;font:900 130px/1 "Archivo";font-stretch:80%;padding:20px 50px;border:12px solid currentColor;border-radius:30px;transform:rotate(-8deg)}
+.carimbo.sim{color:#23b53a}.carimbo.nao{color:#e5484d}.carimbo.meio{color:#e0a800}
+.rod{width:100%;background:var(--card);color:var(--cardtx);border-radius:36px;padding:30px 30px;box-shadow:0 40px 80px -36px rgba(0,0,0,.55)}
+.rod .tr{grid-template-columns:200px repeat(var(--n),1fr)}
+.papel .carimbo.sim,.plantao .carimbo.sim{color:#168821}
+
+.passos{display:flex;flex-direction:column;gap:0;width:100%;position:relative}
+.ps{display:flex;gap:34px;align-items:center;text-align:left;padding:22px 0}
+.ps .mk{width:110px;height:110px;font-size:58px}
+.ps p{font:700 60px/1.18 "Public Sans"}
+.ps p small{display:block;font:600 34px/1.3 "Public Sans";color:var(--sub);margin-top:6px}
+
+.linha-t{display:flex;flex-direction:column;width:100%;gap:0}
+.lt{display:grid;grid-template-columns:330px 1fr;gap:30px;align-items:center;text-align:left;padding:28px 0;border-bottom:2px solid var(--linha)}
+.lt b{font:900 68px "Archivo";font-stretch:82%;color:var(--ac)}
+.lt p{font:700 50px/1.22 "Public Sans"}
+
+.preco{background:var(--card);color:var(--cardtx);border-radius:48px;padding:60px 50px;text-align:center;box-shadow:0 50px 90px -40px rgba(0,0,0,.6);width:100%}
+.preco small{display:block;font:800 40px "Public Sans";opacity:.7}
+.preco strong{display:block;font:900 250px/1 "Archivo";font-stretch:78%;letter-spacing:-.04em;color:var(--azul);margin:16px 0}
+.amarelo .preco strong{color:#ffcd07}
+.preco strong sup{font-size:.4em;vertical-align:.95em;margin-right:8px}
+.preco p{font:700 44px/1.3 "Public Sans"}
+
+.mascote{width:300px;height:300px}
+.cta .url{font:900 92px "Archivo";font-stretch:82%;letter-spacing:-.02em;margin-top:24px}
+.cta .bio{display:inline-flex;align-items:center;gap:18px;margin-top:40px;font:800 46px "Public Sans";padding:24px 46px;border-radius:99px;background:var(--ac);color:var(--tinta)}
+.papel .cta .bio,.plantao .cta .bio,.amarelo .cta .bio,.zap .cta .bio{color:#fff}
+.caderno .cta .bio{color:#fff;font-family:"Public Sans"}
+.cta .logo{width:170px;height:170px;border-radius:44px;margin-bottom:40px;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.gp{height:110px;margin-top:40px}
+</style></head>
+<body>
+<div id="fundo"></div>
+<div id="palcos"></div>
+<div id="topo"><div class="marca"><img src="assets/logo-escuro-icone.webp"><div>SuaEscala<span>5x2</span></div></div></div>
+<script src="roteiros.js"></script>
+<script>
+const R = ROTEIROS[+(new URLSearchParams(location.search).get('v') || 1) - 1];
+const T = R.tema || 'noite';
+document.body.className = T;
+if (['papel', 'amarelo', 'caderno', 'plantao', 'zap'].includes(T)) document.querySelector('#topo img').src = 'assets/logo-claro-icone.webp';
+
+// ---------- texto com marcação: *destaque*, [marca-texto], palavra por palavra ----------
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function marca(s) { return esc(s).replace(/\*([^*]+)\*/g, '<em class="hl">$1</em>').replace(/\[([^\]]+)\]/g, '<mark data-a="mk" data-t="@">$1</mark>').replace(/\n/g, '<br>'); }
+// palavras entram uma a uma a partir de t0 (ms), passo em ms
+function kin(s, t0 = 0, passo = 110, anim = 'sobe') {
+  let em = false, mk = false, i = 0;
+  return String(s).split(/(\n| )/).map(w => {
+    if (w === ' ') return ' ';
+    if (w === '\n') return '<br>';
+    if (!w) return '';
+    let a = w; const abreE = a.startsWith('*'), abreM = a.startsWith('[');
+    if (abreE) { em = true; a = a.slice(1); } if (abreM) { mk = true; a = a.slice(1); }
+    const fechaE = a.endsWith('*') || a.match(/\*[.,!?:;)]*$/), fechaM = a.match(/\][.,!?:;)*]*$/);
+    a = a.replace(/[*\]]/g, '');
+    const cls = (em ? ' hl' : '');
+    const t = anim === 'none' ? 0 : t0 + passo * i++;
+    let h = `<span class="w${cls}" data-a="${anim}" data-t="${t}">${esc(a)}</span>`;
+    if (em) h = h.replace('class="w hl"', 'class="w" style="color:var(--ac)"');
+    if (mk) h = `<mark data-a="mk" data-t="${t + 250}">${h}</mark>`;
+    if (fechaE) em = false; if (fechaM) mk = false;
+    return h;
+  }).join('');
+}
+const tam = (s, base) => { base *= (T === 'caderno' ? 1.45 : 1.2); const n = String(s).replace(/[*\[\]]/g, '').length; return n < 14 ? base * 1.25 : n < 24 ? base * 1.08 : n < 36 ? base : n < 52 ? base * .86 : n < 72 ? base * .74 : base * .64; };
+const OK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const XX = '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>';
+const DIAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], DIAS3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+
+// ---------- cenas ----------
+const C = {
+  gancho(c, cena) { // capa: o título já está na tela no quadro 0
+    cena.classList.add(c.lado === 'e' ? 'x' : 'c');
+    const f = tam(c.t, 118);
+    return `${c.tag ? `<div class="kick" data-a="none">${esc(c.tag)}</div>` : ''}
+      <div class="ttl" style="font-size:${f}px">${kin(c.t, 0, 0, 'none')}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="500">${marca(c.s)}</div>` : ''}
+      ${c.mascote ? `<div class="esp"></div><img class="mascote" src="assets/mascote.svg" data-a="pop" data-t="700">` : ''}`;
+  },
+  frase(c, cena) {
+    cena.classList.add(c.lado === 'e' ? 'x' : 'c');
+    const f = tam(c.t, c.g ? 112 : 92);
+    return `${c.tag ? `<div class="kick" data-a="pop" data-t="0">${esc(c.tag)}</div>` : ''}
+      <div class="${c.g ? 'ttl' : 'ttl2'}" style="font-size:${f}px">${kin(c.t, 100, c.passo || 120)}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="${300 + 120 * c.t.split(' ').length}">${marca(c.s)}</div>` : ''}`;
+  },
+  num(c, cena) {
+    cena.classList.add('c');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 80)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}
+      ${c.de ? `<div class="big riscado" data-a="sobe" data-t="300">${c.de}<div class="risco" data-a="risca" data-t="1000"></div></div>` : ''}
+      <div class="big" style="color:var(--ac)" data-a="pop" data-t="${c.de ? 1500 : 300}">${c.para}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="${c.de ? 2000 : 800}">${marca(c.s)}</div>` : ''}`;
+  },
+  semana(c, cena) {
+    cena.classList.add('c');
+    const folgas = c.folgas || [5, 6], x = c.x || [];
+    const tiles = DIAS.map((d, i) => {
+      const f = folgas.indexOf(i), xx = x.indexOf(i);
+      const anim = f >= 0 ? `data-a="vira" data-cls="f" data-t="${1100 + f * 500}"` : xx >= 0 ? `data-a="vira" data-cls="x" data-t="${1100 + xx * 450}"` : `data-a="sobe" data-t="${200 + i * 70}"`;
+      return `<div class="dia" ${anim}>${d}<small>${f >= 0 ? 'FOLGA' : xx >= 0 ? 'VAZIO' : 'TRAB.'}</small></div>`;
+    }).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 84)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div><div class="esp"></div>` : ''}
+      <div class="dias">${tiles}</div>
+      ${c.s ? `<div class="esp"></div><div class="esp"></div><div class="sub" data-a="sobe" data-t="${1300 + folgas.length * 500}">${marca(c.s)}</div>` : ''}`;
+  },
+  lista(c, cena) {
+    cena.classList.add('x');
+    const p = c.passo || 650;
+    const it = c.itens.map((s, i) => `<div class="it" data-a="esq" data-t="${600 + i * p}"><span class="mk ${c.m === 'x' ? 'x' : c.m === 'n' ? 'n' : ''}">${c.m === 'x' ? XX : c.m === 'n' ? i + 1 : OK}</span><span>${marca(s)}</span></div>`).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 82)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}<div class="lista">${it}</div>`;
+  },
+  vs(c, cena) {
+    cena.classList.add('x');
+    const lado = (cls, h, its, t0) => `<div class="lado ${cls}" data-a="${cls === 'ruim' ? 'esq' : 'dir'}" data-t="${t0}"><h3><span class="mk ${cls === 'ruim' ? 'x' : ''}" style="width:60px;height:60px">${cls === 'ruim' ? XX : OK}</span>${esc(h)}</h3>${its.map((s, i) => `<p data-a="sobe" data-t="${t0 + 400 + i * 450}">${marca(s)}</p>`).join('')}</div>`;
+    const ta = 300, tb = 700 + c.ai.length * 450;
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 78)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}<div class="vs">${lado('ruim', c.a, c.ai, ta)}${lado('bom', c.b, c.bi, tb)}</div>`;
+  },
+  chat(c, cena) {
+    cena.classList.add('x');
+    let t = 300;
+    const msgs = c.msgs.map(([q, s]) => {
+      let h = '';
+      if (q === 'ele' && c.digita !== false) { h += `<div class="bal ele dig" data-a="pisca" data-t="${t}" data-ate="${t + 700}">• • •</div>`; t += 700; }
+      h += `<div class="bal ${q}" data-a="bolha" data-t="${t}">${marca(s)}</div>`;
+      t += Math.max(900, s.length * 28);
+      return h;
+    }).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 76)}px;margin-bottom:34px">${kin(c.t, 0, 80, 'none')}</div>` : ''}
+      <div class="chat"><div class="chathd" data-a="none"><i style="background-image:url(assets/mascote.svg)"></i><div>${esc(c.nome || 'Sua Escala 5x2')}<small>online</small></div></div>${msgs}</div>`;
+  },
+  cel(c, cena) {
+    cena.classList.add('c');
+    const moldura = c.img.startsWith('iphone');
+    const fone = moldura ? `<img class="fone-img" src="assets/${c.img}" data-a="cel" data-t="200" style="height:${c.t ? 980 : 1140}px">`
+      : `<div class="fone" data-a="cel" data-t="200" style="width:${c.t ? 500 : 560}px"><div class="tela" style="height:${c.t ? 860 : 960}px"><img src="assets/${c.img}" data-a="rola" data-t="900" data-dur="${(c.d || 4000) - 1200}" data-px="${c.rola || 0}"></div></div>`;
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 72)}px;margin-bottom:40px">${kin(c.t, 0, 90)}</div>` : ''}${fone}`;
+  },
+  icones(c, cena) {
+    cena.classList.add('c');
+    const L = [['whatsapp', 'WhatsApp'], ['pdf', 'PDF'], ['excel', 'Excel'], ['sheets', 'Planilhas'], ['jpg', 'Imagem'], ['link', 'Link'], ['imprimir', 'Imprimir'], ['texto', 'Texto']].slice(0, c.n || 6);
+    return `<div class="ttl2" style="font-size:${tam(c.t, 82)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div><div class="esp"></div>
+      <div class="icones">${L.map(([f, n], i) => `<div class="ico" data-a="pop" data-t="${600 + i * 220}"><i><img src="assets/${f}.svg"></i>${n}</div>`).join('')}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="${800 + L.length * 220}">${marca(c.s)}</div>` : ''}`;
+  },
+  cal(c, cena) {
+    cena.classList.add('c');
+    const m = c.marca || {};
+    let cel = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(d => `<b>${d}</b>`).join('');
+    for (let i = 0; i < c.ini; i++) cel += '<span class="v"></span>';
+    let k = 0;
+    for (let d = 1; d <= c.dias; d++) cel += m[d] ? `<span data-a="vira" data-cls="${m[d]}" data-t="${900 + (k++) * 260}">${d}</span>` : `<span>${d}</span>`;
+    const leg = (c.leg || []).map(([cls, n]) => `<span><i class="" style="background:${{ lei: '#1351b4', fer: '#e5484d', f: '#ffcd07', ok: '#23b53a' }[cls]}"></i>${esc(n)}</span>`).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 80)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}
+      <div class="cal" data-a="sobe" data-t="300"><h4>${esc(c.mes)}</h4><div class="calg">${cel}</div>${leg ? `<div class="leg">${leg}</div>` : ''}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="${1300 + k * 260}">${marca(c.s)}</div>` : ''}`;
+  },
+  tabela(c, cena) {
+    cena.classList.add('c');
+    const furo = c.furo || [];
+    const cab = `<div class="tr cab"><b></b>${DIAS3.map((d, i) => `<i class="${furo.includes(i) ? 'furo' : ''}">${d}</i>`).join('')}</div>`;
+    const linhas = c.linhas.map(([n, s], r) => `<div class="tr" data-a="esq" data-t="${300 + r * 180}"><b>${esc(n)}</b>${[...s].map((ch, i) => ch === 'F' ? `<i class="f" data-a="vira" data-cls="f" data-t="${900 + r * 180 + i * 40}">F</i>` : ch === 'V' ? `<i class="v" data-a="treme" data-t="${1600 + i * 60}">?</i>` : `<i>T</i>`).join('')}</div>`).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 80)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}
+      <div class="tab" data-a="sobe" data-t="100">${cab}${linhas}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="${1900 + c.linhas.length * 180}">${marca(c.s)}</div>` : ''}`;
+  },
+  planilha(c, cena) {
+    cena.classList.add('c');
+    const L = c.linhas || [['Ana', 'T T T T T T ?'], ['Bruno', 'T F T T T ? ?'], ['Carla', 'T T ? T T T T'], ['Diego', 'F T T T T ? ?'], ['Edu', 'T T T F T ? ?']];
+    const rows = L.map(([n, s], r) => `<div class="sr"><span>${r + 2}</span><span>${esc(n)}</span>${s.split(' ').map(x => `<span class="${x === '?' ? 'q' : ''}">${x === 'T' ? 'X' : x === 'F' ? 'folga' : x}</span>`).join('')}</div>`).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 80)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}
+      <div class="sheet" data-a="torto" data-t="200"><div class="sr h"><span></span><span>A</span>${DIAS3.map(d => `<span>${d}</span>`).join('')}</div>${rows}
+      <svg class="rabisco" viewBox="0 0 900 400" preserveAspectRatio="none"><path data-a="traca" data-t="1300" d="M640 90 C 760 60, 900 120, 880 250 C 860 380, 660 390, 620 300 C 590 220, 640 120, 720 100" pathLength="1"/><path data-a="traca" data-t="1900" d="M120 330 L 560 120" pathLength="1"/></svg></div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="2300">${marca(c.s)}</div>` : ''}`;
+  },
+  quiz(c, cena) {
+    cena.classList.add('c');
+    const sim = c.cor || (/^(verdade|sim|pode|vale|certo)/i.test(c.r) ? 'sim' : 'nao');
+    return `${c.tag ? `<div class="kick" data-a="pop" data-t="0">${esc(c.tag)}</div>` : ''}
+      <div class="ttl2" style="font-size:${tam(c.p, 92)}px">${kin(c.p, 100, 100)}</div><div class="esp"></div><div class="esp"></div>
+      <div><span class="carimbo ${sim}" data-a="carimbo" data-t="${c.tr || 1500}">${esc(c.r)}</span></div><div class="esp"></div><div class="esp"></div>
+      ${c.e ? `<div class="sub" data-a="sobe" data-t="${(c.tr || 1500) + 600}">${marca(c.e)}</div>` : ''}`;
+  },
+  rodizio(c, cena) {
+    cena.classList.add('c');
+    const n = c.sem || 6, P = c.pessoas;
+    const cab = `<div class="tr cab"><b></b>${Array.from({ length: n }, (_, w) => `<i>dom ${w + 1}</i>`).join('')}</div>`;
+    let k = 0;
+    const linhas = P.map((nome, i) => `<div class="tr" data-a="esq" data-t="${200 + i * 120}"><b>${esc(nome)}</b>${Array.from({ length: n }, (_, w) => w % 3 === i % 3 ? `<i data-a="vira" data-cls="f" data-t="${900 + w * 380 + (i % 3) * 60}">T</i>` : '<i>T</i>').join('')}</div>`).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 80)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}
+      <div class="rod" style="--n:${n}" data-a="sobe" data-t="100">${cab}${linhas}</div>
+      ${c.s ? `<div class="esp"></div><div class="sub" data-a="sobe" data-t="${1200 + n * 380}">${marca(c.s)}</div>` : ''}`;
+  },
+  passos(c, cena) {
+    cena.classList.add('x');
+    const it = c.itens.map((s, i) => { const [a, b] = Array.isArray(s) ? s : [s]; return `<div class="ps" data-a="esq" data-t="${600 + i * 800}"><span class="mk n">${i + 1}</span><p>${marca(a)}${b ? `<small>${marca(b)}</small>` : ''}</p></div>`; }).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 82)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}<div class="passos">${it}</div>`;
+  },
+  linha(c, cena) {
+    cena.classList.add('x');
+    const it = c.itens.map(([d, s], i) => `<div class="lt" data-a="esq" data-t="${500 + i * 900}"><b>${esc(d)}</b><p>${marca(s)}</p></div>`).join('');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 82)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}<div class="linha-t">${it}</div>`;
+  },
+  preco(c, cena) {
+    cena.classList.add('c');
+    return `${c.t ? `<div class="ttl2" style="font-size:${tam(c.t, 84)}px">${kin(c.t, 0, 90)}</div><div class="esp"></div>` : ''}
+      <div class="preco" data-a="pop" data-t="300"><small>Escala 5x2 pronta</small><strong><sup>R$</sup>19,90</strong><p>por 1 mês, sem assinatura</p></div>
+      <div class="esp"></div><div class="sub" data-a="sobe" data-t="1200">${marca(c.s || 'Só paga de novo se quiser renovar.')}</div>`;
+  },
+  play(c, cena) {
+    cena.classList.add('c');
+    return `<div class="ttl2" style="font-size:${tam(c.t, 84)}px">${kin(c.t, 0, 90)}</div>
+      <img class="fone-img" src="assets/iphone-escala.webp" data-a="cel" data-t="400" style="height:820px;margin-top:40px">
+      <img class="gp" src="assets/google-play.svg" data-a="pop" data-t="1300">`;
+  },
+  cta(c, cena) {
+    cena.classList.add('c', 'cta');
+    const logo = ['papel', 'amarelo', 'caderno', 'plantao', 'zap'].includes(T) ? 'logo-claro-icone' : 'logo-escuro-icone';
+    return `<img class="logo" src="assets/${logo}.webp" data-a="pop" data-t="0">
+      <div class="ttl" style="font-size:112px">${kin(c.t || 'Monte a sua *escala 5x2*', 150, 110)}</div>
+      <div class="url" data-a="sobe" data-t="800">suaescala5x2.com</div>
+      <div><span class="bio" data-a="pop" data-t="1300"><svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>link na bio</span></div>`;
+  },
+};
+
+// ---------- montagem ----------
+const fundo = document.getElementById('fundo'), palcos = document.getElementById('palcos');
+const camada = document.createElement('div'); camada.className = 'camada'; fundo.appendChild(camada);
+const grade = document.createElement('div'); grade.className = 'grade'; fundo.appendChild(grade);
+if (T === 'amarelo') grade.textContent = '5x2 5x2 5x2';
+if (T === 'plantao') {
+  grade.remove();
+  fundo.insertAdjacentHTML('beforeend', `<div class="tarja"><b>${esc(R.tarja || 'NOVA LEI')}</b><span>${esc(R.tarjaSub || 'Fim da escala 6x1')}</span></div>
+    <div class="letreiro"><i>${esc((R.letreiro || 'A partir de 16/12/2026: 2 folgas por semana  •  42 horas por semana  •  Salário não diminui  •  eSocial até 15/01/2027  •  ').repeat(4))}</i></div>`);
+}
+let t0 = 0; const cenas = [];
+R.cenas.forEach((c, i) => {
+  const d = c.d || 4000;
+  const el = document.createElement('section');
+  el.className = 'cena' + (c.pos ? ' ' + c.pos : '');
+  el.innerHTML = C[c.tipo](c, el);
+  if (T === 'foto' || c.foto) {
+    const img = c.foto || R.foto;
+    if (img) el.insertAdjacentHTML('afterbegin', `<div class="ft" data-kb="1" style="background-image:url(assets/${img});position:absolute;inset:0;background-size:cover;background-position:center;z-index:-2"></div><div class="veu" style="position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(4,14,34,.6) 0%,rgba(4,14,34,.35) 30%,rgba(4,14,34,.7) 60%,rgba(4,14,34,.94) 85%)"></div>`);
+    el.style.color = '#fff'; el.style.setProperty('--tx', '#fff'); el.style.setProperty('--sub', '#e6edf7'); el.style.setProperty('--ac', '#ffcd07');
+  }
+  palcos.appendChild(el);
+  cenas.push({ el, s: t0, l: d, i, els: [...el.querySelectorAll('[data-a]')], kb: el.querySelector('[data-kb]') });
+  t0 += d;
+});
+const TOTAL = t0;
+// encaixa os títulos: nenhuma palavra passa da largura e o bloco não passa de 1000px de altura
+document.querySelectorAll('.ttl,.ttl2').forEach(el => {
+  let fs = parseFloat(el.style.fontSize) || parseFloat(getComputedStyle(el).fontSize);
+  const ws = [...el.querySelectorAll('.w')];
+  const largo = () => ws.some(w => w.offsetWidth > el.clientWidth) || el.scrollWidth > el.clientWidth + 2 || el.offsetHeight > (el.classList.contains('ttl') ? 1000 : 760);
+  while (largo() && fs > 40) { fs -= 4; el.style.fontSize = fs + 'px'; }
+});
+window.TOTAL = TOTAL;
+
+// ---------- animação determinística ----------
+const cl = x => Math.max(0, Math.min(1, x));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const back = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const DUR = { sobe: 550, pop: 500, esq: 550, dir: 550, risca: 420, vira: 520, mk: 450, cel: 800, bolha: 380, carimbo: 380, traca: 700, torto: 700, treme: 900, pisca: 700 };
+function anima(el, p, a, tl) {
+  const s = el.style;
+  switch (a) {
+    case 'none': s.opacity = 1; break;
+    case 'sobe': s.opacity = eo(p); s.transform = `translateY(${(1 - eo(p)) * 60}px)`; break;
+    case 'pop': s.opacity = cl(p * 3); s.transform = `scale(${p >= 1 ? 1 : .3 + .7 * back(p)})`; break;
+    case 'bolha': s.opacity = cl(p * 2.5); s.transform = `scale(${p >= 1 ? 1 : .6 + .4 * back(p)})`; s.transformOrigin = el.classList.contains('eu') ? 'right top' : 'left top'; break;
+    case 'carimbo': s.opacity = cl(p * 3); s.transform = `rotate(-8deg) scale(${p >= 1 ? 1 : 2.4 - 1.4 * eo(p)})`; break;
+    case 'esq': s.opacity = eo(p); s.transform = `translateX(${(1 - eo(p)) * -140}px)`; break;
+    case 'dir': s.opacity = eo(p); s.transform = `translateX(${(1 - eo(p)) * 140}px)`; break;
+    case 'risca': s.transform = `scaleX(${eo(p)})`; break;
+    case 'mk': el.style.setProperty('--mk', (eo(p) * 100) + '%'); break;
+    case 'vira': {
+      const k = el.dataset.cls; s.transform = `rotateY(${p < .5 ? p * 180 : (1 - p) * 180}deg)`;
+      el.classList.toggle(k, p >= .5); if (el.dataset.txt === undefined && el.tagName === 'I' && el.textContent === 'T') el.dataset.txt = 'T';
+      if (el.dataset.txt) el.textContent = p >= .5 ? 'F' : 'T'; if (p >= 1) s.transform = ''; break;
+    }
+    case 'cel': s.opacity = eo(p); s.transform = `translateY(${(1 - eo(p)) * 300}px) rotate(${(1 - eo(p)) * 4}deg)`; break;
+    case 'rola': s.transform = `translateY(${-eo(p) * (+el.dataset.px || 0)}px)`; break;
+    case 'torto': s.opacity = eo(p); s.transform = `rotate(${-2.5 * eo(p)}deg) translateY(${(1 - eo(p)) * 80}px)`; break;
+    case 'traca': s.strokeDasharray = 1; s.strokeDashoffset = 1 - eo(p); s.opacity = p > 0 ? 1 : 0; break;
+    case 'treme': s.transform = p > 0 && p < 1 ? `translateX(${Math.sin(p * 40) * 8 * (1 - p)}px)` : ''; break;
+    case 'pisca': { const fim = +el.dataset.ate; const vis = tl >= +el.dataset.t && tl < fim; s.display = vis ? '' : 'none'; if (vis) s.opacity = .5 + .5 * Math.sin(tl / 90); break; }
+  }
+}
+window.desenha = function (t) {
+  // fundo sempre andando
+  const k = t / 1000;
+  grade.style.transform = T === 'amarelo' ? `translate(${-k * 40}px, ${1150 + k * 8}px) rotate(-12deg)` : `translate(${-(k * 18) % 90}px, ${-(k * 24) % 90}px)`;
+  camada.style.transform = `scale(${1.05 + .03 * Math.sin(k / 3)}) translate(${Math.sin(k / 4) * 20}px, ${Math.cos(k / 5) * 20}px)`;
+  const let_ = document.querySelector('.letreiro i'); if (let_) let_.style.transform = `translateX(${-k * 140}px)`;
+  for (const c of cenas) {
+    const tl = t - c.s, ult = c.i === cenas.length - 1;
+    const vis = tl >= 0 && (tl < c.l || (ult && t >= c.s));
+    c.el.style.visibility = vis ? 'visible' : 'hidden';
+    if (!vis) continue;
+    const ent = c.i === 0 ? 1 : eo(cl(tl / 260)), sai = ult ? 1 : cl((c.l - tl) / 220);
+    c.el.style.opacity = Math.min(ent, sai);
+    const z = 1 + .035 * cl(tl / c.l);
+    c.el.style.transform = `translateY(${(1 - ent) * 40 - (1 - sai) * 40}px) scale(${z})`;
+    if (c.kb) c.kb.style.transform = `scale(${1.08 + .1 * cl(tl / c.l)}) translateX(${-20 * cl(tl / c.l)}px)`;
+    for (const el of c.els) {
+      const a = el.dataset.a, dt = el.dataset.t === '@' ? 300 : +el.dataset.t || 0;
+      const p = cl((tl - dt) / (+el.dataset.dur || DUR[a] || 500));
+      anima(el, p, a, tl);
+    }
+  }
+};
+window.pronto = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode().catch(() => { }))]).then(() => { desenha(0); return true; });
+</script>
+</body></html>

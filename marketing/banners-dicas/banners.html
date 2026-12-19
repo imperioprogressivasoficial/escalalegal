@@ -1,0 +1,158 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--az:#1351b4;--na:#071d41;--am:#ffcd07;--ve:#168821}
+body{font-family:"Public Sans",Arial,sans-serif;background:#000}
+.b{position:relative;overflow:hidden;display:flex;align-items:center}
+.b>*{position:relative;z-index:1}
+h1{font-family:Archivo;font-stretch:86%;font-weight:900;line-height:.96;letter-spacing:-.01em}
+.up{text-transform:uppercase}
+.tag{display:inline-flex;align-items:center;gap:8px;font:800 20px "Public Sans";letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:6px 14px}
+.btn{display:inline-flex;align-items:center;gap:14px;font:900 30px Archivo;font-stretch:90%;letter-spacing:.02em;border-radius:999px;padding:16px 32px;white-space:nowrap;flex:none}
+.txt{font-weight:700;line-height:1.3}
+img.ze{filter:drop-shadow(0 18px 24px rgba(0,0,0,.35))}
+.pc{width:2400px;height:300px}.cel{width:1200px;height:400px}
+
+/* A: amarelo */
+.A{background:var(--am);color:var(--na)}
+.A::before{content:"";position:absolute;right:-120px;top:-220px;width:900px;height:900px;border-radius:50%;background:#ffd94a}
+.A .tag{background:var(--na);color:var(--am)}
+.A .btn{background:var(--na);color:#fff}
+.A .pill{border-radius:12px;font:800 28px "Public Sans";padding:14px 20px;color:#fff;white-space:nowrap}
+.A .pT{background:var(--az)}.A .pF{background:var(--ve)}.A .pG{background:#dde1e7;color:#5b6b85}
+.A .vis{display:flex;gap:12px;align-items:center}.A .seta{font:900 44px Archivo}
+.A.pc{padding:0 110px;gap:70px}.A.pc h1{font-size:84px}.A.pc .txt{font-size:32px;max-width:520px}
+.A.cel{padding:0 64px;justify-content:space-between}.A.cel h1{font-size:74px}
+
+/* B: branco */
+.B{background:#fff;color:var(--na)}
+.B::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 50%,#e7efff,transparent 55%)}
+.B h1{color:var(--az)} .B h1 span{color:var(--ve)}
+.B .tag{background:#e7f5e9;color:var(--ve)}
+.B .btn{background:var(--ve);color:#fff}
+.B .tel{background:#fff;border-radius:26px;box-shadow:0 24px 60px -20px rgba(7,29,65,.35),0 0 0 2px #e6ebf3;padding:18px 22px;display:flex;flex-direction:column;gap:10px;width:380px}
+.B .li{display:flex;align-items:center;gap:12px;font:700 22px "Public Sans"}
+.B .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 15px "Public Sans";background:#eaf0fb;color:var(--az)}
+.B .ck{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--ve);color:#fff;display:grid;place-items:center;font-size:17px}
+.B .pen{margin-left:auto;font:800 15px "Public Sans";color:#a56a00;background:#fff3cd;border-radius:999px;padding:4px 10px}
+.B.pc{padding:0 110px;gap:80px}.B.pc h1{font-size:74px}.B.pc .txt{font-size:30px;color:#3a4a66;max-width:560px}
+.B.cel{padding:0 60px;justify-content:space-between}.B.cel h1{font-size:62px}
+
+/* C: verde */
+.C{background:var(--ve);color:#fff}
+.C::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.12) 2px,transparent 2px);background-size:28px 28px}
+.C h1 span{color:var(--am)}
+.C .tag{background:rgba(255,255,255,.18);color:#fff}
+.C .btn{background:#fff;color:var(--ve)}
+.C .bar{display:flex;align-items:flex-end;gap:14px;height:190px;padding:0 10px;border-bottom:4px solid rgba(255,255,255,.6)}
+.C .bar i{width:46px;border-radius:8px 8px 0 0;background:#fff}.C .bar i:nth-child(3n){background:var(--am)}
+.C.pc{padding:0 110px;gap:80px}.C.pc h1{font-size:80px}.C.pc .txt{font-size:30px;color:#e3f5e6;max-width:560px}
+.C.cel{padding:0 64px;justify-content:space-between}.C.cel h1{font-size:68px}.C.cel .bar{height:220px}
+
+/* D: só a Escalinha */
+.D{background:radial-gradient(circle at 30% 60%,#1c64d6 0,#0b2f78 45%,#061a44 100%);color:#fff}
+.D .ze{height:520px;margin:-40px 0 -200px}
+.D .balao{background:#fff;color:var(--na);border-radius:36px;padding:22px 34px;font:900 64px Archivo;font-stretch:88%;position:relative;box-shadow:0 20px 50px -18px rgba(0,0,0,.5)}
+.D .balao::before{content:"";position:absolute;left:-26px;top:50%;margin-top:-18px;border:18px solid transparent;border-right:28px solid #fff;border-left:0}
+.D .balao small{display:block;font:700 24px "Public Sans";color:#5b6b85;margin-bottom:4px}
+.D .balao b{color:var(--ve)}
+.D .sub{font:800 34px "Public Sans";color:var(--am)}
+.D.pc{padding:0 140px;gap:60px}.D.pc .ze{height:420px;margin:60px 0 -120px}
+.D.cel{padding:0 50px;gap:30px}.D.cel .ze{height:380px;margin:120px 0 -120px}.D.cel .balao{font-size:56px}
+
+/* E: dividido */
+.E{background:var(--az);color:#fff}
+.E::after{content:"";position:absolute;z-index:0;top:0;bottom:0;right:0;width:46%;background:var(--am);clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)}
+.E .tag{background:var(--am);color:var(--na)}
+.E h1 span{color:var(--am)}
+.E .btn{background:#fff;color:var(--az)}
+.E .emp{display:flex;flex-direction:column;gap:10px}
+.E .c{background:#fff;color:var(--na);border-radius:16px;padding:12px 18px;display:flex;align-items:center;gap:14px;font:800 22px "Public Sans";width:420px;box-shadow:0 14px 30px -14px rgba(7,29,65,.45)}
+.E .c em{margin-left:auto;font:800 15px "Public Sans";font-style:normal;border-radius:999px;padding:4px 10px}
+.E .ok{background:#e7f5e9;color:var(--ve)}.E .pe{background:#fdecec;color:#c4161c}
+.E.pc{padding:0 110px;gap:60px}.E.pc h1{font-size:76px}.E.pc .txt{font-size:30px;color:#dbe6ff;max-width:520px}
+.E.cel{padding:0 56px;justify-content:space-between}.E.cel h1{font-size:62px}.E.cel .c{width:400px;font-size:20px}
+.E.cel::after{width:44%}
+</style></head><body>
+<style>
+.A .pill.pB{background:#fff;color:var(--na);box-shadow:inset 0 0 0 3px var(--na)}
+.A .pill.pV{background:#c4161c}
+.C .dias{display:flex;gap:10px}
+.C .dia{width:86px;border-radius:14px;background:rgba(255,255,255,.14);padding:10px 0;text-align:center;font:800 20px "Public Sans";color:#e3f5e6}
+.C .dia b{display:block;margin-top:6px;border-radius:9px;margin:6px 8px 0;padding:8px 0;font:900 26px Archivo;color:#fff;background:#1351b4}
+.C .dia b.f{background:var(--am);color:#071d41}.C .dia b.x{box-shadow:0 0 0 4px #fff}
+.C .big{font:900 150px Archivo;font-stretch:80%;line-height:.8;color:var(--am)}
+.E .c i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 14px "Public Sans";background:#eaf0fb;color:var(--az)}
+.pc h1{white-space:nowrap}.E.pc .txt{max-width:400px}.A.pc{gap:44px!important}.A.pc .txt{flex:0 1 440px;min-width:360px;max-width:none}.A.pc .pill{font-size:24px;padding:12px 16px}
+.E .cor{display:flex;gap:14px}.E .cor i{width:84px;height:84px;border-radius:50%;box-shadow:0 0 0 6px #fff,0 14px 30px -10px rgba(7,29,65,.5)}
+</style>
+<div id="raiz"></div>
+<script>
+const q=new URLSearchParams(location.search),k=q.get('b'),pc=q.get('f')==='pc';
+const ze='<img class="ze" src="../banners-novidades/mascote.svg" alt="">',seta='<span aria-hidden="true">→</span>';
+const col=(...x)=>`<div style="display:flex;flex-direction:column;gap:${pc?14:18}px;align-items:flex-start">${x.join('')}</div>`;
+const tg=t=>`<span class="tag">${t}</span>`,bt=t=>`<span class="btn">${t} ${seta}</span>`;
+// A amarelo: pílulas
+const A=({tag,h,txt,pills,btn,celPills})=>{const p=l=>`<div class="vis">${l.map(([c,t])=>c==='>'?'<span class="seta">→</span>':`<span class="pill ${c}">${t}</span>`).join('')}</div>`;
+ return pc?`<div class="b A pc">${col(tg(tag),`<h1 class="up">${h}</h1>`)}${p(pills)}<p class="txt">${txt}</p><div style="margin-left:auto">${bt(btn)}</div></div>`
+  :`<div class="b A cel">${col(tg(tag),`<h1 class="up">${h}</h1>`,bt(btn))}<div style="display:flex;flex-direction:column;gap:12px;align-items:stretch">${(celPills||pills.filter(x=>x[0]!=='>').slice(0,3)).map(([c,t])=>`<span class="pill ${c}" style="text-align:center">${t}</span>`).join('')}</div></div>`;};
+// B branco: celular com lista
+const B=({tag,h,txt,rows,btn})=>{const tel=w=>`<div class="tel"${w?'':' style="width:auto;min-width:420px"'}>${rows.map(([i,n,d])=>`<div class="li"><span class="av">${i}</span>${n}${d}</div>`).join('')}</div>`;
+ return pc?`<div class="b B pc">${col(tg(tag),`<h1>${h}</h1>`)}<p class="txt">${txt}</p>${tel(1)}<div style="margin-left:auto">${bt(btn)}</div></div>`
+  :`<div class="b B cel">${col(tg(tag),`<h1>${h}</h1>`,bt(btn))}${tel(0)}</div>`;};
+const ok='<span class="ck">✓</span>',pen=t=>`<span class="pen">${t}</span>`;
+// C verde: visual livre
+const C=({tag,h,txt,vis,btn})=>pc?`<div class="b C pc">${vis}${col(tg(tag),`<h1 class="up">${h}</h1>`)}<p class="txt">${txt}</p><div style="margin-left:auto">${bt(btn)}</div></div>`
+  :`<div class="b C cel">${col(tg(tag),`<h1 class="up">${h}</h1>`,bt(btn))}${vis}</div>`;
+const dias=l=>`<div class="dias">${(pc||l.length<4?l:l.slice(1,4)).map(([d,v,c])=>`<div class="dia">${d}<b class="${c||''}">${v}</b></div>`).join('')}</div>`;
+// D Escalinha com balão
+const D=({peq,fala,sub,subCel})=>{const bal=`<div class="balao"><small>${peq}</small>${fala}</div>`;
+ return pc?`<div class="b D pc">${ze}${bal}<p class="sub" style="margin-left:auto">${sub}</p></div>`
+  :`<div class="b D cel">${ze}<div style="display:flex;flex-direction:column;gap:20px">${bal}<p class="sub">${subCel||sub}</p></div></div>`;};
+// E dividido: cartões
+const E=({tag,h,txt,cards,btn,vis})=>{const emp=vis||`<div class="emp">${cards.map(([n,c,t,i])=>`<div class="c">${i?`<i>${i}</i>`:''}${n}${t?`<em class="${c}">${t}</em>`:''}</div>`).join('')}</div>`;
+ return pc?`<div class="b E pc">${col(tg(tag),`<h1 class="up">${h}</h1>`)}<p class="txt">${txt}</p>${bt(btn)}<div style="margin-left:auto">${emp}</div></div>`
+  :`<div class="b E cel">${col(tg(tag),`<h1 class="up">${h}</h1>`,bt(btn))}${emp}</div>`;};
+
+const T={
+ feriados:()=>A({tag:'Feriados',h:'Feriado da sua<br>cidade já entra',txt:'Nacionais, do estado e os da sua cidade. A escala já sai com eles.',btn:'Ver feriados',
+  pills:[['pG','25/12 Natal'],['pG','01/01 Ano Novo'],['pB','Feriado da cidade']]}),
+ ausencias:()=>B({tag:'Ausências',h:'Férias e atestado<span><br>num toque</span>',txt:'Lance e a escala se ajusta sozinha para o dia não ficar descoberto.',btn:'Lançar ausência',
+  rows:[['MS','Maria Souza',pen('Férias')],['JP','João Pedro',pen('Atestado')],['AC','Ana Costa',ok]]}),
+ trocar:()=>C({tag:'Dica',h:'Trocou a folga?<span><br>Toque no nome</span>',txt:'Na Escala, toque no nome da pessoa e mude a folga ou lance uma ausência.',btn:'Abrir a escala',
+  vis:dias([['Seg','T'],['Ter','T'],['Qua','F','f x'],['Qui','T'],['Sex','T']])}),
+ domingo:()=>E({tag:'Domingos',h:'Rodízio de domingo<span><br>no automático</span>',txt:'Comércio: folga em 1 domingo a cada 3 semanas. Mulheres, a cada 15 dias.',btn:'Ver o mês',
+  cards:[['Domingo 20/12','ok','Maria folga','MS'],['Domingo 27/12','ok','João folga','JP'],['Domingo 03/01','ok','Ana folga','AC']]}),
+ funcoes:()=>A({tag:'Funções',h:'Função que não<br>pode faltar',txt:'Diga qual função é obrigatória, como farmacêutico, e o app garante alguém todo dia.',btn:'Ver funções',
+  pills:[['pT','Farmacêutico'],['pT','Caixa'],['pT','Balconista']]}),
+ plantao:()=>B({tag:'12x36',h:'Tem plantão 12x36?<span><br>Também entra</span>',txt:'Marque no cadastro da pessoa: ela trabalha dia sim, dia não e conta na cobertura.',btn:'Ver colaboradores',
+  rows:[['RL','Rafael Lima',pen('12x36')],['MS','Maria Souza',pen('5x2')],['JP','João Pedro',pen('5x2')]]}),
+ todas:()=>C({tag:'Unidades',h:'Todas as unidades<span><br>num quadro só</span>',txt:'No seletor do topo, escolha "Todas as unidades" e veja o mês inteiro de uma vez.',btn:'Ver o mês',
+  vis:`<div class="bar"><i style="height:70%"></i><i style="height:70%"></i><i style="height:70%"></i><i style="height:100%"></i><i style="height:100%"></i><i style="height:100%"></i></div>`}),
+ cores:()=>E({tag:'Sua marca',h:'A escala com<span><br>as suas cores</span>',txt:'Escolha a cor dos dias de trabalho e de folga. Sai assim no PDF, na imagem e na impressão.',btn:'Escolher cores',
+  vis:'<div class="cor"><i style="background:#1351b4"></i><i style="background:#ffcd07"></i><i style="background:#168821"></i><i style="background:#c4161c"></i></div>'}),
+ agenda:()=>D({peq:'Mensagem no WhatsApp',fala:'Maria, segue<br>sua <b>agenda</b>',sub:'Cada colaborador recebe<br>a própria escala do mês',subCel:'Cada um recebe<br>a própria escala'}),
+ planilha:()=>A({tag:'Banco de horas',h:'Planilha do ponto?<br>Cole aqui',txt:'Cole do Excel e o app salva sozinho, com o saldo de cada um.',btn:'Abrir a planilha',
+  pills:[['pF','+01:20'],['pV','-00:48'],['pT','Saldo +06:30']]}),
+ sheets:()=>B({tag:'Google Planilhas',h:'Banco de horas<span><br>no Planilhas</span>',txt:'Gere o link e cole uma fórmula. A planilha atualiza sozinha com todas as unidades.',btn:'Gerar o link',
+  rows:[['MS','Maria Souza',pen('+06:30')],['JP','João Pedro',pen('-01:10')],['AC','Ana Costa',pen('+02:00')]]}),
+ fechar:()=>C({tag:'Fechamento',h:'Feche o mês<span><br>e pronto</span>',txt:'Os números do mês ficam guardados e a contabilidade recebe o aviso por <span style="white-space:nowrap">e-mail</span>.',btn:'Fechar o mês',
+  vis:'<div class="big">✓</div>'}),
+ calc:()=>E({tag:'Calculadora',h:'Quanto custa<span><br>a hora?</span>',txt:'Valor da hora, hora extra de 50% e o custo de contratar mais alguém.',btn:'Abrir a calculadora',
+  cards:[['Salário','ok','R$ 1.800'],['Hora (42h)','ok','R$ 8,57'],['Hora extra 50%','pe','R$ 12,86']]}),
+ placas:()=>A({tag:'Plaquinhas',h:'Avisos prontos<br>para imprimir',txt:'Plaquinhas para a loja com a nova jornada. Veja a prévia, imprima ou salve em PDF.',btn:'Ver plaquinhas',
+  pills:[['pT','Imprimir'],['pF','PDF'],['pB','Prévia']]}),
+ noticias:()=>D({peq:'Notícias',fala:'Saiu notícia<br><b>nova</b> da lei',sub:'Resumo e link da fonte,<br>no menu Notícias',subCel:'Resumo e link<br>da fonte'}),
+ virada:()=>C({tag:'Nova lei',h:'Da 6x1 para a 5x2<span><br>sem dor de cabeça</span>',txt:'Até 15/12 a escala é 6x1. De 16/12 em diante, 5x2. O app troca sozinho.',btn:'Ver a aula',
+  vis:dias([['Até 15/12','6x1','f'],['16/12','5x2']])}),
+ ajuda:()=>D({peq:'Ficou com dúvida?',fala:'Me <b>chama</b><br>aqui no canto',sub:'Toque na Escalinha<br>em qualquer tela',subCel:'Toque na Escalinha<br>em qualquer tela'}),
+ horas40:()=>E({tag:'Nova lei',h:'Jornada desce<span><br>para 40h</span>',txt:'42h por semana até 15/12/2027. Depois, 40h. O app segue a data sozinho.',btn:'Entender a lei',
+  cards:[['Até 15/12/2026','ok','44h'],['16/12/2026 a 15/12/2027','ok','42h'],['A partir de 16/12/2027','pe','40h']]}),
+ celular:()=>B({tag:'Google Play',h:'Sua escala<span><br>no celular</span>',txt:'Baixe o app na Google Play e abra a escala em um toque.',btn:'Baixar o app',
+  rows:[['5x2','Sua Escala 5x2',ok],['HJ','Hoje: 4 trabalham',''],['FO','Folgam: Ana, João','']]}),
+ domrel:()=>A({tag:'Relatórios',h:'Quem trabalhou<br>no domingo',txt:'Domingos e feriados de cada um no mês, em planilha ou impresso.',btn:'Ver relatório',
+  pills:[['pT','Dom 06'],['pF','Dom 13'],['pT','Dom 20'],['pG','25 Natal']]}),
+};
+document.getElementById('raiz').innerHTML=T[k]();
+</script></body></html>

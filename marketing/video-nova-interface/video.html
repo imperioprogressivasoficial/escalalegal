@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Apresentação da nova interface, 1920x1080, 90,5 s. Os tempos (ms) seguem narracao.m4a.
+   Tudo é animado pela Web Animations API com atraso absoluto; render.js congela cada quadro com currentTime. */
+:root{--noite:#061533;--azul:#1351b4;--azul-claro:#e8f0fb;--verde:#168821;--amarelo:#ffcd07;--tinta:#0c1b33;--cinza:#4a5a75;--papel:#f2f5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--papel)}
+body{font-family:"Public Sans",Arial,sans-serif;color:var(--tinta);position:relative}
+.abs{position:absolute}
+/* palco claro */
+#palco{position:absolute;inset:0;background:
+  radial-gradient(1200px 800px at 100% 0%,rgba(19,81,180,.10),transparent 60%),
+  linear-gradient(180deg,#f6f8fc,#eaf0f8)}
+#palco .marca{position:absolute;left:96px;top:64px;height:38px}
+#barra{position:absolute;left:0;bottom:0;height:6px;width:1920px;background:var(--azul);transform-origin:0 50%}
+/* janela do navegador */
+#janela{position:absolute;left:604px;top:150px;width:1240px;height:775px;border-radius:18px;background:#fff;overflow:hidden;
+  box-shadow:0 50px 100px -40px rgba(12,27,51,.45),0 0 0 1px rgba(12,27,51,.08)}
+#janela .topo{height:44px;background:#f1f3f7;border-bottom:1px solid #e1e6ee;display:flex;align-items:center;gap:8px;padding:0 18px}
+#janela .topo i{width:12px;height:12px;border-radius:50%;background:#d5dbe5}
+#janela .url{margin-left:22px;height:26px;width:420px;border-radius:7px;background:#fff;border:1px solid #e1e6ee;font:600 14px "Public Sans";color:#6b7a93;display:flex;align-items:center;padding:0 12px}
+#vista{position:absolute;left:0;top:44px;width:1240px;height:731px;overflow:hidden;background:#f3f6fa}
+.tela{position:absolute;left:0;top:0;width:1440px;transform-origin:0 0;opacity:0}
+.tela img{display:block;width:1440px}
+.marca-luz{position:absolute;border:4px solid var(--amarelo);border-radius:12px;box-shadow:0 0 0 3000px rgba(6,21,51,.38);opacity:0}
+.cursor{position:absolute;width:26px;height:26px;opacity:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.toque{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:4px solid var(--amarelo);opacity:0}
+/* legenda da esquerda */
+.leg{position:absolute;left:96px;top:300px;width:450px}
+.leg .tag{display:inline-block;font:800 18px "Public Sans";color:var(--azul);background:var(--azul-claro);border-radius:999px;padding:8px 16px;margin-bottom:22px}
+.leg h2{font:900 64px/1.02 "Archivo";font-stretch:85%;letter-spacing:-.025em;color:var(--tinta)}
+.leg p{font:600 26px/1.4 "Public Sans";color:var(--cinza);margin-top:22px}
+.leg > *{opacity:0}
+/* celular */
+#cel{position:absolute;left:1500px;top:190px;width:356px;height:742px;border-radius:52px;background:#0d1117;padding:13px;opacity:0;
+  box-shadow:0 50px 90px -30px rgba(6,21,51,.6)}
+#cel .scr{width:330px;height:716px;border-radius:40px;overflow:hidden;position:relative;background:#fff}
+#cel .scr img{width:330px;display:block}
+#cel .ilha{position:absolute;left:50%;top:24px;width:96px;height:28px;margin-left:-48px;background:#0d1117;border-radius:20px;z-index:2}
+#aviso{position:absolute;left:960px;top:850px;background:#fff;border-radius:16px;padding:16px 22px 16px 16px;display:flex;gap:14px;align-items:center;opacity:0;
+  box-shadow:0 30px 60px -25px rgba(6,21,51,.5),0 0 0 1px rgba(12,27,51,.06)}
+#aviso b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--verde);color:#fff;font:900 24px "Archivo"}
+#aviso strong{display:block;font:800 20px "Public Sans"}
+#aviso span{font:600 16px "Public Sans";color:var(--cinza)}
+/* cenas escuras */
+.escuro{position:absolute;inset:0;opacity:0;color:#fff;background:
+  radial-gradient(1100px 700px at 95% 0%,rgba(38,112,232,.5),transparent 60%),
+  radial-gradient(900px 700px at 0% 100%,rgba(35,181,58,.22),transparent 60%),
+  linear-gradient(160deg,#061533 0%,#0a2557 55%,#0f3f8f 100%)}
+.escuro .c{position:absolute;left:0;right:0;text-align:center}
+.escuro h1{font:900 132px/.98 "Archivo";font-stretch:82%;letter-spacing:-.035em}
+.escuro h2{font:900 76px/1.04 "Archivo";font-stretch:84%;letter-spacing:-.03em}
+.escuro .sub{font:600 34px/1.35 "Public Sans";color:#c9d8f0}
+.am{color:var(--amarelo)}
+.palavras{display:flex;justify-content:center;gap:28px}
+.palavras span{font:800 40px "Public Sans";padding:14px 30px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.cartoes{display:flex;justify-content:center;gap:34px}
+.cartao{width:420px;height:300px;border-radius:26px;background:#fff;color:var(--tinta);padding:38px 36px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.cartao strong{font:900 104px/0.9 "Archivo";font-stretch:80%;letter-spacing:-.04em;color:var(--azul)}
+.cartao span{font:700 28px/1.25 "Public Sans"}
+.dias{display:flex;gap:8px}
+.dias i{flex:1;height:54px;border-radius:10px;background:var(--azul-claro);color:var(--azul);display:grid;place-items:center;font:800 18px "Public Sans";font-style:normal}
+.dias i.f{background:var(--amarelo);color:#4a3a00}
+.selo-lei{display:inline-flex;align-items:center;gap:14px;background:#e7f6ea;color:#0f5c18;border-radius:14px;padding:16px 26px;font:800 28px "Public Sans"}
+.selo-lei b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--verde);color:#fff;font:900 22px "Archivo"}
+.preco{display:inline-block;background:var(--amarelo);color:#2b2100;border-radius:18px;padding:20px 40px;font:900 56px "Archivo";font-stretch:85%;letter-spacing:-.02em}
+.preco small{font:700 30px "Public Sans";margin-left:12px}
+.url{font:800 34px "Public Sans";color:#fff}
+</style></head>
+<body>
+<div id="palco">
+  <img class="marca" src="img/logo-claro-completo.webp" alt="">
+  <div id="janela"><div class="topo"><i></i><i></i><i></i><div class="url">suaescala5x2.com/app</div></div><div id="vista"></div></div>
+  <div id="legendas"></div>
+  <div id="cel"><div class="scr"><div class="ilha"></div><img src="telas/cel-link2.jpg" alt=""></div></div>
+  <div id="aviso"><b>✓</b><div><strong>Elaine confirmou</strong><span>Li e estou ciente da minha escala</span></div></div>
+  <div id="barra"></div>
+</div>
+
+<!-- abertura -->
+<div class="escuro" id="abre">
+  <div class="c" style="top:170px"><img id="abreLogo" src="img/logo-escuro-completo.webp" alt="" style="height:66px"></div>
+  <div class="c" style="top:330px"><h1 id="abreT1">A cara nova do</h1><h1 id="abreT2" class="am">Sua Escala 5x2</h1></div>
+  <div class="c" style="top:720px"><div class="palavras"><span id="p1">Mais rápida</span><span id="p2">Mais limpa</span><span id="p3">Tudo no lugar certo</span></div></div>
+</div>
+
+<!-- a lei -->
+<div class="escuro" id="lei">
+  <div class="c" style="top:130px"><h2 id="leiT">Já dentro da nova lei</h2></div>
+  <div class="c" style="top:300px"><div class="cartoes">
+    <div class="cartao" id="k1"><strong>5x2</strong><span>5 dias de trabalho, 2 de folga</span></div>
+    <div class="cartao" id="k2"><div class="dias"><i>S</i><i>T</i><i>Q</i><i>Q</i><i>S</i><i class="f">S</i><i class="f">D</i></div><span>2 folgas por semana, para todo mundo</span></div>
+    <div class="cartao" id="k3"><strong>DOM</strong><span>Rodízio de domingo certinho</span></div>
+  </div></div>
+  <div class="c" style="top:700px"><div class="selo-lei" id="leiSelo"><b>✓</b>Escala dentro da lei</div></div>
+  <div class="c" style="top:820px"><p class="sub" id="leiSub">EC 141/2026 · vale a partir de 16/12/2026</p></div>
+</div>
+
+<!-- fim -->
+<div class="escuro" id="fim">
+  <div class="c" style="top:200px"><img id="fimLogo" src="img/logo-escuro-completo.webp" alt="" style="height:84px"></div>
+  <div class="c" style="top:360px"><h2 id="fimT">A escala da sua empresa,<br>pronta e dentro da lei.</h2></div>
+  <div class="c" style="top:610px"><div class="preco" id="fimPreco">R$ 19,90<small>por 1 mês, sem assinatura</small></div></div>
+  <div class="c" style="top:790px"><div class="url" id="fimUrl">suaescala5x2.com</div></div>
+  <div class="c" style="top:870px"><img id="fimPlay" src="img/google-play.svg" alt="" style="height:64px"></div>
+</div>
+
+<script>
+const DUR = 90500, VW = 1240, VH = 731, EASE = 'cubic-bezier(.65,0,.35,1)', SAI = 'cubic-bezier(.2,.9,.25,1)';
+const $ = s => document.querySelector(s);
+// anima com atraso absoluto (ms do vídeo)
+function anima(el, quadros, ini, dur, easing = SAI) {
+  return el.animate(quadros, { delay: ini, duration: dur, easing, fill: 'both' });
+}
+// aparece/some em [s, e]
+function janelaTempo(el, s, e, entra = 400, sai = 400, de = {opacity: 0}, para = {opacity: 1}) {
+  const o = v => Math.min(1, Math.max(0, v / DUR));
+  const pts = [[0, de], [o(s), de], [o(s + entra), para], [o(e - sai), para], [o(e), de], [1, de]];
+  let ult = 0; const k = pts.map(([off, v]) => { ult = Math.max(ult, off); return { ...v, offset: ult }; });
+  el.animate(k, { duration: DUR, fill: 'both' });
+}
+const cam = (x, y, w) => { const k = VW / w; return `scale(${k}) translate(${-x}px, ${-y}px)`; };
+
+// ---------- telas e câmera ----------
+// t: ms; c: [x, y, largura visível] em pixels da tela de 1440
+const tomadas = [
+  { img: 'inicio', s: 7600, e: 24600, cam: [[7600, 0, 0, 1440], [9300, 0, 0, 1440], [10400, 0, 110, 700], [14600, 0, 110, 700], [15800, 0, 0, 1440], [17600, 0, 0, 1440], [18900, 260, 690, 1180], [21200, 260, 690, 1180], [22300, 260, 380, 1180]],
+    luz: [[11400, 12150, 10, 203, 228, 44], [12150, 12900, 10, 248, 228, 44], [12900, 13650, 10, 293, 228, 44], [13650, 14700, 10, 338, 228, 44],
+          [19100, 20300, 277, 762, 651, 197], [20300, 21500, 946, 762, 466, 272], [22600, 24400, 277, 408, 1135, 334]],
+    mouse: [[10600, 330, 330], [11300, 120, 225], [12150, 120, 270], [12900, 120, 315], [13650, 120, 360], [14400, 120, 360]] },
+  { img: 'dia', s: 24300, e: 26100, cam: [[24300, 0, 0, 1440], [26100, 120, 40, 1300]], luz: [[24700, 25900, 280, 92, 66, 40]] },
+  { img: 'semana', s: 25800, e: 27600, cam: [[25800, 120, 40, 1300], [27600, 0, 0, 1440]], luz: [[26100, 27400, 340, 92, 88, 40]] },
+  { img: 'mes', s: 27300, e: 36000, cam: [[27300, 0, 0, 1440], [29000, 0, 0, 1440], [30400, 280, 270, 880], [35800, 330, 280, 820]],
+    luz: [[31700, 32300, 427, 298, 62, 26], [32300, 32900, 615, 298, 64, 26], [32900, 33600, 930, 386, 470, 30], [33600, 35600, 488, 432, 130, 30]] },
+  { img: 'dia', s: 35700, e: 37300, cam: [[35700, 120, 80, 1100], [37300, 200, 200, 900]], mouse: [[35900, 700, 560], [36800, 360, 393]], toque: [[36850, 360, 393]] },
+  { img: 'troca', s: 37000, e: 39300, cam: [[37000, 200, 200, 900], [38200, 340, 230, 760]], luz: [[37900, 39200, 470, 333, 500, 82]] },
+  { img: 'ausencia', s: 39000, e: 44600, cam: [[39000, 0, 0, 1440], [40100, 270, 175, 900], [44600, 300, 190, 860]],
+    luz: [[41800, 42700, 480, 282, 478, 70], [42700, 44400, 480, 388, 478, 234]] },
+  { img: 'funcoes', s: 44300, e: 47600, cam: [[44300, 0, 0, 1440], [45600, 250, 120, 1100], [47600, 250, 160, 1100]] },
+  { img: 'banco', s: 47300, e: 50900, cam: [[47300, 250, 120, 1100], [48600, 260, 300, 1100], [50900, 300, 330, 1060]], luz: [[48900, 50700, 1100, 420, 128, 335]] },
+  { img: 'relatorios', s: 50600, e: 54100, cam: [[50600, 0, 0, 1440], [54100, 200, 60, 1240]] },
+  { img: 'rel-domingos', s: 53800, e: 57900, cam: [[53800, 200, 60, 1240], [55200, 250, 60, 1200], [57900, 280, 90, 1160]], luz: [[54400, 57700, 260, 92, 1180, 46]] },
+  { img: 'fechamento', s: 57600, e: 62100, cam: [[57600, 0, 0, 1440], [58900, 200, 250, 1240], [62100, 230, 270, 1200]], luz: [[59400, 61900, 277, 347, 1130, 326]] },
+  { img: 'contabilidade', s: 61800, e: 65900, cam: [[61800, 200, 0, 1240], [65900, 230, 30, 1200]] },
+  { img: 'publicar', s: 65600, e: 73400, cam: [[65600, 0, 0, 1440], [66800, 300, 20, 1000], [68300, 300, 200, 1000], [73400, 300, 220, 1000]],
+    luz: [[67000, 67900, 480, 350, 480, 58], [67900, 68700, 480, 455, 480, 122], [68700, 69600, 480, 610, 480, 172]] },
+];
+const vista = $('#vista');
+tomadas.forEach(t => {
+  const d = document.createElement('div'); d.className = 'tela';
+  d.innerHTML = `<img src="telas/${t.img}.jpg" alt="">`;
+  vista.appendChild(d);
+  janelaTempo(d, t.s, t.e, 450, 300);
+  // câmera: quadros-chave ao longo do vídeo inteiro
+  const c = t.cam, ks = [{ transform: cam(c[0][1], c[0][2], c[0][3]), offset: 0 }];
+  c.forEach(([ms, x, y, w]) => ks.push({ transform: cam(x, y, w), offset: ms / DUR, easing: EASE }));
+  ks.push({ transform: cam(...c[c.length - 1].slice(1)), offset: 1 });
+  ks.forEach((k, i) => { if (i && k.offset < ks[i - 1].offset) k.offset = ks[i - 1].offset; });
+  d.animate(ks, { duration: DUR, fill: 'both' });
+  (t.luz || []).forEach(([a, b, x, y, w, h]) => {
+    const m = document.createElement('div'); m.className = 'marca-luz';
+    Object.assign(m.style, { left: x - 6 + 'px', top: y - 6 + 'px', width: w + 12 + 'px', height: h + 12 + 'px' });
+    d.appendChild(m); janelaTempo(m, a, b, 300, 300);
+  });
+  if (t.mouse) {
+    const m = document.createElement('div'); m.className = 'cursor';
+    m.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 2l17 9-7.5 1.8L9 20z" fill="#0c1b33" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    d.appendChild(m);
+    const p = t.mouse, ks2 = [{ transform: `translate(${p[0][1]}px,${p[0][2]}px)`, offset: 0 }];
+    p.forEach(([ms, x, y]) => ks2.push({ transform: `translate(${x}px,${y}px)`, offset: ms / DUR, easing: EASE }));
+    ks2.push({ transform: `translate(${p[p.length - 1][1]}px,${p[p.length - 1][2]}px)`, offset: 1 });
+    m.animate(ks2, { duration: DUR, fill: 'both' });
+    janelaTempo(m, p[0][0] - 200, t.e - 200, 250, 250);
+  }
+  (t.toque || []).forEach(([ms, x, y]) => {
+    const r = document.createElement('div'); r.className = 'toque'; Object.assign(r.style, { left: x + 'px', top: y + 'px' });
+    d.appendChild(r);
+    anima(r, [{ opacity: .9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.4)' }], ms, 600);
+  });
+});
+
+// ---------- legendas da esquerda ----------
+const legendas = [
+  [8200, 14700, 'Menu', 'Quatro telas.<br>Tudo à mão.', 'Início, Escala, Colaboradores e Fechamento, sempre no menu da esquerda.'],
+  [14800, 24300, 'Início', 'O dia da empresa num relance', 'Quem trabalha hoje em cada unidade, os próximos feriados e o seu próximo passo.'],
+  [24300, 29600, 'Escala', 'Uma tela só para a escala', 'Dia, semana ou mês, com um toque.'],
+  [29600, 35700, 'Escala · Mês', 'Cada dia escrito por extenso', 'Trabalha, folga, férias, atestado. Sem ficar adivinhando cor.'],
+  [35700, 39000, 'Ajustes', 'Toque no nome para trocar a folga', 'A escala da semana se ajusta na hora.'],
+  [39000, 44300, 'Ausências', 'Férias e atestado numa folha só', 'Quem, o quê e quando.'],
+  [44300, 50600, 'Colaboradores', 'Funções e banco de horas', 'O saldo de cada pessoa, com o prazo de compensação.'],
+  [50600, 57600, 'Relatórios', 'O mês inteiro em relatórios', 'Domingos, feriados, ausências e a cobertura de cada dia.'],
+  [57600, 65600, 'Fechamento', 'A contabilidade confere e baixa', 'Sem planilha perdida no WhatsApp.'],
+  [65600, 73200, 'Enviar escala', 'Enviou. Cada um confirma.', 'Imagem, PDF, Excel ou o link da equipe.'],
+];
+const box = $('#legendas');
+legendas.forEach(([s, e, tag, h, p]) => {
+  const l = document.createElement('div'); l.className = 'leg';
+  l.innerHTML = `<span class="tag">${tag}</span><h2>${h}</h2><p>${p}</p>`;
+  box.appendChild(l);
+  [...l.children].forEach((c, i) => janelaTempo(c, s + i * 120, e, 550, 280, { opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'translateY(0)' }));
+});
+
+// ---------- palco, janela, celular ----------
+janelaTempo($('#janela'), 7300, 73500, 900, 400, { opacity: 0, transform: 'translateY(120px) scale(.94)' }, { opacity: 1, transform: 'none' });
+janelaTempo($('#cel'), 69200, 73500, 700, 400, { opacity: 0, transform: 'translateY(160px) rotate(4deg)' }, { opacity: 1, transform: 'rotate(0deg)' });
+anima($('#cel img'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-60px)' }], 69500, 1500, EASE);
+janelaTempo($('#aviso'), 71500, 73400, 450, 300, { opacity: 0, transform: 'translateY(30px) scale(.9)' }, { opacity: 1, transform: 'none' });
+anima($('#barra'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, DUR, 'linear');
+
+// toque no botão do celular
+const tq = document.createElement('div'); tq.className = 'toque'; Object.assign(tq.style, { left: '165px', top: '200px' });
+$('#cel .scr').appendChild(tq);
+anima(tq, [{ opacity: .9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.5)' }], 71200, 650);
+
+// ---------- abertura ----------
+janelaTempo($('#abre'), -1, 8000, 1, 700);
+anima($('#abreLogo'), [{ opacity: 0, transform: 'translateY(-30px)' }, { opacity: 1, transform: 'none' }], 150, 700);
+anima($('#abreT1'), [{ opacity: 0, transform: 'translateY(50px)' }, { opacity: 1, transform: 'none' }], 450, 750);
+anima($('#abreT2'), [{ opacity: 0, transform: 'translateY(50px) scale(.96)' }, { opacity: 1, transform: 'none' }], 1100, 800);
+[['#p1', 5100], ['#p2', 5800], ['#p3', 6500]].forEach(([s, t]) => anima($(s), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], t, 500, 'cubic-bezier(.3,1.6,.5,1)'));
+
+// ---------- a lei ----------
+janelaTempo($('#lei'), 73100, 81100, 600, 500);
+anima($('#leiT'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], 73500, 700);
+[['#k1', 75400], ['#k2', 77000], ['#k3', 78700]].forEach(([s, t]) => anima($(s), [{ opacity: 0, transform: 'translateY(70px) scale(.94)' }, { opacity: 1, transform: 'none' }], t, 650));
+anima($('#leiSelo'), [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none' }], 79700, 500, 'cubic-bezier(.3,1.6,.5,1)');
+anima($('#leiSub'), [{ opacity: 0 }, { opacity: 1 }], 74200, 600);
+
+// ---------- fim ----------
+janelaTempo($('#fim'), 80900, DUR + 1000, 600, 1);
+anima($('#fimLogo'), [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }], 81200, 700);
+anima($('#fimT'), [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], 82000, 750);
+anima($('#fimPreco'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], 86500, 600, 'cubic-bezier(.3,1.6,.5,1)');
+anima($('#fimUrl'), [{ opacity: 0 }, { opacity: 1 }], 87600, 600);
+anima($('#fimPlay'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], 88000, 600);
+</script>
+</body></html>
