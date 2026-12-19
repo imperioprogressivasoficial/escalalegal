@@ -493,7 +493,7 @@ function dicasBanner(p, dono, cont) {
     ed && !and && { k: 'dica-placas', ir: 'materiais', alt: 'Plaquinhas de aviso prontas para imprimir.' },
     { k: 'dica-noticias', ir: 'noticias', alt: 'Notícias da nova lei com resumo e link da fonte.' },
     { k: 'dica-virada', ir: 'aula/virada', alt: 'Da 6x1 para a 5x2: até 15/12 é 6x1, de 16/12 em diante, 5x2.' },
-    { k: 'dica-ajuda', ir: 'ajuda', alt: 'Ficou com dúvida? Toque na Escalinha no canto da tela.' },
+    { k: 'dica-ajuda', ir: 'escalinha', alt: 'Ficou com dúvida? Toque na Escalinha no canto da tela.' },
     { k: 'dica-horas40', ir: 'aula', alt: 'A jornada desce para 40h a partir de 16/12/2027.' },
     !and && { k: 'dica-celular', ir: 'instalar', alt: 'Sua escala no celular: baixe o app na Google Play.' },
     { k: 'dica-domrel', ir: 'relatorios/domingos', alt: 'Relatório de quem trabalhou em cada domingo e feriado do mês.' },
@@ -627,7 +627,7 @@ function htmlEscalinha(folhaInteira = false) {
       <div class="esh-campo"><span>Converse com a IA para montar a agenda</span><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div></div>
   </section>`;
 }
-function abreEscalinha() { folha(htmlEscalinha(true) + '<button class="btn cheio" data-fecha-folha style="margin-top:14px">Entendi</button>'); $$('#folha [data-fecha-folha]').forEach(b => b.onclick = fechaFolha); }
+function abreEscalinha() { if (typeof ehModoContador === 'function' && ehModoContador()) return window.abrirSuporte ? window.abrirSuporte({ conversa: true }) : ir('central'); if (window.ir) return ir('escalinha'); folha(htmlEscalinha(true) + '<button class="btn cheio" data-fecha-folha style="margin-top:14px">Entendi</button>'); $$('#folha [data-fecha-folha]').forEach(b => b.onclick = fechaFolha); }
 window.abreEscalinha = abreEscalinha;
 function ligaEscalinha(raiz) { raiz.querySelectorAll('[data-escalinha]').forEach(b => b.onclick = abreEscalinha); }
 function avisoFeriado() {
@@ -750,12 +750,11 @@ function pintaLateral() {
   el.innerHTML = `<div class="lat-emp"><img class="lat-logo" src="/img/logo-escuro-completo.webp?v=1" alt="" width="814" height="148">${conta.logo_em && !mc ? `<img class="lat-emp-logo" src="/api/empresa/logo?v=${encodeURIComponent(conta.logo_em)}" alt="Logomarca de ${esc(conta.empresa || 'sua empresa')}">` : ''}<small>${mc ? 'Escritório' : conta.papel === 'dono' ? 'Empresa' : 'Você é ' + (PAPEL[conta.papel] || 'gestor').toLowerCase()}</small><b>${esc(mc ? eu.nome : conta.empresa || 'Sua empresa')}</b>
       <button type="button" class="gav-x so-gaveta" data-fecha-gaveta aria-label="Fechar o menu">×</button></div>
     <div class="lat-busca so-gaveta">${htmlBusca('gav')}</div>
-    ${!mc && eu?.escalinha ? `<button type="button" class="lat-item lat-esh${location.hash === '#escalinha' ? ' on' : ''}" data-escalinha-menu data-tip="Escalinha, a IA da escala"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span></button>` : ''}
-    ${!mc && !eu?.escalinha ? `<button type="button" class="lat-item lat-esh" data-escalinha-menu data-tip="Escalinha, a IA da escala (em breve)"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span><i class="lat-cad" aria-label="em breve"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i></button>` : ''}
+    ${!mc ? `<button type="button" class="lat-item lat-esh${location.hash === '#escalinha' ? ' on' : ''}" data-escalinha-menu data-tip="Escalinha, a IA da escala"><img class="lat-ico" src="/img/mascote.svg" alt="" width="24" height="24"><span class="lat-txt">Escalinha <small>IA</small></span></button>` : ''}
     <nav aria-label="Seções">${principal.map(item).join('')}
       <p class="lat-sec">Recursos</p>${recursos.map(item).join('')}
       ${meu ? `<p class="lat-sec">Sua conta</p>${item(meu)}` : ''}</nav>
-    <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ajuda data-tip="Central de ajuda">${icoMenu('ajuda')}<span class="lat-txt">Central de ajuda</span></button></nav>
+    <div class="lat-pe"><nav aria-label="Conta" class="lat-baixo">${item(config)}<button type="button" class="lat-item" data-ir="central" data-lat="central" data-tip="Central de ajuda">${icoMenu('ajuda')}<span class="lat-txt">Central de ajuda</span></button></nav>
       <button type="button" class="lat-item lat-recolher" data-recolher aria-controls="lateral">${icoMenu('recolher')}<span class="lat-txt">Recolher menu</span></button>
       <button type="button" class="lat-item lat-sair-btn" data-sair data-tip="Sair do app">${icoMenu('sair')}<span class="lat-txt">Sair do app</span></button></div>`;
   aplicaRecolhido();
@@ -835,7 +834,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#lateral').addEventListener('click', e => {
     if (e.target.closest('[data-fecha-gaveta]')) fechaGaveta();
     else if (e.target.closest('[data-sair]')) sair();
-    else if (e.target.closest('[data-escalinha-menu]')) { fechaGaveta(false); if (eu?.escalinha) ir('escalinha'); else abreEscalinha(); }
+    else if (e.target.closest('[data-escalinha-menu]')) { fechaGaveta(false); ir('escalinha'); }
     else if (e.target.closest('[data-recolher]')) { gravar('menuRecolhido', menuRecolhido() ? '' : '1'); aplicaRecolhido(); }
     else if (e.target.closest('.lat-g')) {
       const g = e.target.closest('.lat-grupo');
@@ -843,7 +842,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (menuRecolhido()) ir(g.querySelector('.lat-item.sub')?.dataset.ir || g.dataset.grupo);
       else abreGrupo(g.dataset.grupo, !g.classList.contains('aberto'));
     }
-    else if (e.target.closest('[data-ajuda]')) { fechaGaveta(); if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; }
   });
   // menu do usuário no topo (computador): Minha conta e Sair
   const bu = $('#btnUser'), mu = $('#menuUser');
@@ -1029,7 +1027,7 @@ function tourInterface() {
     ['[data-grupo="fechamento"]', 'Fechamento', 'Confira a lista, feche o mês e veja quando a contabilidade abriu ou baixou.'],
     ['[data-grupo="relatorios"]', 'Relatórios', 'Novo. Resumo do mês, domingos e feriados trabalhados, ausências, banco de horas e cobertura por dia. Baixe a planilha ou imprima.'],
     ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso, direto no app. O que você tem fica com uma estrelinha.'],
-    ['[data-escalinha-menu]', 'Escalinha', 'A IA da sua escala vai ler a escala e avisar os furos antes de acontecer. Chega em breve.'],
+    ['[data-escalinha-menu]', 'Escalinha', 'Converse com a IA da escala: ela lê a sua escala, explica a lei, mostra onde mudar cada coisa e já entrega o PDF ou a imagem. Pode falar por áudio.'],
     ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos curtos.'],
     ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto a cada empresa indicada que comprar.'],
     ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento de cada unidade, Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],
@@ -1288,7 +1286,8 @@ function paginasBusca() {
   const pode = new Set(lista.map(x => x.r));
   BUSCA_EXTRA.forEach(([r, t, k]) => { if (pode.has(r)) add(r, t, '', k); });
   if (!ehModoContador() && typeof funcs !== 'undefined' && Array.isArray(funcs)) funcs.forEach(f => add('colaboradores', f.nome, 'Colaborador', f.cargo || ''));
-  add('#ajuda', 'Central de ajuda', '', 'ajuda suporte duvida whatsapp atendimento');
+  add('central', 'Central de ajuda', '', 'ajuda suporte duvida whatsapp atendimento perguntas frequentes como faz');
+  if (!ehModoContador()) add('escalinha', 'Escalinha, a IA da escala', '', 'ia inteligencia artificial chat conversar perguntar assistente');
   if (!ehModoContador()) add('#tour', 'Tour da nova interface', '', 'tour onde fica menu novo nova interface mudou guia');
   return lista;
 }
@@ -1301,7 +1300,6 @@ function ligaBusca() {
     const vai = x => {
       fecha(); inp.value = ''; inp.blur();
       if (x.r === '#tour') { fechaGaveta(false); tourInterface(); return; }
-      if (x.r === '#ajuda') { fechaGaveta(); if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; return; }
       fechaGaveta(); ir(x.r);
     };
     const pinta = () => {
@@ -1334,7 +1332,7 @@ function ligaBusca() {
 document.addEventListener('DOMContentLoaded', () => {
   const lat = $('#lateral');
   const tb = $('#topoBusca'); if (tb) { tb.innerHTML = htmlBusca('topo'); ligaBusca(); }
-  const aj = $('#btnTopoAjuda'); if (aj) aj.onclick = () => { if (typeof window.abrirSuporte === 'function') window.abrirSuporte(); else location.href = '/ajuda'; };
+  const aj = $('#btnTopoAjuda'); if (aj) aj.onclick = () => { if (window.ir) ir('central'); else location.href = '/ajuda'; };
   // atalho: "/" leva para a busca (fora de campos de texto)
   document.addEventListener('keydown', e => {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || /input|textarea|select/i.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
@@ -1365,4 +1363,55 @@ async function telaNoticias() {
       <div><time datetime="${n.publicado}">${dt(n.publicado)}</time><h2>${esc(n.titulo)}</h2><p>${esc(n.resumo)}</p>
       <p class="nt-links"><a class="btn sec" href="${esc(n.url)}" target="_blank" rel="noopener">Ler o resumo completo</a>${n.fonte_url ? `<a class="nt-fonte" href="${esc(n.fonte_url)}" target="_blank" rel="noopener nofollow">Fonte: ${esc(n.fonte_nome || 'matéria original')} ↗</a>` : ''}</p></div></li>`).join('')}</ul>
     <p class="dica" style="margin-top:14px">Resumos feitos pela equipe Sua Escala 5x2 a partir de matérias e publicações oficiais. Na dúvida, confira com sua contabilidade.</p>`;
+}
+
+// ================= Central de ajuda (#central) =================
+// Diferente da Escalinha (conversa com a IA) e das Aulas (vídeos): aqui ficam as respostas prontas,
+// por assunto, com o botão que leva à tela certa. A base é a mesma do suporte (suporte/faq.js).
+function carregaFaqCentral() {
+  if (window.SuporteFAQ) return Promise.resolve(window.SuporteFAQ);
+  return new Promise((ok, falha) => {
+    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=5'; s.async = true;
+    s.onload = () => window.SuporteFAQ ? ok(window.SuporteFAQ) : falha(new Error('Não foi possível abrir a Central de ajuda.'));
+    s.onerror = () => falha(new Error('Não foi possível abrir a Central de ajuda. Confira a internet e tente de novo.'));
+    document.head.appendChild(s);
+  });
+}
+async function telaCentral(cat) {
+  const el = $('#centralCorpo'); if (!el) return;
+  el.innerHTML = '<p class="dica">Carregando…</p>';
+  let F; try { F = await carregaFaqCentral(); } catch (e) { el.innerHTML = `<p class="vazio">${esc(e.message)}</p>`; return; }
+  const mc = ehModoContador();
+  const pergunta = q => `<details class="ca-q" id="ca-${esc(q.id)}"><summary>${esc(q.p)}</summary><div class="ca-r"><p>${esc(q.r)}</p>${q.ir ? `<button type="button" class="btn sec" data-ir="${esc(q.ir)}">${esc(q.botao || 'Ir para a tela')}</button>` : ''}</div></details>`;
+  el.innerHTML = `<div class="ca-atalhos">
+      <button type="button" class="ca-at" data-ir="aula">${icoMenu('aula')}<b>Aulas</b><span>Vídeos curtos de como usar o app e da nova lei.</span></button>
+      ${mc ? '' : `<button type="button" class="ca-at" data-ir="escalinha"><img src="/img/mascote.svg" alt="" width="30" height="30"><b>Escalinha</b><span>Não achou aqui? Pergunte para a IA da escala, por texto ou áudio.</span></button>`}
+      <button type="button" class="ca-at" data-ca-suporte>${icoMenu('ajuda')}<b>Falar com o suporte</b><span>Uma pessoa da nossa equipe continua pelo WhatsApp.</span></button>
+    </div>
+    <label class="ca-busca"><input type="search" id="caBusca" aria-label="Buscar na Central de ajuda" placeholder="Busque: trocar folga, férias, 12x36, contador…" autocomplete="off"></label>
+    <div id="caLista"></div>`;
+  const lista = $('#caLista');
+  const pintaTudo = () => {
+    lista.innerHTML = `<nav class="ca-cats" aria-label="Assuntos">${F.CATEGORIAS.map(c => `<a href="#central/${esc(c.id)}" data-cat="${esc(c.id)}">${esc(c.nome)}</a>`).join('')}</nav>`
+      + F.CATEGORIAS.map(c => `<section class="ca-cat" id="cat-${esc(c.id)}"><h2>${esc(c.nome)}</h2><p class="sub">${esc(c.resumo || '')}</p>${c.perguntas.map(pergunta).join('')}</section>`).join('');
+  };
+  pintaTudo();
+  const busca = $('#caBusca');
+  busca.oninput = () => {
+    const t = busca.value.trim();
+    if (t.length < 2) return pintaTudo();
+    const ach = F.buscar(t, 12);
+    lista.innerHTML = ach.length ? `<section class="ca-cat"><h2>Resultados</h2>${ach.map(pergunta).join('')}</section>`
+      : `<p class="vazio">Nada sobre "${esc(t)}" por aqui.${mc ? '' : ' <button type="button" class="link" data-ir="escalinha">Pergunte para a Escalinha</button>.'}</p>`;
+    const d1 = lista.querySelector('details'); if (d1 && ach.length === 1) d1.open = true;
+  };
+  el.onclick = e => {
+    const a = e.target.closest('[data-cat]');
+    if (a) { e.preventDefault(); const s = $('#cat-' + a.dataset.cat); if (s) { s.scrollIntoView({ block: 'start', behavior: 'smooth' }); s.querySelector('details')?.setAttribute('open', ''); } return; }
+    if (e.target.closest('[data-ca-suporte]') && window.abrirSuporte) window.abrirSuporte({ conversa: true });
+  };
+  if (cat) {
+    const alvo = $('#cat-' + CSS.escape(cat)) || $('#ca-' + CSS.escape(cat));
+    if (alvo) { if (alvo.tagName === 'DETAILS') alvo.open = true; else alvo.querySelector('details')?.setAttribute('open', ''); requestAnimationFrame(() => alvo.scrollIntoView({ block: 'start' })); }
+  }
 }

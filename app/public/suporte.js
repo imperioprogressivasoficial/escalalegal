@@ -17,7 +17,7 @@
     zapTexto: 'Uma pessoa da nossa equipe responde pelo WhatsApp. A mensagem já vai pronta com a sua dúvida.', zapBotao: 'Falar com uma pessoa no WhatsApp',
     mensagem: '/api/atendimento/mensagem', chamado: '/api/atendimento/chamado', max: 800,
   } : {
-    chave: 'sp-', faq: '/suporte/faq.js?v=4', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
+    chave: 'sp-', faq: '/suporte/faq.js?v=5', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
     tit: 'Escalinha', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Escalinha', busca: 'Busque: trocar folga, férias, contador…',
     conversar: 'Conversar com a Escalinha', ola: 'Oi! Sou a Escalinha. Escreva sua dúvida ou toque numa pergunta aqui embaixo.',
     zapTexto: 'Uma pessoa do suporte continua o atendimento pelo WhatsApp. A mensagem já vai pronta com o seu nome, a empresa e a dúvida.', zapBotao: 'Falar com o suporte no WhatsApp',
@@ -206,9 +206,10 @@
     fab.setAttribute('aria-haspopup', 'dialog'); fab.setAttribute('aria-controls', 'spPainel');
     fab.innerHTML = `<img src="${ICONE}" alt="" width="30" height="30"><span>${M.fab}</span>`;
     fab.setAttribute('aria-label', M.fabAria);
-    fab.onclick = () => abrir();
+    const escalinha = () => (!SITE && typeof window.abreEscalinha === 'function' ? window.abreEscalinha() : abrir());
+    fab.onclick = escalinha;
     d.body.appendChild(fab);
-    if (!SITE) { fab.classList.add('sp-app'); fab.querySelector('img').src = '/img/mascote.svg'; balaoDepois(fab); }
+    if (!SITE) { fab.classList.add('sp-app'); fab.querySelector('img').src = '/img/mascote.svg'; fab.setAttribute('aria-label', 'Escalinha: pergunte sobre a sua escala'); fab.removeAttribute('aria-haspopup'); balaoDepois(fab, escalinha); }
     // no app, no celular: rolando para baixo o botão sai da frente do conteúdo; volta ao rolar para cima ou no fim da tela
     if (!SITE) {
       let y0 = window.scrollY;
@@ -271,7 +272,7 @@
   }
 
   // no app: depois de um tempo mexendo, a Escalinha "digita" e oferece ajuda, uma vez por sessão
-  function balaoDepois(fab) {
+  function balaoDepois(fab, abre) {
     let vist = false; try { vist = sessionStorage.getItem('sp-balao') === '1'; } catch {}
     if (vist) return;
     let ativo = 0, ultimo = Date.now();
@@ -279,7 +280,7 @@
     const t = setInterval(() => {
       // só conta o tempo com a tela à vista e a pessoa mexendo (parada há menos de 1 min)
       if (d.visibilityState === 'visible' && Date.now() - ultimo < 60000) ativo += 5;
-      if (ativo < 120 || d.documentElement.classList.contains('sp-aberto') || fab.classList.contains('sp-recua') || d.body.classList.contains('modo-foco')) return;
+      if (ativo < 75 || d.documentElement.classList.contains('sp-aberto') || fab.classList.contains('sp-recua') || d.body.classList.contains('modo-foco')) return;
       clearInterval(t); try { sessionStorage.setItem('sp-balao', '1'); } catch {}
       const b = d.createElement('div');
       b.className = 'sp-bal'; b.setAttribute('role', 'status');
@@ -287,11 +288,17 @@
       d.body.appendChild(b);
       const fecha = () => b.remove();
       b.querySelector('.sp-x').onclick = e => { e.stopPropagation(); fecha(); };
-      b.onclick = () => { fecha(); abrir(); };
+      b.onclick = () => { fecha(); abre(); };
       setTimeout(() => {
         if (!b.isConnected) return;
         b.querySelector('small').remove(); b.querySelector('.sp-dig').remove();
-        b.querySelector('b').insertAdjacentHTML('afterend', '<span>Tá montando a escala? Se travar em alguma coisa, é só me chamar aqui.</span>');
+        const tela = (location.hash.slice(1) || 'inicio').split('/')[0];
+        const fala = { escala: 'Quer trocar uma folga ou entender algum aviso da escala? Me pergunta aqui.',
+          colaboradores: 'Tem alguém de meio período, 12x36 ou só de fim de semana? Eu te mostro como cadastrar.',
+          fechamento: 'Dúvida para fechar o mês ou liberar a contabilidade? Me chama.',
+          funcionamento: 'Precisa mudar horário, mínimo de pessoas ou feriado? Eu te mostro onde.' }[tela]
+          || 'Precisa de ajuda com a escala? É só me chamar aqui.';
+        b.querySelector('b').insertAdjacentHTML('afterend', `<span>${fala}</span>`);
       }, 2200);
       setTimeout(fecha, 30000);
     }, 5000);

@@ -63,7 +63,7 @@ const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" a
     const k = b.dataset.ii, [aula, cat] = II_LINK[k] || [];
     pop.innerHTML = `<p>${esc(II_TEXTO[k] || '')}</p>${aula || cat ? `<div class="ii-links">${aula ? `<a href="#aula/${aula}">Ver a aula</a>` : ''}${cat ? `<button type="button" data-iicat="${cat}">Central de ajuda</button>` : ''}</div>` : ''}`;
     pop.querySelector('a')?.addEventListener('click', () => fecha());
-    pop.querySelector('[data-iicat]')?.addEventListener('click', ev => { const c = ev.currentTarget.dataset.iicat; fecha(); window.abrirSuporte ? window.abrirSuporte({categoria: c}) : (location.hash = 'ajuda/' + c); });
+    pop.querySelector('[data-iicat]')?.addEventListener('click', ev => { const c = ev.currentTarget.dataset.iicat; fecha(); ir('central/' + c); });
     document.body.appendChild(pop); dono = b; b.setAttribute('aria-expanded', 'true');
     // mini pop-up colado no i: à direita se couber, senão à esquerda, senão embaixo
     const r = b.getBoundingClientRect(), w = Math.min(230, innerWidth - 16);
@@ -371,6 +371,7 @@ $('#selUnidade').onchange = () => { const v = $('#selUnidade').value; if (v === 
 // rotas: #inicio #escala[/semana|pessoa|mes|publicar] #colaboradores[/ausencias] #fechamento[/contabilidade] #mais #funcionamento #unidades #empresa #conta #aula #materiais #comecar #contador
 window.onhashchange = () => { const d = $('#folha'); if (d && d.open && !/^#?escala\/publicar/.test(location.hash)) d.close(); rota(); };
 const ir = h => { if (location.hash === '#' + h) rota(); else location.hash = h; };
+window.ir = ir; // inicio.js e suporte.js chamam por window.ir
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); if ($('#folha').open) fechaFolha(); ir(b.dataset.ir); if (b.dataset.foco) setTimeout(() => { const x = document.getElementById(b.dataset.foco); if (x) { x.scrollIntoView({block: 'center'}); x.focus({preventScroll: true}); } }, 300); }
   if (e.target.closest('[data-faltar]')) folhaFaltar();
@@ -422,7 +423,7 @@ async function rota() {
   // #ajuda é do suporte (suporte.js abre o painel pelo próprio evento): a tela atual fica onde está
   if (v === 'ajuda') { if (rotaAtual) { history.replaceState(null, '', '#' + rotaAtual); return; } history.replaceState(null, '', location.pathname + location.search); h = ''; [v, extra] = []; }
   const mc = ehModoContador(), dono = conta.papel === 'dono', cont = conta.papel === 'contador';
-  if (mc && !['contador', 'conta', 'configuracoes', 'aula', 'instalar', 'materiais', 'unidades'].includes(v)) v = 'contador';
+  if (mc && !['contador', 'conta', 'configuracoes', 'aula', 'instalar', 'materiais', 'unidades', 'central'].includes(v)) v = 'contador';
   // contador dentro de uma empresa cliente: "Suas empresas" volta para o painel do escritório
   if (v === 'contador' && !mc && cont && eu.contador && conta.id !== eu.id) { gravar('conta', eu.id); gravar('unidade', ''); location.hash = 'contador'; location.reload(); return; }
   if (!v) v = cont ? 'fechamento' : 'inicio';
@@ -462,6 +463,7 @@ async function rota() {
     else if (vista === 'setores') telaSetores();
     else if (v === 'feriados') telaFeriados();
     else if (v === 'noticias') telaNoticias();
+    else if (v === 'central') await telaCentral(extra);
     else if (vista === 'fechamento') await telaFechamento();
     else if (vista === 'acessos') await telaAcessos();
     else if (v === 'relatorios') await telaRelatorios(extra || '');
@@ -476,7 +478,7 @@ async function rota() {
     else if (v === 'contador') await telaContador();
     else if (v === 'empresa') { await telaEmpresa(); if (extra === 'historico') $('#listaHist')?.scrollIntoView({block: 'start'}); }
     else if (v === 'conta') telaConta();
-    else if (v === 'escalinha') { if (eu?.escalinha && window.telaEscalinha) telaEscalinha($('#v-escalinha')); else { abreEscalinha(); return ir('inicio'); } }
+    else if (v === 'escalinha') { if (window.telaEscalinha) telaEscalinha($('#v-escalinha')); else return ir('inicio'); }
     ultGuia = [vista, v]; pintaGuia(vista, v);
   } catch (err) { toast(err.message); }
 }
@@ -1261,7 +1263,7 @@ async function telaFimQuiz(info = {}) {
       <h1>Sua escala está pronta.</h1><p>Dentro da nova lei. Agora é conferir e mandar para a equipe.</p></div>
     ${feito}${(() => { try { return htmlComparativo(info.comparativos); } catch { return ''; } })()}
     <button class="btn q-continuar" id="fimVerEscala" type="button">Ver minha escala<span aria-hidden="true" class="q-seta">→</span></button>
-    ${eu?.escalinha ? `<button class="btn sec cheio fim-esh" id="fimEscalinha" type="button"><img src="/img/mascote.svg?v=20261115b" alt="" width="26" height="26">Conversar com a Escalinha</button>` : ''}
+    ${true ? `<button class="btn sec cheio fim-esh" id="fimEscalinha" type="button"><img src="/img/mascote.svg?v=20261115b" alt="" width="26" height="26">Conversar com a Escalinha</button>` : ''}
     ${play}${lista}</div></div>`;
   $('#fimVerEscala').onclick = () => ir('escala');
   $('#fimEscalinha')?.addEventListener('click', () => ir('escalinha'));
@@ -3302,21 +3304,23 @@ function cadeadoDia(aberto, fer) {
 // fechar ou abrir a unidade num dia só: toque no cabeçalho do dia (Semana)
 function folhaDiaUnidade(data, aberto) {
   const f = Escala.feriado(data, ctxU()), nomeDia = `${dataLonga(data)}${f ? ' · ' + f : ''}`;
-  folha(aberto ? `<h2>Fechar a unidade neste dia?</h2><p class="dica" style="margin-top:4px">${esc(atual.nome)} · ${esc(nomeDia)}</p>
-      <p style="margin-top:10px">Ninguém trabalha nesse dia e ele conta como descanso de todos, fora das 2 folgas da semana. A semana é refeita na hora.</p>
-      <button class="btn cheio" id="duSim" style="margin-top:14px">Fechar a unidade neste dia</button><button class="btn" id="duNao" style="margin-top:8px">Deixar aberta</button>`
-    : `<h2>Abrir a unidade neste dia?</h2><p class="dica" style="margin-top:4px">${esc(atual.nome)} · ${esc(nomeDia)}</p>
-      <p style="margin-top:10px">A equipe volta a trabalhar nesse dia, com o mínimo de pessoas de sempre. A semana é refeita na hora.</p>
-      <button class="btn cheio" id="duSim" style="margin-top:14px">Abrir a unidade neste dia</button><button class="btn" id="duNao" style="margin-top:8px">Deixar fechada</button>`);
+  const cad = (fechado, cls = '') => `<svg class="du-cad ${cls}" viewBox="0 0 24 24" aria-hidden="true">${fechado ? CAD_FECHADO : CAD_ABERTO}</svg>`;
+  // os dois botões do mesmo tamanho, cada um com o cadeado do que vai acontecer (no celular, um embaixo do outro)
+  folha(`<div class="du-topo">${cad(!aberto, aberto ? '' : 'fechado')}<div><h2>${aberto ? 'Fechar a unidade neste dia?' : 'Abrir a unidade neste dia?'}</h2><p class="dica" style="margin-top:4px">${esc(atual.nome)} · ${esc(nomeDia)}</p></div></div>
+      <p style="margin-top:10px">${aberto ? 'Ninguém trabalha nesse dia e ele conta como descanso de todos, fora das 2 folgas da semana.' : 'A equipe volta a trabalhar nesse dia, com o mínimo de pessoas de sempre.'} A semana é refeita na hora.</p>
+      <div class="lado du-bts" style="margin-top:14px">
+        <button class="btn cheio" id="duSim">${cad(aberto)}<span>${aberto ? 'Fechar neste dia' : 'Abrir neste dia'}</span></button>
+        <button class="btn sec" id="duNao">${cad(!aberto)}<span>${aberto ? 'Deixar aberta' : 'Deixar fechada'}</span></button>
+      </div>`);
   $('#duNao').onclick = fechaFolha;
   $('#duSim').onclick = async () => {
-    const b = $('#duSim'); b.disabled = true; b.textContent = 'Refazendo a semana…';
+    const b = $('#duSim'); b.disabled = true; b.querySelector('span').textContent = 'Refazendo a semana…';
     try {
       const r = await api(`/api/equipes/${atual.id}/dia`, {method: 'PUT', body: {data, fecha: aberto}});
       atual.feriados_config = r.feriados_config; const eq = equipes.find(x => x.id === atual.id); if (eq) eq.feriados_config = r.feriados_config;
       fechaFolha(); semana = null; semsMes = null; telaEscala();
       toast(aberto ? `Pronto. ${atual.nome} fecha em ${dm(data)}.` : `Pronto. ${atual.nome} abre em ${dm(data)}.`);
-    } catch (e) { b.disabled = false; b.textContent = aberto ? 'Fechar a unidade neste dia' : 'Abrir a unidade neste dia'; toast(e.message); }
+    } catch (e) { b.disabled = false; b.querySelector('span').textContent = aberto ? 'Fechar neste dia' : 'Abrir neste dia'; toast(e.message); }
   };
 }
 document.addEventListener('click', ev => {
