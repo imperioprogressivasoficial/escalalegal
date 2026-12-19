@@ -1538,7 +1538,7 @@ async function telaEscala() {
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
 // no celular a célula mostra o código curto (T, F, AT...) e a legenda aparece embaixo
-const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>8h horas de trabalho no dia</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
+const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>Dia de trabalho (horas e horário de cada um)</span><span><i class="c-F"></i>F folga</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
 // horas trabalhadas: horas de um dia de trabalho da pessoa (entrada e saída do cadastro menos o intervalo;
 // plantão pelas horas do plantão; senão as horas do setor ou da unidade) e o total de dias T vezes isso
 // dia com horário diferente no cadastro (ex.: sábado sai mais cedo): {entrada, saida} daquele dia
