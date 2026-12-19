@@ -943,6 +943,9 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
   .impressao td:first-child{text-align:left;font-weight:700}
   .impressao td.T{background:var(--cor-esc-fundo,#fff)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .impressao td.F{background:var(--cor-folga,#ffe066)!important;color:var(--cor-folga-tx,#4a3a00);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700}
+  body.print-mes .impressao .imp-pag{display:block;width:100%;height:auto;max-height:190mm;object-fit:contain;break-after:page}
+  body.print-mes .impressao .imp-pag:last-child{break-after:auto}
+  .sp-fab,.sp-bal{display:none!important}
   body.print-fech main>*:not(#v-fechamento){display:none!important}
   body.print-fech #v-fechamento{display:block!important}
   body.print-rel main>*:not(#v-relatorios){display:none!important}
@@ -2924,7 +2927,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-bal{display:none!important}
 <script src="/scheduler.js?v=60"></script>
 <script src="/cadastro.js?v=39"></script>
 <script src="/ooxml.js?v=37"></script>
-<script src="/exportar.js?v=64"></script>
+<script src="/exportar.js?v=65"></script>
 <script src="/aula.js?v=41"></script>
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=2"></script>

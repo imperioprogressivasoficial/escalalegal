@@ -69,7 +69,12 @@ function conferenciaMes(q, sems, soCobertura = false) {
   // outra unidade (quadro de todas): só cobertura e dias sem escala; a análise da lei usa a unidade aberta
   if (soCobertura) return {ok: !problemas.length, problemas};
   const r = resumoPeriodo(sems);
-  r.problemas.filter(p => !/abaixo do mínimo/.test(p.titulo)).forEach(p => problemas.push(`${p.titulo}: ${p.texto}`));
+  const mm = String(q.mes).padStart(2, '0');
+  r.problemas.filter(p => !/abaixo do mínimo/.test(p.titulo)).forEach(p => {
+    const t = `${p.titulo}: ${p.texto}`, datas = [...t.matchAll(/\b\d{2}\/(\d{2})\b/g)].map(m => m[1]);
+    if (datas.length && !datas.includes(mm)) return; // só fala de dias de outro mês
+    if (!problemas.includes(t)) problemas.push(t);
+  });
   return {ok: !problemas.length, problemas};
 }
 
@@ -256,7 +261,7 @@ function ligaExportar(semsProntas) {
     try {
       const sems = semsProntas || await carregaPeriodo();
       if (!sems.length) throw new Error('Ainda não tem escala para baixar.');
-      const nome = `escala-${slug(nomeVisao())}-${sems[0].inicio}`;
+      const nome = `escala-${slug(nomeVisao())}-${emModoMes() ? (() => { const {ano, mes} = mesDoPeriodo(); return ano + '-' + String(mes).padStart(2, '0'); })() : sems[0].inicio}`;
       if (tipo === 'pdf') baixar(await pdfDaEscala(sems), nome + '.pdf');
       else if (tipo === 'xlsx') baixar(xlsxDaEscala(sems), nome + '.xlsx');
       else if (tipo === 'docx') baixar(new Blob([Ooxml.zipBytes(Ooxml.arquivosDocx(dadosOoxml(sems)))], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), nome + '.docx');
@@ -338,6 +343,15 @@ async function logoEmpresa() {
 }
 
 async function imprimirSems(sems) {
+  if (emModoMes()) {
+    const pags = await paginasDaEscala(sems);
+    $('#areaImpressao').innerHTML = pags.map(cv => `<img class="imp-pag" src="${cv.toDataURL('image/jpeg', 0.92)}" alt="">`).join('');
+    const pg = document.createElement('style'); pg.textContent = '@page{size:A4 landscape;margin:8mm}'; document.head.appendChild(pg);
+    document.body.classList.add('print-mes');
+    await Promise.all([...$('#areaImpressao').querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    window.print(); document.body.classList.remove('print-mes'); pg.remove();
+    return;
+  }
   const logo = await logoEmpresa();
   $('#areaImpressao').style.setProperty('--cor-esc-fundo', corMarca() ? corTrabalho()[0] : '#fff');
   $('#areaImpressao').style.setProperty('--cor-folga', corFolga()[0]); $('#areaImpressao').style.setProperty('--cor-folga-tx', corFolga()[1]);
@@ -424,7 +438,7 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   let y = 90;
   const mesNome = MES[q.mes - 1][0].toUpperCase() + MES[q.mes - 1].slice(1);
   ctx.fillStyle = '#0c1b33'; ctx.font = '800 26px Archivo, Arial, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText(`Quadro de folgas — ${mesNome} de ${q.ano}`, M, y + 16); y += 40;
+  ctx.fillText(`Escala ${mesNome} ${q.ano}`, M, y + 16); y += 40;
   ctx.font = '700 15px "Public Sans", Arial, sans-serif'; ctx.textAlign = 'center';
   q.dias.forEach((d, i) => {
     const cx = M + nomeW + colW * i + colW / 2;
@@ -521,7 +535,7 @@ async function jpgDaEscala(sems) { return jpgBlob(await canvasDaEscala(sems)); }
 // ---------- PDF: uma página por semana + a página da lei (feito à mão, sem biblioteca) ----------
 // No modo Mês, o PDF é a grade do mês (a mesma da tela, com as mesmas semanas) + a
 // página da lei — em vez de uma página por semana. Fora do mês, continua como antes.
-async function pdfDaEscala(sems) {
+async function paginasDaEscala(sems) {
   const paginas = [];
   const emMes = typeof modoEsc !== 'undefined' && modoEsc === 'mes' && typeof semsMes !== 'undefined' && semsMes && semsMes.length && typeof quadroMesAtual !== 'undefined' && quadroMesAtual;
   if (emMes && typeof mesTodasDados !== 'undefined' && mesTodasDados && mesTodasDados.length) {
@@ -537,6 +551,11 @@ async function pdfDaEscala(sems) {
     for (const w of sems) paginas.push(await canvasDaEscala([w], false));
     paginas.push(await canvasLei(sems));
   }
+  return paginas;
+}
+const emModoMes = () => typeof modoEsc !== 'undefined' && modoEsc === 'mes' && typeof semsMes !== 'undefined' && semsMes && semsMes.length && typeof quadroMesAtual !== 'undefined' && quadroMesAtual;
+async function pdfDaEscala(sems) {
+  const paginas = await paginasDaEscala(sems);
   const imgs = [];
   for (const cv of paginas) imgs.push({bytes: new Uint8Array(await (await jpgBlob(cv)).arrayBuffer()), w: cv.width, h: cv.height});
   return pdfDeJpegs(imgs);
