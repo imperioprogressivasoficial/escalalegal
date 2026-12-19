@@ -126,8 +126,11 @@
     {
       id: 'colaboradores', nome: 'Colaboradores e ausências', resumo: 'Cadastrar, folga fixa, falta, atestado e férias',
       perguntas: [
+        { id: 'folga-alterna', p: 'Tenho quem troca de folga toda semana (ex.: uma semana quinta e sexta, na outra sábado e domingo). Como faço?', ir: 'colaboradores', botao: 'Abrir Colaboradores',
+          r: 'Em Colaboradores, toque na pessoa, marque a Folga fixa de uma das semanas (ex.: Qui e Sex) e ligue "Reveza com outra folga, semana sim, semana não". Marque os dias da outra semana (ex.: Sáb e Dom) e diga em qual das duas estamos agora. O app alterna sozinho dali em diante. Para dois colegas que revezam entre si, faça o mesmo nos dois, um começando em cada.',
+          palavras: 'folga alternada reveza revezar semana sim semana nao troca de folga toda semana quinta sexta sabado domingo dois veterinarios medicos alternam' },
         { id: 'novos-semana-passada', p: 'Cadastrei pessoas novas, mas elas só aparecem na semana seguinte. Dá para incluir desde o começo do mês?', ir: 'escala', botao: 'Abrir a Escala',
-          r: 'Dá. Em Escala, volte até a semana em que a pessoa já trabalhava (ex.: a semana do dia 1º). O aviso azul do topo mostra quem não está nela e o botão "Incluir nesta semana": a semana é refeita com a equipe de hoje e os ajustes feitos à mão continuam. Faça o mesmo em cada semana que quiser incluir. Mês já fechado não muda; reabra em Fechamento.',
+          r: 'Dá. Em Escala, volte até a semana em que a pessoa já trabalhava (ex.: a semana do dia 1º). O aviso azul do topo mostra quem não está nela e o botão "Incluir nesta semana" (se você mudou o cadastro de alguém, o botão é "Refazer semana"): a semana é refeita com a equipe de hoje e os ajustes feitos à mão continuam. Faça o mesmo em cada semana que quiser incluir. Mês já fechado não muda; reabra em Fechamento.',
           palavras: 'pessoa nova funcionario novo incluir semana passada comecar dia 1 primeiro inicio do mes aparece so semana que vem refazer semana' },
         { id: 'prestador', p: 'Tenho prestador de serviço (PJ, autônomo, médico ou veterinário terceirizado). Como cadastro?', ir: 'colaboradores', botao: 'Abrir Colaboradores',
           r: 'Em Colaboradores, toque na pessoa e marque "Prestador de serviço (não é CLT)". Isso libera até 6 dias em Dias de trabalho por semana e tira a pessoa da conta de horas e do rodízio de domingo da CLT; ela continua contando na cobertura do dia. Use Folga fixa (ex.: domingo) e "Dias com horário diferente" (ex.: sábado 08:00 às 13:00) para o combinado com ela.',

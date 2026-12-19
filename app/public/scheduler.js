@@ -270,6 +270,8 @@
     const foraDe = f => (funcionarios[f].fora || []).filter(d => d >= 0 && d < 7 && abertos[d]);
     const fdsDe = f => (inicio && abertos[5] && abertos[6] && !e12(f) && !foraDe(f).some(d => d >= 5) && (funcionarios[f].fds === 0 || funcionarios[f].fds === 1)) ? funcionarios[f].fds : null;
     // dia do fim de semana em que f folga na semana s (5 sábado, 6 domingo), ou null
+    // folga que reveza com a fixa: semana sim, semana não a pessoa folga nos outros dias (ex.: Qui+Sex / Sáb+Dom)
+    const fixoDe = (f, s) => { const a = funcionarios[f].fixoAlt; return a && Array.isArray(a.dias) && a.dias.length && (((semAbs + s + (+a.par || 0)) % 2) + 2) % 2 === 1 ? a.dias : (funcionarios[f].fixo || []); };
     const folgaFds = (f, s) => fdsDe(f) === null ? null : (((semAbs + s + fdsDe(f)) % 2) + 2) % 2 === 0 ? 5 : 6;
     const alertas = [], ajustes = [];
     const escala = [];
@@ -337,7 +339,7 @@
         if (fds !== null && semana[f][fds] === 'T') { folgaEm(f, fds); falta--; }
         if (falta <= 0) continue;
         const precisaDomingo = fds === null && abertos[6] && domingosTrabalhados[f] >= dsDe(f) - 1 && semana[f][6] === 'T';
-        let fixos = (funcionarios[f].fixo || []).filter(d => abertos[d] && semana[f][d] === 'T' && (fds === null || d < 5));
+        let fixos = fixoDe(f, s).filter(d => abertos[d] && semana[f][d] === 'T' && (fds === null || d < 5));
         // a lei do domingo passa na frente da folga fixa
         if (precisaDomingo && !fixos.includes(6) && fixos.length >= falta) {
           folgaEm(f, 6); falta--;
@@ -397,7 +399,7 @@
       // da folga fixa e isso não pode sumir em silêncio.
       for (let f = 0; f < n; f++) {
         if (e12(f)) continue;
-        for (const d of [...new Set(funcionarios[f].fixo || [])]) {
+        for (const d of [...new Set(fixoDe(f, s))]) {
           if (!abertos[d] || semana[f][d] !== 'T' || (fdsDe(f) !== null && d >= 5)) continue;
           if (ajustes.some(a => a.semana === s && a.funcionario === f && (a.no_lugar_de || []).includes(d))) continue;
           ajustes.push({ semana: s, funcionario: f, nome: funcionarios[f].nome, dia: d,
@@ -645,7 +647,7 @@
     if (!m) return NaN;
     return m[2].length === 2 && +m[2] < 60 ? +m[1] + +m[2] / 60 : +(m[1] + '.' + m[2]);
   }
-  const api = { turnosComoCriticas, horasTurno, minutosDe, ehFuncaoGenerica, horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
+  const api = { semanaAbs, turnosComoCriticas, horasTurno, minutosDe, ehFuncaoGenerica, horasRelogio, iconeFeriado, INICIO_5X2, CICLOS, ehCiclo, ehPlantao, mediaSemanal, fdsPara, folgaFdsNa, textoPlanilha, estadoAnterior, DIAS, SETORES, OCORRENCIAS, COD_NOME, UFS, ESTADUAIS, gerarEscala, feriado, feriados, somaDias, limiteSemanal, analisar, casaFuncao, daFuncao, hm, domingoSemanasDe, domingoSemanasPessoa, horasAberto, gruposDaUnidade,
     feriadoAberto, feriadoFechado, feriadosEntre, outrasDatas, diasFeriadoFechado, diasFeriadoAberto, configFeriados, avaliar };
   if (typeof module !== 'undefined') module.exports = api; else root.Escala = api;
 })(this);

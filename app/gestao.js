@@ -270,6 +270,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       return Object.keys(o).length ? o : null; })(),
     intervalo_min: f.intervalo_min == null || f.intervalo_min === '' ? null : Math.max(0, Math.min(240, Math.round(+f.intervalo_min) || 0)),
     regime: ehCiclo(f.regime) ? f.regime : '5x2', plantao_inicio: ehCiclo(f.regime) ? dataValida(f.plantao_inicio) || hojeBR() : null,
+    folga_alterna: (() => { const a = f.folga_alterna; if (ehCiclo(f.regime) || !a || typeof a !== 'object') return null;
+      const dias = fixos(a.dias).filter(d => !fixos(f.folga_fixa).includes(d)); return dias.length && fixos(f.folga_fixa).length ? { dias, par: +a.par === 1 ? 1 : 0 } : null; })(),
     fds_alterna: !ehCiclo(f.regime) && (f.fds_alterna === 0 || f.fds_alterna === 1 || f.fds_alterna === '0' || f.fds_alterna === '1') ? +f.fds_alterna : null,
   });
   app.get('/api/equipes/:id/funcionarios', L, minhaEquipe, erro(async (req, res) => {
@@ -423,12 +425,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       horarios_dia=case when $33 then $34::jsonb else f.horarios_dia end,
       confianca=case when $35 then $36 else f.confianca end,
       prestador=case when $37 then $38 else f.prestador end,
-      so_fds=case when $39 then $40 else f.so_fds end
+      so_fds=case when $39 then $40 else f.so_fds end,
+      folga_alterna=case when $41 then $42::jsonb when $14 and $15 <> '5x2' then null else f.folga_alterna end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
       'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
-      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo, 'sem_feriado' in b, !!b.sem_feriado, 'horarios_dia' in b, f.horarios_dia ? JSON.stringify(f.horarios_dia) : null, 'confianca' in b, !!b.confianca, 'prestador' in b, !!b.prestador, 'so_fds' in b, !!b.so_fds]);
+      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo, 'sem_feriado' in b, !!b.sem_feriado, 'horarios_dia' in b, f.horarios_dia ? JSON.stringify(f.horarios_dia) : null, 'confianca' in b, !!b.confianca, 'prestador' in b, !!b.prestador, 'so_fds' in b, !!b.so_fds, 'folga_alterna' in b, f.folga_alterna ? JSON.stringify(f.folga_alterna) : null]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     // folga fixa nova é a decisão mais recente do dono: as trocas à mão dessa pessoa nas semanas que vêm saem,
     // senão o refazer reaplica a troca antiga (ex.: domingo de trabalho) por cima da folga fixa nova
@@ -468,7 +471,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // não emendar domingos trabalhados com a escala que já existe)
   async function gerarParaEquipe(req, equipe, inicio, semanas, domingoLivre) {
     const sets = await setores.daEquipe(equipe.id);
-    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, fds_alterna, sem_feriado, confianca, prestador, so_fds, turno from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome`, [equipe.id]);
+    const { rows: fs } = await q(`select id, nome, cargo, folga_fixa, folga_pref, dias_semana, setor_id, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, fds_alterna, sem_feriado, confianca, prestador, so_fds, turno, folga_alterna from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome`, [equipe.id]);
     if (!fs.length) { const e = new Error('Cadastre pelo menos uma pessoa antes de gerar a escala.'); e.status = 400; throw e; }
     const travado = await mesFechadoEntre(req.conta.id, inicio, somaDias(inicio, semanas * 7 - 1));
     if (travado) { const e = new Error(erroFechado(travado)); e.status = 409; throw e; }
@@ -484,7 +487,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const ds = domingoSemanasDe(equipe.setor);
     // semana montada para trás: o domingo de folga sai só para quem já teria domingos seguidos demais depois
     const anteriores = domingoLivre ? fs.map(f => ({ domingos: domingoLivre.has(f.id) ? domingoSemanasPessoa(f, ds) - 1 : 0, seguidos: 0 })) : ant ? estadoAnterior(ant, diasEntre(ant.inicio, inicio) / 7 - 1, fs.map(f => f.id)) : undefined;
-    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, pref: f.folga_pref || [], dias: f.dias_semana || 5, confianca: !!f.confianca, prestador: !!f.prestador, soFds: !!f.so_fds, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna, semFeriado: !!f.sem_feriado, fora: Setores.foraDoSetor(sets.find(x => x.id === f.setor_id)) })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
+    const r = gerarEscala({ funcionarios: fs.map(f => ({ nome: f.nome, fixo: f.folga_fixa, fixoAlt: f.folga_alterna || null, pref: f.folga_pref || [], dias: f.dias_semana || 5, confianca: !!f.confianca, prestador: !!f.prestador, soFds: !!f.so_fds, sexo: f.sexo, regime: f.regime, plantao: f.plantao, fds: f.fds_alterna, semFeriado: !!f.sem_feriado, fora: Setores.foraDoSetor(sets.find(x => x.id === f.setor_id)) })), abertos: equipe.abertos, minimo: equipe.minimo, semanas, ausencias,
       grupos, domingoSemanas: domingoSemanasDe(equipe.setor), feriadosFechados: fechadosFer, feriadosAbertos: await feriadosAbertosDe(req.conta.id, equipe, inicio, semanas), anteriores, inicio, aPartirDe: equipe.modelo === '6x1' ? '2999-12-27' : INICIO || undefined, semRodizio: !!domingoLivre, folgasSeparadas: !!equipe.folgas_separadas });
     // A3 — ajustes manuais não podem sumir em silêncio no refazer: a escala antiga que cobre
     // este período pode ter células trocadas à mão (PATCH). Reaplica cada override na grade nova
@@ -508,7 +511,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     }
     const { rows } = await q(`insert into escalas (equipe_id, inicio, semanas, funcionarios, abertos, minimo, dados, alertas, ajustes, setores, feriados, criticas, setor, overrides, folgas_separadas, modelo)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
-    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(ehCiclo(f.regime) && { regime: f.regime, plantao: f.plantao }), ...(f.fds_alterna != null && { fds: f.fds_alterna }), ...(f.sem_feriado && { sem_feriado: true }), ...(f.confianca && { confianca: true }), ...(f.prestador && { prestador: true }), ...(f.so_fds && { so_fds: true }), ...(f.turno && { turno: f.turno }) }))),
+    [equipe.id, inicio, semanas, JSON.stringify(fs.map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, folga_fixa: f.folga_fixa || [], folga_pref: f.folga_pref || [], dias_semana: f.dias_semana || 5, ...(f.sexo && { sexo: f.sexo }), ...(ehCiclo(f.regime) && { regime: f.regime, plantao: f.plantao }), ...(f.fds_alterna != null && { fds: f.fds_alterna }), ...(f.sem_feriado && { sem_feriado: true }), ...(f.confianca && { confianca: true }), ...(f.prestador && { prestador: true }), ...(f.so_fds && { so_fds: true }), ...(f.turno && { turno: f.turno }), ...(f.folga_alterna && { folga_alterna: f.folga_alterna }) }))),
       JSON.stringify(equipe.abertos), JSON.stringify(equipe.minimo), JSON.stringify(r.escala), JSON.stringify(r.alertas), JSON.stringify(r.ajustes || []),
       JSON.stringify(Setores.assinatura(sets)), JSON.stringify(fechadosFer.map(i => somaDias(inicio, i))),
       JSON.stringify(criticasEfetivas(equipe)), equipe.setor || null, JSON.stringify(overrides), !!equipe.folgas_separadas, equipe.modelo || '5x2']);
@@ -544,7 +547,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const hoje = hojeBR(), seg = segundaDe(dataValida(req.query.data) || hoje), dom = somaDias(seg, 6);
     const eq = req.equipe;
     const sets = await setores.daEquipe(eq.id);
-    const { rows: fs } = await q(`select id, setor_id, cargo, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, folga_fixa, folga_pref, dias_semana, fds_alterna, sem_feriado, confianca, prestador, so_fds, turno from funcionarios where equipe_id=$1 and ativo`, [eq.id]);
+    const { rows: fs } = await q(`select id, setor_id, cargo, sexo, regime, to_char(plantao_inicio, 'YYYY-MM-DD') plantao, folga_fixa, folga_pref, dias_semana, fds_alterna, sem_feriado, confianca, prestador, so_fds, turno, folga_alterna from funcionarios where equipe_id=$1 and ativo`, [eq.id]);
     const { rows: cand } = await q(`select * from escalas where equipe_id=$1 and inicio <= $2 and inicio + semanas * 7 > $3::date
       order by criado_em desc limit 10`, [eq.id, seg, dom]);
     let escala = cand.find(e => diasEntre(e.inicio, seg) % 7 === 0) || null;
@@ -571,8 +574,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // feriados fechados: escala antiga (sem a coluna) só fica velha se o período tiver feriado fechado
     const ferEsperado = escala ? (await feriadosFechadosDe(req.conta.id, eq, escala.inicio, escala.semanas)).map(i => somaDias(escala.inicio, i)) : [];
     const desatualizada = escala && (
-      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, ehCiclo(f.regime) ? f.regime + ' ' + f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds ?? null, !!f.sem_feriado, !!f.confianca, !!f.prestador, !!f.so_fds, f.turno || null]).sort((a, b) => a[0] - b[0]),
-        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, ehCiclo(f.regime) ? f.regime + ' ' + f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds_alterna ?? null, !!f.sem_feriado, !!f.confianca, !!f.prestador, !!f.so_fds, f.turno || null]).sort((a, b) => a[0] - b[0]))
+      !igual(escala.funcionarios.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, ehCiclo(f.regime) ? f.regime + ' ' + f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds ?? null, !!f.sem_feriado, !!f.confianca, !!f.prestador, !!f.so_fds, f.turno || null, JSON.stringify(f.folga_alterna || null)]).sort((a, b) => a[0] - b[0]),
+        fs.map(f => [f.id, f.setor_id ?? null, f.cargo || null, f.sexo || null, ehCiclo(f.regime) ? f.regime + ' ' + f.plantao : null, [...(f.folga_fixa || [])].sort((a, b) => a - b), [...(f.folga_pref || [])].sort((a, b) => a - b), f.dias_semana || 5, f.fds_alterna ?? null, !!f.sem_feriado, !!f.confianca, !!f.prestador, !!f.so_fds, f.turno || null, JSON.stringify(f.folga_alterna || null)]).sort((a, b) => a[0] - b[0]))
       || !igual(escala.feriados || [], ferEsperado)
       || !igual(escala.setores || [], Setores.assinatura(sets))
       || !igual(escala.abertos, eq.abertos) || !igual(escala.minimo, eq.minimo)
@@ -622,7 +625,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const refazerFuturo = !!(escala && !montada && desatualizada && podeMontar && seg > hoje);
     // semana que já passou e foi montada antes de a equipe mudar (ex.: pessoas novas): só refaz quando o dono pede
     const novos = escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0;
-    const refazerPassada = !!(escala && !montada && novos && podeMontar && seg < segundaDe(hoje));
+    const refazerPassada = !!(escala && !montada && podeMontar && seg < segundaDe(hoje) && (novos || (desatualizada && dom >= hoje.slice(0, 8) + '01')));
     res.json({ inicio: seg, escala, semana, montada, motivo, refazerAtual, refazerFuturo, refazerPassada, avisoRefazer, novos, ...avisoPlano(req) });
   }));
   // refaz as semanas a partir de uma data (depois de lançar férias ou afastamento). Nunca mexe na semana em curso.

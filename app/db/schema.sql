@@ -370,6 +370,8 @@ alter table funcionarios add column if not exists confianca boolean not null def
 alter table funcionarios add column if not exists prestador boolean not null default false;
 -- só fim de semana e feriado: trabalha sábado, domingo e feriado em que a unidade abre; folga nos outros dias
 alter table funcionarios add column if not exists so_fds boolean not null default false;
+-- folga que reveza semana sim, semana não com a folga fixa: {dias:[...], par:0|1}
+alter table funcionarios add column if not exists folga_alterna jsonb;
 -- olhinho: a pessoa continua na escala, mas não sai na escala enviada (imagem, PDF, planilha, link da equipe)
 alter table funcionarios add column if not exists oculto boolean not null default false;
 -- ordem na escala: quem marca "por último" (gerente, responsável) aparece depois dos outros

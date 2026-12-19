@@ -1372,7 +1372,7 @@ async function telaNoticias() {
 function carregaFaqCentral() {
   if (window.SuporteFAQ) return Promise.resolve(window.SuporteFAQ);
   return new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=7'; s.async = true;
+    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=8'; s.async = true;
     s.onload = () => window.SuporteFAQ ? ok(window.SuporteFAQ) : falha(new Error('Não foi possível abrir a Central de ajuda.'));
     s.onerror = () => falha(new Error('Não foi possível abrir a Central de ajuda. Confira a internet e tente de novo.'));
     document.head.appendChild(s);
