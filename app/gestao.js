@@ -620,11 +620,20 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const refazerAtual = !!(escala && !montada && desatualizada && podeMontar && seg <= hoje && seg === segundaDe(hoje));
     // M1: semana futura desatualizada que não foi refeita sozinha (mês fechado, por exemplo) também oferece o botão
     const refazerFuturo = !!(escala && !montada && desatualizada && podeMontar && seg > hoje);
-    res.json({ inicio: seg, escala, semana, montada, motivo, refazerAtual, refazerFuturo, avisoRefazer, novos: escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0, ...avisoPlano(req) });
+    // semana que já passou e foi montada antes de a equipe mudar (ex.: pessoas novas): só refaz quando o dono pede
+    const novos = escala ? fs.filter(f => !escala.funcionarios.some(x => x.id === f.id)).length : 0;
+    const refazerPassada = !!(escala && !montada && novos && podeMontar && seg < segundaDe(hoje));
+    res.json({ inicio: seg, escala, semana, montada, motivo, refazerAtual, refazerFuturo, refazerPassada, avisoRefazer, novos, ...avisoPlano(req) });
   }));
   // refaz as semanas a partir de uma data (depois de lançar férias ou afastamento). Nunca mexe na semana em curso.
   app.post('/api/equipes/:id/refazer', LE, pago, minhaEquipe, limite(30), erro(async (req, res) => {
     const hoje = hojeBR(), de = dataValida(req.body?.de) || hoje, ate = dataValida(req.body?.ate) || de;
+    // passada: o dono pediu para refazer uma semana que já passou (ex.: incluir quem entrou depois). Só aquela semana.
+    if (req.body?.passada && segundaDe(de) < segundaDe(hoje)) {
+      const sp = segundaDe(de);
+      try { const nova = await gerarParaEquipe(req, req.equipe, sp, 1); return res.json({ ok: true, refeito: true, de: sp, overrides: nova.overrides_aplicados || 0 }); }
+      catch (e) { if (e.status) return res.json({ ok: true, refeito: false, aviso: e.message }); throw e; }
+    }
     let seg = segundaDe(de > hoje ? de : hoje);
     // atual: o dono pediu para refazer a semana em curso (mudou a equipe depois de gerar)
     if (seg <= hoje && !req.body?.atual) seg = somaDias(seg, 7);

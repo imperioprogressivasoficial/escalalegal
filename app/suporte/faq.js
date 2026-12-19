@@ -126,6 +126,9 @@
     {
       id: 'colaboradores', nome: 'Colaboradores e ausências', resumo: 'Cadastrar, folga fixa, falta, atestado e férias',
       perguntas: [
+        { id: 'novos-semana-passada', p: 'Cadastrei pessoas novas, mas elas só aparecem na semana seguinte. Dá para incluir desde o começo do mês?', ir: 'escala', botao: 'Abrir a Escala',
+          r: 'Dá. Em Escala, volte até a semana em que a pessoa já trabalhava (ex.: a semana do dia 1º). O aviso azul do topo mostra quem não está nela e o botão "Incluir nesta semana": a semana é refeita com a equipe de hoje e os ajustes feitos à mão continuam. Faça o mesmo em cada semana que quiser incluir. Mês já fechado não muda; reabra em Fechamento.',
+          palavras: 'pessoa nova funcionario novo incluir semana passada comecar dia 1 primeiro inicio do mes aparece so semana que vem refazer semana' },
         { id: 'prestador', p: 'Tenho prestador de serviço (PJ, autônomo, médico ou veterinário terceirizado). Como cadastro?', ir: 'colaboradores', botao: 'Abrir Colaboradores',
           r: 'Em Colaboradores, toque na pessoa e marque "Prestador de serviço (não é CLT)". Isso libera até 6 dias em Dias de trabalho por semana e tira a pessoa da conta de horas e do rodízio de domingo da CLT; ela continua contando na cobertura do dia. Use Folga fixa (ex.: domingo) e "Dias com horário diferente" (ex.: sábado 08:00 às 13:00) para o combinado com ela.',
           palavras: 'prestador servico pj autonomo terceirizado medico veterinario nao clt 6 dias seis dias segunda a sabado' },

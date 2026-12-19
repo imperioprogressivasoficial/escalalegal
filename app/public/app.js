@@ -1493,7 +1493,8 @@ async function telaEscala() {
   let aviso = '';
   if (window.escalaRecemGerada && r.escala) aviso = `<div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Escala gerada, dentro da lei.</b><span>Toque em um nome para trocar a folga. Quando estiver certa, publique para a equipe.</span></div></div>`;
   window.escalaRecemGerada = false;
-  if (r.novos) aviso += `<div class="aviso azul">${plural(r.novos, 'pessoa nova entra', 'pessoas novas entram')} na escala a partir de ${br(soma(semData, 7))}. Esta semana fica como estava.</div>`;
+  if (r.refazerPassada && podeEditar()) aviso += `<div class="aviso azul aviso-acao"><span>${r.novos ? `${plural(r.novos, 'pessoa nova não está', 'pessoas novas não estão')} nesta semana. Quer incluir?` : 'A equipe mudou depois que esta semana foi gerada.'}</span><button type="button" class="btn-mini" id="refazPassada">${r.novos ? 'Incluir nesta semana' : 'Refazer semana'}</button></div>`;
+  else if (r.novos) aviso += `<div class="aviso azul">${plural(r.novos, 'pessoa nova entra', 'pessoas novas entram')} na escala a partir de ${br(soma(semData, 7))}. Esta semana fica como estava.</div>`;
   if (r.refazerAtual && podeEditar()) aviso += `<div class="aviso azul aviso-acao"><span>A equipe mudou depois que esta semana foi gerada.</span><button type="button" class="btn-mini" id="refazAtual">Refazer semana</button></div>`;
   // M1: semana futura desatualizada que não foi refeita sozinha também oferece o botão
   if (r.refazerFuturo && podeEditar()) aviso += `<div class="aviso azul aviso-acao"><span>A equipe mudou depois que esta semana foi gerada.</span><button type="button" class="btn-mini" id="refazAtual">Refazer semana</button></div>`;
@@ -1507,6 +1508,11 @@ async function telaEscala() {
   if ($('#refazAtual')) $('#refazAtual').onclick = async ev => {
     ev.target.disabled = true;
     try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, atual: true}}); toast(x.refeito ? 'Semana refeita.' + (x.overrides ? ` ${plural(x.overrides, 'ajuste manual foi mantido', 'ajustes manuais foram mantidos')}.` : '') : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }
+    catch (err) { toast(err.message); ev.target.disabled = false; }
+  };
+  if ($('#refazPassada')) $('#refazPassada').onclick = async ev => {
+    ev.target.disabled = true;
+    try { const x = await api(`/api/equipes/${atual.id}/refazer`, {method: 'POST', body: {de: semData, passada: true}}); toast(x.refeito ? 'Semana refeita com a equipe de hoje.' + (x.overrides ? ` ${plural(x.overrides, 'ajuste manual foi mantido', 'ajustes manuais foram mantidos')}.` : '') : x.aviso || 'Não foi possível refazer.'); semana = null; telaEscala(); }
     catch (err) { toast(err.message); ev.target.disabled = false; }
   };
   // no Mês, semana sem escala (já passou, antes da lei) não esconde o mês: o quadro mostra os dias que têm escala
