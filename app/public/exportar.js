@@ -633,7 +633,7 @@ function xlsxDaEscala(sems) {
   ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 // planilha simples (uma tabela) com cabeçalho; tipos por coluna: 'dom' cinza, 'fer' verde (ex.: banco de horas do mês)
-function xlsxTabela(titulo, cab, linhas, tipos = []) {
+function xlsxTabela(titulo, cab, linhas, tipos = [], aba = 'Banco de horas') {
   const col = i => { let t = ''; i++; while (i) { const r = (i - 1) % 26; t = String.fromCharCode(65 + r) + t; i = Math.floor((i - 1) / 26); } return t; };
   let n = 0; const L = [], fill = {dom: 2, fer: 3};
   const linha = (cels, st) => { n++; L.push(`<row r="${n}">${cels.map((v, i) => `<c r="${col(i)}${n}" t="inlineStr" s="${typeof st === 'function' ? st(i) : st}"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`).join('')}</row>`); };
@@ -654,7 +654,7 @@ function xlsxTabela(titulo, cab, linhas, tipos = []) {
   return zipar([
     {nome: '[Content_Types].xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
     {nome: '_rels/.rels', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
-    {nome: 'xl/workbook.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="Banco de horas" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+    {nome: 'xl/workbook.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(String(aba).slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`},
     {nome: 'xl/_rels/workbook.xml.rels', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
     {nome: 'xl/styles.xml', texto: styles},
     {nome: 'xl/worksheets/sheet1.xml', texto: sheet},

@@ -908,6 +908,8 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .du-topo .du-cad{width:40px;height:40px;padding:8px;border-radius:12px;background:#eef3fb;color:var(--azul)}.du-topo .du-cad.fechado{background:#fdecec;color:#c0392b}
 .du-bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.du-bts .btn{display:flex;align-items:center;justify-content:center;gap:8px;margin:0}
 @media(max-width:640px){.du-bts{grid-template-columns:1fr}}
+.rel-esc{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rel-esc input{width:auto;flex:none;margin:0;min-height:0}.rel-esc label{display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--linha);border-radius:10px;cursor:pointer;font-weight:600}@media(max-width:640px){.rel-esc{grid-template-columns:1fr}}
+.h1-aula{margin-left:10px;font:600 .82rem/1 var(--corpo);color:var(--azul);vertical-align:middle;white-space:nowrap}
 .ca-atalhos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;max-width:860px;margin:4px 0 16px}
 .ca-at{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;text-align:left;background:var(--sup);border:1px solid var(--linha);border-radius:14px;padding:14px;cursor:pointer;font:inherit;color:inherit}
 .ca-at:hover{border-color:var(--azul)}
@@ -2725,11 +2727,11 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-bal{display:none!important}
     </section>
     <section class="vista hide" id="v-ocorrencias">
       <div class="abas" data-abas="colaboradores"></div>
-      <h1>Ausências e férias</h1>
-      <p class="sub">Faltas, atestados, afastamentos, folgas extras e banco de horas do mês. Já aparecem na escala e no fechamento.</p>
+      <h1>Ausências</h1>
+      <p class="sub" id="ocSub">Faltas, atestados, afastamentos, folgas extras e banco de horas do mês. Já aparecem na escala e no fechamento.</p>
       <input id="ocMes" type="hidden">
       <div class="sem-nav mes-nav" id="ocMesNav"></div>
-      <button class="btn cheio edita" data-faltar style="margin-bottom:16px">Lançar ausência ou férias</button>
+      <button class="btn cheio edita" data-faltar id="ocLancar" style="margin-bottom:16px">Lançar ausência</button>
       <ul class="oc-lista" id="ocLista"></ul>
     </section>
 
@@ -2762,7 +2764,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-bal{display:none!important}
         <div class="sem-nav mes-nav" id="relMesNav"></div>
         <div><label for="relEq" style="margin-top:0">Unidade</label><select id="relEq"></select></div>
       </div>
-      <div class="acoes" id="relAcoes" style="margin:0 0 14px"><button class="btn azul" id="btnRelCsv">Baixar planilha</button><button class="btn sec" id="btnRelImp">Imprimir</button></div>
+      <div class="acoes" id="relAcoes" style="margin:0 0 14px"><button class="btn azul" id="btnRelBaixar">Baixar relatório</button><button class="btn sec" id="btnRelImp">Imprimir</button></div>
       <div id="relCorpo"></div>
     </section>
 
@@ -2922,18 +2924,18 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-bal{display:none!important}
 <script src="/scheduler.js?v=59"></script>
 <script src="/cadastro.js?v=39"></script>
 <script src="/ooxml.js?v=37"></script>
-<script src="/exportar.js?v=63"></script>
-<script src="/aula.js?v=40"></script>
+<script src="/exportar.js?v=64"></script>
+<script src="/aula.js?v=41"></script>
 <script src="/extras.js?v=39"></script>
 <script src="/atualizando.js?v=2"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=128"></script>
+<script src="/inicio.js?v=129"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
 <script src="/extras-materiais.js?v=43"></script>
 <script src="/play.js?v=1"></script>
-<script src="/app.js?v=135"></script>
-<script src="/escalinha.js?v=3"></script>
-<script src="/relatorios.js?v=1"></script>
+<script src="/app.js?v=136"></script>
+<script src="/escalinha.js?v=4"></script>
+<script src="/relatorios.js?v=2"></script>
 <script src="/colaborador.js?v=2"></script>
 <script src="/teste.js?v=2"></script>
 <script src="/suporte.js?v=14" defer></script>

@@ -92,11 +92,36 @@ async function telaRelatorios(tipo) {
 }
 $('#relMes').onchange = () => telaRelatorios(relTipo);
 $('#relEq').onchange = () => telaRelatorios(relTipo);
-$('#btnRelImp').onclick = () => { document.body.classList.add('print-rel'); window.print(); document.body.classList.remove('print-rel'); };
-$('#btnRelCsv').onclick = () => {
-  if (!relAtual) return;
+// Baixar: a pessoa escolhe o relatório e o formato (Excel, PDF, CSV), tudo feito no aparelho
+const relNomeArq = t => `relatorio-${t || 'resumo'}-${$('#relMes').value}`;
+function relCsv(r, t) {
   const cel = v => { const s = Escala.textoPlanilha(v); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const csv = '﻿' + [relAtual.cab, ...relAtual.linhas].map(r => r.map(cel).join(';')).join('\r\n');
-  baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `relatorio-${relTipo || 'resumo'}-${$('#relMes').value}.csv`);
-  toast('Planilha baixada. Abre no Excel e no Google Planilhas.');
+  const csv = '\ufeff' + [r.cab, ...r.linhas].map(l => l.map(cel).join(';')).join('\r\n');
+  baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), relNomeArq(t) + '.csv');
+}
+function relImprime() { document.body.classList.add('print-rel'); window.print(); document.body.classList.remove('print-rel'); }
+$('#btnRelImp').onclick = relImprime;
+$('#btnRelBaixar').onclick = () => {
+  if (!relDados) return;
+  let escolhido = relTipo;
+  const L = relDados.linhas;
+  folha(`<h2>Baixar relatório</h2><p class="dica" style="margin-top:4px">${esc($('#relSub').textContent)}</p>
+    <p style="margin:12px 0 6px;font-weight:700">Qual relatório?</p>
+    <div class="rel-esc" role="radiogroup" aria-label="Qual relatório">${REL_TIPOS.map(([t, n]) => `<label class="chk"><input type="radio" name="relEsc" value="${t}" ${t === relTipo ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+    <p style="margin:14px 0 6px;font-weight:700">Em qual formato?</p>
+    <div class="opcoes-grandes rel-fmt">
+      <button type="button" data-fmt="xlsx">Excel (.xlsx)<small>Abre no Excel e no Google Planilhas, com as colunas certinhas</small></button>
+      <button type="button" data-fmt="pdf">PDF<small>Para guardar ou mandar ao contador. Na tela de impressão, escolha Salvar como PDF</small></button>
+      <button type="button" data-fmt="csv">CSV<small>Texto separado por ponto e vírgula, para outros sistemas</small></button>
+    </div>`);
+  $$('#folha [name=relEsc]').forEach(r => r.onchange = () => { escolhido = r.value; });
+  $$('#folha [data-fmt]').forEach(b => b.onclick = async () => {
+    const t = escolhido, r = L.length ? REL[t](relDados, L) : null;
+    if (!r || !r.linhas.length) return toast('Esse relatório está vazio neste mês.');
+    const nome = REL_TIPOS.find(x => x[0] === t)[1];
+    fechaFolha();
+    if (b.dataset.fmt === 'csv') { relCsv(r, t); toast('Relatório baixado em CSV.'); }
+    else if (b.dataset.fmt === 'xlsx') { baixar(xlsxTabela(`${nome} · ${$('#relSub').textContent}`, r.cab, r.linhas.map(l => l.map(v => v == null ? '' : String(v))), [], nome), relNomeArq(t) + '.xlsx'); toast('Relatório baixado em Excel.'); }
+    else { if (t !== relTipo) { history.replaceState(null, '', '#relatorios' + (t ? '/' + t : '')); await telaRelatorios(t); } relImprime(); }
+  });
 };

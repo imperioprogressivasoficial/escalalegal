@@ -680,7 +680,7 @@ function itensMenu() {
   // grupo: [rota principal, título, subitens [[rota, título]]]. Os subitens abrem embaixo do item (sanfona), no computador e no celular.
   const escala = ['escala', 'Escala', [['escala', 'Dia'], ['escala/semana', 'Semana'], ['escala/mes', 'Mês'], ['feriados', 'Feriados'],
     ...(ed ? [['escala/publicar', 'Enviar escala']] : [])]];
-  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ...(!mc ? [['colaboradores/setores', 'Setores']] : []), ['colaboradores/banco', 'Banco de horas']]];
+  const colab = ['colaboradores', 'Colaboradores', [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências'], ['colaboradores/ferias', 'Férias'], ['colaboradores/funcoes', 'Funções'], ...(!mc ? [['colaboradores/setores', 'Setores']] : []), ['colaboradores/banco', 'Banco de horas']]];
   const fech = ['fechamento', 'Fechamento', [['fechamento', 'Fechar competência'], ...(dono ? [['fechamento/contabilidade', 'Acesso da contabilidade']] : [])]];
   const rel = ['relatorios', 'Relatórios', REL_TIPOS.map(([t, n]) => [t ? 'relatorios/' + t : 'relatorios', n])];
   const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(dono ? [['empresa', 'Dados da empresa']] : []),
@@ -1023,7 +1023,7 @@ function tourInterface() {
   const passos = [
     ['[data-lat="inicio"]', 'Início', 'Seu painel: o próximo passo, quem trabalha hoje em cada unidade e os próximos feriados.'],
     ['[data-grupo="escala"]', 'Escala', 'Dia, Semana e Mês, com "Visualizar por" para escolher o jeito de ver. Aqui também ficam Feriados e o Enviar escala para a equipe.'],
-    ['[data-grupo="colaboradores"]', 'Colaboradores', 'A equipe, Ausências e férias (com filtro por tipo), Funções, Setores e Banco de horas.'],
+    ['[data-grupo="colaboradores"]', 'Colaboradores', 'A equipe, Ausências, Férias, Funções, Setores e Banco de horas.'],
     ['[data-grupo="fechamento"]', 'Fechamento', 'Confira a lista, feche o mês e veja quando a contabilidade abriu ou baixou.'],
     ['[data-grupo="relatorios"]', 'Relatórios', 'Novo. Resumo do mês, domingos e feriados trabalhados, ausências, banco de horas e cobertura por dia. Baixe a planilha ou imprima.'],
     ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso, direto no app. O que você tem fica com uma estrelinha.'],
@@ -1248,7 +1248,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // ================= busca de páginas (topo no computador, gaveta no celular) =================
 // Procura nas telas do menu e em palavras que o cliente usa ("férias", "pdf", "senha", "renovar"...).
 const BUSCA_EXTRA = [
-  ['colaboradores/ausencias', 'Ausências e férias', 'ferias atestado falta afastamento licenca folga extra'],
+  ['colaboradores/ausencias', 'Ausências', 'atestado falta afastamento licenca folga extra'],
+  ['colaboradores/ferias', 'Férias', 'ferias descanso anual 30 dias'],
   ['colaboradores/funcoes', 'Funções', 'funcao funcoes cargo cargos caixa gerente cozinha cadastrar funcao'],
   ['colaboradores/banco', 'Banco de horas', 'banco de horas hora extra compensar compensacao saldo credito atraso'],
   ['escala', 'Trocar uma folga', 'trocar folga mudar folga ajustar escala dia'],
@@ -1371,7 +1372,7 @@ async function telaNoticias() {
 function carregaFaqCentral() {
   if (window.SuporteFAQ) return Promise.resolve(window.SuporteFAQ);
   return new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=5'; s.async = true;
+    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=6'; s.async = true;
     s.onload = () => window.SuporteFAQ ? ok(window.SuporteFAQ) : falha(new Error('Não foi possível abrir a Central de ajuda.'));
     s.onerror = () => falha(new Error('Não foi possível abrir a Central de ajuda. Confira a internet e tente de novo.'));
     document.head.appendChild(s);

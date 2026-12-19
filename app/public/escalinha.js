@@ -74,7 +74,7 @@
   const FORMATO = { pdf: 'pdf', imagem: 'jpg', jpg: 'jpg', excel: 'xlsx', xlsx: 'xlsx', word: 'docx', docx: 'docx', powerpoint: 'pptx', pptx: 'pptx', csv: 'csv' };
   const LOGO = { pdf: 'pdf', jpg: 'jpg', xlsx: 'excel', docx: 'word', pptx: 'powerpoint', csv: 'csv', zap: 'whatsapp', copiar: 'texto', imprimir: 'imprimir', link: 'link', individual: 'whatsapp', 'todas-pdf': 'pdf', 'todas-jpg': 'jpg' };
   const TELAS = { escala: 'Escala do dia', 'escala/semana': 'Escala da semana', 'escala/mes': 'Escala do mês', 'escala/pedidos': 'Pedidos e ciência', 'escala/publicar': 'Enviar escala',
-    colaboradores: 'Colaboradores', 'colaboradores/ausencias': 'Ausências e férias', 'colaboradores/funcoes': 'Funções', 'colaboradores/banco': 'Banco de horas',
+    colaboradores: 'Colaboradores', 'colaboradores/ausencias': 'Ausências', 'colaboradores/ferias': 'Férias', 'colaboradores/funcoes': 'Funções', 'colaboradores/banco': 'Banco de horas',
     fechamento: 'Fechamento', 'fechamento/contabilidade': 'Acesso da contabilidade', relatorios: 'Relatórios', feriados: 'Feriados', unidades: 'Unidades e empresas', plano: 'Meu plano', aula: 'Aulas', ajuda: 'Central de ajuda' };
   // marca → {x: código de exportar.js, ou ir: rota}
   function acaoDe(tipo, arg) {

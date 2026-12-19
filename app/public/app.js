@@ -22,7 +22,7 @@ const II_TEXTO = {
   turnos: 'Turno é um horário fixo dentro do dia (manhã, tarde, noite ou plantão). Cada pessoa fica num turno e a escala garante o mínimo de gente em cada um, todo dia aberto. Para o plantão de 12 horas use o modelo dia e noite.',
   minimo: 'Quantas pessoas trabalham no dia e, entre parênteses, o mínimo que você definiu em Menu → Configurações → Funcionamento. Em vermelho: faltou gente.',
   saldoAntes: 'Horas que a pessoa já trazia antes deste mês. Só dá para digitar no primeiro mês dela; depois vem sozinho do mês anterior.',
-  noMes: 'Soma do mês: as horas digitadas em cada dia mais a folga banco (FB) e o que foi lançado à mão em Ausências e férias.',
+  noMes: 'Soma do mês: as horas digitadas em cada dia mais a folga banco (FB) e o que foi lançado à mão em Ausências.',
   saldo: 'Saldo de antes mais o mês. Positivo: a empresa deve horas para a pessoa. Negativo: a pessoa deve horas para a empresa.',
   prazo: 'Tempo para compensar as horas do banco: 6 meses com acordo individual por escrito, 12 meses só com acordo ou convenção coletiva (CLT, art. 59). Hora não compensada no prazo é paga como hora extra.',
   feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
@@ -42,10 +42,16 @@ const II_TEXTO = {
   preferencia: 'Dias em que a pessoa prefere folgar. O app tenta, mas pode mudar para cobrir o mínimo do dia ou cumprir a lei. Para garantir, use a folga fixa.',
   feriadoPessoa: 'Marcado: nos feriados em que a unidade abre, a pessoa entra na escala normalmente (recebe o dia em dobro ou ganha outra folga). Desmarcado: ela folga em todo feriado e continua com as 2 folgas da semana, sem você lançar nada à mão.',
   diasSemana: 'Quantos dias a pessoa trabalha por semana. 5 = 2 folgas (a 5x2). Com 4 dias ela ganha 3 folgas toda semana. Se alguém aparece com folga demais, confira aqui.',
+  telaColab: 'Aqui fica cada pessoa da equipe. Toque no nome para mudar função, setor, jornada (5x2, 12x36, só fim de semana), horário, folga fixa e dias por semana. A escala usa tudo isso para montar as folgas.',
+  telaFuncoes: 'Função é o trabalho da pessoa: Caixa, Cozinha, Gerente. Crie as funções da unidade aqui e escolha a de cada colaborador. Renomear leva todo mundo junto. A função que não pode faltar em dia nenhum tem o mínimo em Configurações → Funcionamento.',
+  telaSetores: 'Setor é uma parte da unidade com o próprio mínimo de gente por dia, como açougue, caixa ou cozinha. Sem setor, a escala vale para a unidade toda. Setor é o lugar; função é o trabalho.',
+  telaAusencias: 'Falta, atestado, afastamento e folga extra. Lançou, a escala se ajusta sozinha e o lançamento entra no fechamento do mês. Dá para guardar a foto do atestado.',
+  telaFerias: 'Quem está de férias e quem vai sair. Lance com antecedência: nos dias de férias a pessoa sai da escala e as folgas dos outros são refeitas para cobrir. Entra no fechamento do mês.',
+  telaBanco: 'Horas a mais viram crédito e horas a menos viram débito. Digite na Planilha do mês, como na planilha do ponto. Folga banco (FB) desconta as horas de um dia. O saldo entra no fechamento.',
   contabilidade: 'Libere o e-mail do seu contador: ele vê as escalas, faltas, atestados e férias, e baixa o fechamento do mês, sem poder mudar nada. Não tem custo.',
 };
 // para cada izinho: [aula (#aula/...), categoria da Central de ajuda]
-const II_LINK = { fx: ['folgas', 'colaboradores'], fb: ['folgas', 'banco'], minimo: [null, 'escala'], saldoAntes: ['banco', 'banco'], noMes: ['banco', 'banco'], saldo: ['banco', 'banco'],
+const II_LINK = { telaColab: [null, 'colaboradores'], telaFuncoes: ['funcoes', 'colaboradores'], telaSetores: ['setores', 'escala'], telaAusencias: ['ausencias', 'colaboradores'], telaFerias: ['ferias', 'colaboradores'], telaBanco: ['banco', 'banco'], fx: ['folgas', 'colaboradores'], fb: ['folgas', 'banco'], minimo: [null, 'escala'], saldoAntes: ['banco', 'banco'], noMes: ['banco', 'banco'], saldo: ['banco', 'banco'],
   prazo: ['banco', 'banco'], feriadoAbre: ['4', 'escala'], descontar: ['folgas', 'banco'], jornada: [null, 'colaboradores'], folgaFixa: ['folgas', 'colaboradores'], ultimo: [null, 'colaboradores'],
   competencia: [null, 'fechamento'], horasDia: ['virada', 'escala'], horasSetor: [null, 'escala'], minimoDia: [null, 'escala'], enviar: [null, 'publicar'], ciencia: [null, 'publicar'], fds: ['folgas', 'colaboradores'],
   preferencia: ['folgas', 'colaboradores'], contabilidade: [null, 'fechamento'], diasSemana: [null, 'colaboradores'], feriadoPessoa: ['4', 'escala'] };
@@ -291,7 +297,7 @@ function telaSetores() {
   queueMicrotask(() => pintaAbas('colaboradores', 'setores'));
   const v = $('#v-setores'), ed = podeEditar(), sugest = (seg(atual?.setor).funcoes || []).filter(n => !setoresU.some(s => s.nome.toLowerCase() === n.toLowerCase())).slice(0, 5);
   if (!atual) return ir('comecar');
-  v.innerHTML = `<div class="abas" data-abas="colaboradores"></div><h1>Setores</h1>
+  v.innerHTML = `<div class="abas" data-abas="colaboradores"></div><h1>Setores${ii('telaSetores')}<a class="h1-aula" href="#aula/setores">Ver a aula</a></h1>
     <p class="sub">Divida ${esc(atual.nome)} em setores, como açougue ou frente de caixa. Cada setor tem o próprio mínimo por dia, e a escala garante esse número.</p>
     ${ed ? `<form class="add-pessoa" id="formSetor"><input id="setNome" placeholder="Nome do setor. Ex.: Açougue" maxlength="60" autocomplete="off"><button class="btn">Adicionar</button></form>
       ${sugest.length ? `<p class="setor-sug">Sugestões: ${sugest.map(n => `<button type="button" class="chip-sug" data-sug="${esc(n)}">+ ${esc(n)}</button>`).join('')}</p>` : ''}` : ''}
@@ -374,7 +380,7 @@ const ir = h => { if (location.hash === '#' + h) rota(); else location.hash = h;
 window.ir = ir; // inicio.js e suporte.js chamam por window.ir
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); if ($('#folha').open) fechaFolha(); ir(b.dataset.ir); if (b.dataset.foco) setTimeout(() => { const x = document.getElementById(b.dataset.foco); if (x) { x.scrollIntoView({block: 'center'}); x.focus({preventScroll: true}); } }, 300); }
-  if (e.target.closest('[data-faltar]')) folhaFaltar();
+  if (e.target.closest('[data-faltar]')) { if (location.hash.startsWith('#colaboradores/ferias')) folhaAusencia({tipo: 'ferias', data: hojeIso()}); else folhaFaltar(); }
 });
 // endereços antigos (links salvos, avisos, e-mails) -> os de agora
 const ALIAS = { resultado: 'escala', personalizar: 'escala', tabela: 'escala/mes', ocorrencias: 'colaboradores/ausencias', pessoas: 'colaboradores',
@@ -407,7 +413,7 @@ function pintaGuia(vista, v) {
   if (!aqui) $$(`#v-${vista} .btn:not(.sec)`).forEach(b => { if (!b.closest('.guia') && !b.closest('.vazio') && !b.closest('.avaliador')) { b.dataset.guiaSec = b.classList.contains('azul') ? 'azul' : '-'; b.classList.add('sec'); b.classList.remove('azul'); } });
 }
 // rota -> seção da página
-const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' ? 'ocorrencias' : x === 'banco' ? 'banco' : x === 'funcoes' ? 'funcoes' : x === 'setores' ? 'setores' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento', relatorios: () => 'relatorios' };
+const VISTA = { configuracoes: () => 'mais', colaboradores: x => x === 'ausencias' || x === 'ferias' ? 'ocorrencias' : x === 'banco' ? 'banco' : x === 'funcoes' ? 'funcoes' : x === 'setores' ? 'setores' : 'pessoas', fechamento: x => x === 'contabilidade' ? 'acessos' : 'fechamento', relatorios: () => 'relatorios' };
 let rotaAtual = '';
 let mesTodas = ler('mes:todas') === '1'; // mês: quadro de todas as unidades juntas
 // modo de ver a escala dentro de Dia/Semana/Mês: quadro (padrão), por colaborador ou agenda
@@ -457,7 +463,7 @@ async function rota() {
     else if (v === 'inicio') await telaInicio();
     else if (v === 'escala') { modoEsc = ['semana', 'mes'].includes(extra) ? extra : 'dia'; await telaEscala(); if (extra === 'publicar') folhaExportar(); if (extra === 'pedidos' && typeof folhaColab === 'function') folhaColab().catch(e => toast(e.message)); }
     else if (vista === 'pessoas') telaPessoas();
-    else if (vista === 'ocorrencias') await telaOcorrencias();
+    else if (vista === 'ocorrencias') { ocModo = extra === 'ferias' ? 'ferias' : 'ausencias'; await telaOcorrencias(); }
     else if (vista === 'banco') await telaBanco();
     else if (vista === 'funcoes') telaFuncoes();
     else if (vista === 'setores') telaSetores();
@@ -479,12 +485,13 @@ async function rota() {
     else if (v === 'empresa') { await telaEmpresa(); if (extra === 'historico') $('#listaHist')?.scrollIntoView({block: 'start'}); }
     else if (v === 'conta') telaConta();
     else if (v === 'escalinha') { if (window.telaEscalinha) telaEscalinha($('#v-escalinha')); else return ir('inicio'); }
+    explicaTela(vista);
     ultGuia = [vista, v]; pintaGuia(vista, v);
   } catch (err) { toast(err.message); }
 }
 // abas no topo de Colaboradores (colaboradores | ausências) e de Fechamento (competência | contabilidade)
 function pintaAbas(v, extra) {
-  const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências e férias'], ['colaboradores/funcoes', 'Funções'], ...(ehModoContador() ? [] : [['colaboradores/setores', 'Setores']]), ['colaboradores/banco', 'Banco de horas']],
+  const abas = { colaboradores: [['colaboradores', 'Colaboradores'], ['colaboradores/ausencias', 'Ausências'], ['colaboradores/ferias', 'Férias'], ['colaboradores/funcoes', 'Funções'], ...(ehModoContador() ? [] : [['colaboradores/setores', 'Setores']]), ['colaboradores/banco', 'Banco de horas']],
     relatorios: REL_TIPOS.map(([t, n]) => [t ? 'relatorios/' + t : 'relatorios', n]),
     fechamento: conta.papel === 'dono' && (!jor || fato('publicada') || fato('contador') || extra === 'contabilidade') ? [['fechamento', 'Fechar competência'], ['fechamento/contabilidade', 'Acesso da contabilidade']] : [] }[v];
   $$('[data-abas]').forEach(el => {
@@ -1795,7 +1802,7 @@ function folhaPessoaDia(f, d) {
   const botoesDias = (lista, acao) => `<div class="dias-escolha">${lista.map(i => `<button data-${acao}="${i}">${DIA_LONGO[i]}<small>${dm(soma(semData, i))}</small></button>`).join('')}</div>`;
   if (COD[c]) {
     return folha(`<h2>${esc(nome)}</h2><p style="margin-top:6px">${esc(COD[c])} ${quando}.</p>
-      <div class="opcoes-grandes"><button data-ir="colaboradores/ausencias">Ver ou apagar o que foi lançado<small>Ausências e férias do mês</small></button></div>`);
+      <div class="opcoes-grandes"><button data-ir="colaboradores/ausencias">Ver ou apagar o que foi lançado<small>Ausências do mês</small></button></div>`);
   }
   if (!e.abertos[d]) {
     // dia em que a unidade fecha: já conta como folga; daqui dá para lançar a outra folga da semana
@@ -2017,7 +2024,7 @@ async function refazPorOcorrencia(o) {
   const f = funcs.find(x => x.id === o.funcionario_id), eqId = o.equipe_id || f?.equipe_id || atual.id;
   return api(`/api/equipes/${eqId}/refazer`, {method: 'POST', body: {de: o.inicio, ate: o.fim}}).catch(() => ({}));
 }
-const recarregaOcorrencia = () => { semana = null; if (location.hash.startsWith('#colaboradores/banco')) telaBanco(); else if (location.hash.startsWith('#colaboradores/ausencias')) telaOcorrencias(); else if (location.hash.startsWith('#escala') || !location.hash) telaEscala(); };
+const recarregaOcorrencia = () => { semana = null; if (location.hash.startsWith('#colaboradores/banco')) telaBanco(); else if (/^#colaboradores\/(ausencias|ferias)/.test(location.hash)) telaOcorrencias(); else if (location.hash.startsWith('#escala') || !location.hash) telaEscala(); };
 // depois de lançar ausência: dias de hoje em diante que ficaram abaixo do mínimo, e quem está de folga para chamar
 async function avisoCobertura(o) {
   if (!['atestado', 'falta', 'ferias', 'afastamento'].includes(o.tipo) || !o.inicio) return '';
@@ -2337,7 +2344,7 @@ function folhaExtrato(fid) {
     ${p.lancamentos.length ? `<ul class="bh-extrato">${p.lancamentos.map(l => `<li><span><b>${br(l.data)}</b> · ${esc(l.obs || (l.horas > 0 ? 'Hora extra' : 'Horas a menos'))}<small>${l.por ? 'Lançado por ' + esc(l.por) : ''}</small></span>
       <b class="bh-saldo ${l.horas > 0 ? 'pos' : 'neg'}">${hBR(l.horas)}</b>${ed && !l.vinculo ? `<button type="button" class="btn-mini" data-apaga="${l.id}" aria-label="Apagar lançamento de ${br(l.data)}">Apagar</button>` : ''}</li>`).join('')}</ul>`
       : '<p class="dica" style="margin-top:12px">Nenhum lançamento ainda.</p>'}
-    ${p.lancamentos.some(l => l.vinculo) ? '<p class="dica">Para desfazer um desconto de folga de compensação, apague a folga em Ausências e férias.</p>' : ''}`);
+    ${p.lancamentos.some(l => l.vinculo) ? '<p class="dica">Para desfazer um desconto de folga de compensação, apague a folga em Ausências.</p>' : ''}`);
   if ($('#exLancar')) $('#exLancar').onclick = () => folhaBancoTipo(fid);
   $$('[data-apaga]').forEach(b => b.onclick = async () => { try { await api(`/api/ocorrencias/${b.dataset.apaga}`, {method: 'DELETE'}); fechaFolha(); toast('Lançamento apagado.'); telaBanco(); } catch (e) { toast(e.message); } });
 }
@@ -2790,29 +2797,45 @@ function pintaMesNav(id, rotulo) {
   nav.innerHTML = `<button type="button" class="seta" data-passo-mes="-1" aria-label="Mês anterior">‹</button><div class="tit" aria-live="polite"><b>${MES[m - 1]} de ${a}</b><small>${rotulo}</small></div><button type="button" class="seta" data-passo-mes="1" aria-label="Próximo mês">›</button>`;
   nav.querySelectorAll('[data-passo-mes]').forEach(b => b.onclick = () => { const d = new Date(a, m - 1 + +b.dataset.passoMes, 15); campo.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; campo.onchange(); });
 }
-let ocFiltro = '';
+let ocFiltro = '', ocModo = 'ausencias';
+// izinho + "Ver a aula" ao lado do título das telas de cadastro (cada funcionalidade com a sua explicação)
+const TELA_EXPLICA = { pessoas: 'telaColab', funcoes: 'telaFuncoes', setores: 'telaSetores', banco: 'telaBanco' };
+function explicaTela(vista) {
+  const k = vista === 'ocorrencias' ? (ocModo === 'ferias' ? 'telaFerias' : 'telaAusencias') : TELA_EXPLICA[vista]; if (!k) return;
+  const h1 = $(`#v-${vista} h1`); if (!h1 || h1.querySelector('.ii')) return;
+  const aula = (II_LINK[k] || [])[0];
+  h1.insertAdjacentHTML('beforeend', `${ii(k)}${aula ? `<a class="h1-aula" href="#aula/${aula}">Ver a aula</a>` : ''}`);
+}
 async function telaOcorrencias() {
+  const fer = ocModo === 'ferias';
   if (!$('#ocMes').value) $('#ocMes').value = mesAtual();
-  pintaMesNav('ocMes', 'Ausências do mês');
-  const [de, ate] = limitesMes($('#ocMes').value);
-  const todas = await api(`/api/ocorrencias?de=${de}&ate=${ate}`);
+  const h1 = $('#v-ocorrencias h1'); h1.textContent = fer ? 'Férias' : 'Ausências';
+  $('#ocSub').textContent = fer ? 'Quem está de férias agora e quem vai sair nos próximos 12 meses. A escala já tira a pessoa nesses dias.' : 'Faltas, atestados, afastamentos, folgas extras e banco de horas do mês. Já aparecem na escala e no fechamento.';
+  $('#ocLancar').textContent = fer ? 'Lançar férias' : 'Lançar ausência';
+  $('#ocMesNav').hidden = fer;
+  // férias: de 60 dias atrás a 1 ano para frente, sem navegar mês a mês
+  const [de, ate] = fer ? [soma(hojeIso(), -60), soma(hojeIso(), 365)] : (pintaMesNav('ocMes', 'Ausências do mês'), limitesMes($('#ocMes').value));
+  const todas = (await api(`/api/ocorrencias?de=${de}&ate=${ate}`)).filter(o => fer ? o.tipo === 'ferias' : o.tipo !== 'ferias')
+    .sort((x, y) => fer ? String(x.inicio).localeCompare(String(y.inicio)) : 0);
   // filtro: férias, faltas e atestados, afastamento, folga extra, banco de horas (só aparecem os que têm lançamento no mês)
   const grupoOc = t => ['falta', 'atestado'].includes(t) ? 'faltas' : t;
-  const FILTRO_OC = [['', 'Todas'], ['ferias', 'Férias'], ['faltas', 'Faltas e atestados'], ['afastamento', 'Afastamentos'], ['folga_extra', 'Folgas extras'], ['banco_horas', 'Banco de horas']];
+  const FILTRO_OC = [['', 'Todas'], ['faltas', 'Faltas e atestados'], ['afastamento', 'Afastamentos'], ['folga_extra', 'Folgas extras'], ['banco_horas', 'Banco de horas']];
   const conta_ = k => todas.filter(o => !k || grupoOc(o.tipo) === k).length;
   if (ocFiltro && !conta_(ocFiltro)) ocFiltro = '';
   let fil = $('#ocFiltro'); if (!fil) { fil = document.createElement('div'); fil.id = 'ocFiltro'; fil.className = 'oc-filtro'; fil.setAttribute('role', 'group'); fil.setAttribute('aria-label', 'Filtrar ausências'); $('#ocLista').before(fil); }
   const chips = FILTRO_OC.filter(([k]) => !k || conta_(k));
-  fil.hidden = chips.length < 3;
+  fil.hidden = fer || chips.length < 3; fil.style.display = fil.hidden ? "none" : "";
   fil.innerHTML = chips.map(([k, t]) => `<button type="button" class="chip${ocFiltro === k ? ' on' : ''}" aria-pressed="${ocFiltro === k}" data-ocf="${k}">${t} <span>${conta_(k)}</span></button>`).join('');
   fil.querySelectorAll('[data-ocf]').forEach(b => b.onclick = () => { ocFiltro = b.dataset.ocf; telaOcorrencias(); });
   const lista = todas.filter(o => !ocFiltro || grupoOc(o.tipo) === ocFiltro);
   const dias = o => o.tipo === 'banco_horas' ? `${+o.horas > 0 ? '+' : ''}${hmBH(+o.horas)}` : plural(Math.round((Date.parse(o.fim) - Date.parse(o.inicio)) / 864e5) + 1, 'dia', 'dias');
-  $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li class="oc-item">${avc(o.funcionario)}<div class="oc-meio"><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span><br>
+  const hj = hojeIso(), quando = o => !fer ? '' : String(o.fim).slice(0, 10) < hj ? ' <span class="dica">· já voltou</span>' : String(o.inicio).slice(0, 10) <= hj ? ' <span class="tipo tipo-ferias">De férias agora</span>' : '';
+  $('#ocLista').innerHTML = lista.length ? lista.map(o => `<li class="oc-item">${avc(o.funcionario)}<div class="oc-meio"><b>${esc(o.funcionario)}</b> <span class="tipo tipo-${o.tipo}">${esc(ROTULO[o.tipo])}</span>${quando(o)}<br>
       <span class="dica">${o.inicio === o.fim ? br(o.inicio) : br(o.inicio) + ' a ' + br(o.fim)} · ${dias(o)}${equipes.length > 1 ? ' · ' + esc(o.equipe) : ''}</span></div>
       <div class="oc-acoes">${o.anexo_tipo ? `<button class="link" data-ver-anx="${o.id}">Ver ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : COM_ANEXO.includes(o.tipo) && podeEditar() ? `<button class="link" data-add-anx="${o.id}">Guardar ${o.tipo === 'falta' ? 'justificativa' : 'atestado'}</button>` : ''}
       ${podeEditar() ? `<button class="link perigo" data-del-oc="${o.id}">Apagar</button>` : ''}</div></li>`).join('')
-    : `<li class="oc-vazio"><b>Nenhuma ausência em ${MES[+$('#ocMes').value.slice(5) - 1]}</b>${podeEditar() ? '<span class="dica">Falta, atestado ou férias: lance pelo botão acima.</span>' : ''}</li>`;
+    : fer ? `<li class="oc-vazio"><b>Ninguém de férias por agora</b>${podeEditar() ? '<span class="dica">Combinou as férias de alguém? Lance pelo botão acima e a escala já sai certa.</span>' : ''}</li>`
+    : `<li class="oc-vazio"><b>Nenhuma ausência em ${MES[+$('#ocMes').value.slice(5) - 1]}</b>${podeEditar() ? '<span class="dica">Falta, atestado ou afastamento: lance pelo botão acima.</span>' : ''}</li>`;
   $$('[data-ver-anx]').forEach(b => b.onclick = () => verAnexo(lista.find(x => String(x.id) === b.dataset.verAnx)));
   $$('[data-add-anx]').forEach(b => b.onclick = () => escolheAnexo(+b.dataset.addAnx, telaOcorrencias));
   $$('[data-del-oc]').forEach(b => b.onclick = async () => {
