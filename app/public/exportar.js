@@ -49,9 +49,19 @@ function quadroMes(sems, ano, mes, ctx = ctxU()) {
   });
   // folgas: só os 'F' em dia aberto (mesma conta do resumo "Cada colaborador no período");
   // dia fechado (ex.: domingo) aparece como '–' e não entra na conta.
-  const folgas = linhas.map(l => l.filter(c => c === 'F').length);
+  // plantonista de fim de semana não tem "folgas": o resto da semana aparece como '–'
+  const folgas = linhas.map((l, r) => funcs[r].soFds ? null : l.filter(c => c === 'F').length);
   const trabalhando = dias.map((dd, i) => dd.aberto ? linhas.filter(l => l[i] === 'T').length : 0);
   return {ano, mes, ndias, funcs, dias, linhas, folgas, trabalhando};
+}
+
+// Como a célula do mês aparece (não muda a escala): folga em feriado vira 'H' (FER, Feriado),
+// o dia de folga do plantonista de fim de semana vira 'X' ('–': ele só tem os dias que trabalha).
+function celMes(q, fi, i) {
+  const c = q.linhas[fi][i], d = q.dias[i];
+  if (c === 'F' && q.funcs[fi]?.soFds) return 'X';
+  if (d?.feriado && (c === 'F' || (c === 'X' && d.ferFechado))) return 'H';
+  return c;
 }
 
 // Conferência do mês (o "Tudo certo" do print): folgas, domingos e cobertura.
@@ -453,16 +463,16 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
     let nome = f.nome; while (ctx.measureText(nome).width > nomeW - 16 && nome.length > 3) nome = nome.slice(0, -2) + '…';
     ctx.fillText(nome, M + 8, y + linH / 2 - (f.horario ? 8 : 0));
     if (f.horario) { ctx.fillStyle = '#5a6a82'; ctx.font = '500 12px "Public Sans", Arial, sans-serif'; ctx.fillText(f.horario, M + 8, y + linH / 2 + 10); ctx.fillStyle = '#0c1b33'; }
-    q.linhas[fi].forEach((c, i) => {
-      const cx = M + nomeW + colW * i;
+    q.linhas[fi].forEach((_, i) => {
+      const c = celMes(q, fi, i), cx = M + nomeW + colW * i;
       if (c === null || c === 'X') { ctx.fillStyle = '#f3f5f8'; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6); ctx.fillStyle = '#9aa3b2'; ctx.textAlign = 'center'; ctx.font = '600 15px "Public Sans", Arial, sans-serif'; ctx.fillText('–', cx + colW / 2, y + linH / 2); return; }
-      const k = c === 'P' ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
+      const k = c === 'P' ? 'fc' : c === 'H' ? 'F' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
       ctx.fillStyle = fundo; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6);
-      ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 15px "Public Sans", Arial, sans-serif`;
-      ctx.fillText(CURTO[c] || '', cx + colW / 2, y + linH / 2);
+      ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = c === 'H' ? '800 13px "Public Sans", Arial, sans-serif' : `${c === 'F' ? 800 : 600} 15px "Public Sans", Arial, sans-serif`;
+      ctx.fillText(c === 'H' ? 'FER' : CURTO[c] || '', cx + colW / 2, y + linH / 2);
     });
     ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'center'; ctx.font = '800 17px "Public Sans", Arial, sans-serif';
-    ctx.fillText(String(q.folgas[fi]), M + nomeW + colW * q.ndias + folW / 2, y + linH / 2);
+    ctx.fillText(q.folgas[fi] == null ? '–' : String(q.folgas[fi]), M + nomeW + colW * q.ndias + folW / 2, y + linH / 2);
     y += linH;
   });
   y += 12;
@@ -471,14 +481,14 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   confQuebra.forEach(l => { ctx.fillText(l, M, y + 22); y += 24; });
   // legenda: o que cada sigla quer dizer (só as que aparecem no quadro de verdade, mais Trabalha e Folga)
   y += 40;
-  const usados = new Set(q.linhas.flat().filter(Boolean));
-  const LEG = [['T', 'T', 'Trabalha'], ['F', 'F', 'Folga'], ['V', 'FÉ', 'Férias'], ['M', 'AT', 'Atestado'], ['L', 'AF', 'Afastamento'], ['E', 'FX', 'Folga extra'], ['B', 'FB', 'Folga banco']]
+  const usados = new Set(q.linhas.flatMap((l, fi) => l.map((_, i) => celMes(q, fi, i))).filter(Boolean));
+  const LEG = [['T', 'T', 'Trabalha'], ['F', 'F', 'Folga'], ['H', 'FER', 'Feriado'], ['V', 'FÉ', 'Férias'], ['M', 'AT', 'Atestado'], ['L', 'AF', 'Afastamento'], ['E', 'FX', 'Folga extra'], ['B', 'FB', 'Folga banco']]
     .filter(([c]) => c === 'T' || c === 'F' || usados.has(c));
   ctx.textAlign = 'left'; ctx.font = '600 15px "Public Sans", Arial, sans-serif';
   let lx = M, ly = y + 14;
-  if (usados.has('X') || q.linhas.flat().includes(null)) LEG.push(['-', '–', 'Dia sem escala ou unidade fechada']);
+  if (usados.has('X') || q.linhas.flat().includes(null)) LEG.push(['-', '–', q.funcs.some(f => f.soFds) ? 'Não trabalha (plantonista), unidade fechada ou sem escala' : 'Dia sem escala ou unidade fechada']);
   for (const [c, sig, nome] of LEG) {
-    const k = COD[c] ? 'A' : c, [fundo, tinta] = c === '-' ? ['#f3f5f8', '#9aa3b2'] : k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
+    const k = c === 'H' ? 'F' : COD[c] ? 'A' : c, [fundo, tinta] = c === '-' ? ['#f3f5f8', '#9aa3b2'] : k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
     const larg = 34 + ctx.measureText(nome).width + 22;
     if (lx + larg > W - M && lx > M) { lx = M; ly += 30; }
     ctx.fillStyle = fundo; arred(ctx, lx, ly - 11, 30, 22, 6);

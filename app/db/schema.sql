@@ -507,3 +507,9 @@ create index if not exists escalinha_conversas_recentes on escalinha_conversas (
 -- turnos da unidade (ex.: Manhã 06:00–14:00, Tarde, Noite): cada um com mínimo de pessoas por dia; cada colaborador fica em um turno
 alter table equipes add column if not exists turnos jsonb not null default '[]'::jsonb;
 alter table funcionarios add column if not exists turno text;
+
+-- folga banco antes de 16/12/2026 descontava 8h24 (jornada da nova lei); antes da lei o dia era de 8h. Corrige só esses débitos (idempotente).
+update ocorrencias b set horas = -8 * (f.fim - f.inicio + 1)
+  from ocorrencias f
+  where b.vinculo = f.id and b.tipo = 'banco_horas' and f.tipo = 'folga_extra' and f.fim < date '2026-12-16'
+    and b.horas = -8.4 * (f.fim - f.inicio + 1);

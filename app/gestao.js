@@ -844,10 +844,12 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       let tot = sai - ent; if (tot <= 0) tot += 24 * 60;
       // dia curto com horário próprio (ex.: sábado 08:00–12:00): até 4h sem intervalo, até 6h 15 min (CLT, art. 71)
       tot -= dd && tot <= 360 ? Math.min(+r.intervalo_min || 0, tot > 240 ? 15 : 0) : +r.intervalo_min || 0;
-      if (tot > 0 && tot <= 16 * 60) return Math.round(tot / 60 * 100) / 100;
+      if (tot > 0 && tot <= 16 * 60) return antesDaLei(data, Math.round(tot / 60 * 100) / 100);
     }
-    return +r.horas_dia > 0 ? +r.horas_dia : 8;
+    return antesDaLei(data, +r.horas_dia > 0 ? +r.horas_dia : 8);
   }
+  // antes de 16/12/2026 a jornada era de 8h por dia (44h): as 8h24 da nova lei (42h) só valem dali em diante
+  function antesDaLei(data, h) { return data && INICIO && data < INICIO && h > 8 && h <= 8.5 ? 8 : h; }
   app.get('/api/equipes/:id/banco', L, erro(async (req, res) => {
     const { rows: eq } = await q('select id from equipes where id=$1 and usuario_id=$2', [+req.params.id || 0, req.conta.id]);
     if (!eq[0]) return res.status(404).json({ erro: 'Unidade não encontrada.' });
