@@ -2102,7 +2102,7 @@ async function telaBancoMes(mes) {
       ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês ${ii('noMes')}</th><th class="num">Saldo ${ii('saldo')}</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
-      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}${p.fb?.[d] ? `<small class="bhm-fb" title="Folga banco: sai do banco sozinho">FB ${hmBH(p.fb[d])}</small>` : ''}</td>`).join('')}
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] && (p.dias[d] == null || isNaN(p.dias[d])) ? `<span class="bhm-v bhm-fbv" title="Folga banco: sai do banco sozinho">FB ${hmBH(p.fb[d])}</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}${p.fb?.[d] && !(p.dias[d] == null || isNaN(p.dias[d])) ? `<small class="bhm-fb" title="Folga banco: sai do banco sozinho">FB ${hmBH(p.fb[d])}</small>` : ''}</td>`).join('')}
       <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
     <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, as horas daquele dia já saem do banco sozinhas e aparecem embaixo do No mês (não digite de novo na planilha). O saldo final vai para o fechamento.</p>`;
@@ -2154,7 +2154,7 @@ async function telaBancoMes(mes) {
   };
   ligaControles(); if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
   const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
-  const vai = (i, dr, dc) => { let c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (!c && dc === -1 && +i.dataset.c === 1) c = cel(+i.dataset.r, 0); if (c) { c.focus(); c.select(); return true; } return false; };
+  const vai = (i, dr, dc) => { let c = null; for (let k = 1; k <= 40 && !c; k++) { c = cel(+i.dataset.r + dr * k, +i.dataset.c + dc * k); if (+i.dataset.c + dc * k < 0) break; } /* pula o dia de folga banco (sem campo) */ if (!c && dc === -1 && +i.dataset.c === 1) c = cel(+i.dataset.r, 0); if (c) { c.focus(); c.select(); return true; } return false; };
   $$('.bhm input.bhm-c').forEach(i => {
     i.oninput = () => { pinta(); agenda(); };
     i.onfocus = () => i.select();

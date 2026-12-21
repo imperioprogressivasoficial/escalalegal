@@ -366,7 +366,7 @@ async function imprimirSems(sems) {
   $('#areaImpressao').style.setProperty('--cor-esc-fundo', corMarca() ? corTrabalho()[0] : '#fff');
   $('#areaImpressao').style.setProperty('--cor-folga', corFolga()[0]); $('#areaImpressao').style.setProperty('--cor-folga-tx', corFolga()[1]);
   $('#areaImpressao').innerHTML = (logo ? `<img class="imp-logo" src="${logo.src}" alt="">` : '') + sems.map(w => `<h2>${esc(nomeVisao())} · semana de ${br(w.inicio)} a ${br(fimSemana(w))}</h2><table><thead><tr><th></th>${DIAS.map((d, i) => `<th>${d} ${dm(soma(w.inicio, i))}</th>`).join('')}</tr></thead><tbody>
-    ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] && c !== 'P' ? c : ''}">${!w.abertos[d] || c === 'P' ? '–' : c === 'T' ? '' : c === 'F' ? 'FOLGA' : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
+    ${w.linhas.map((l, f) => `<tr><td>${esc(w.funcionarios[f].nome)}${w.funcionarios[f].horario ? `<br><small>${esc(w.funcionarios[f].horario)}</small>` : ''}</td>${l.map((c, d) => `<td class="${w.abertos[d] && c !== 'P' && !(c === 'F' && w.funcionarios[f].soFds) ? c : ''}">${!w.abertos[d] || c === 'P' ? '–' : c === 'T' ? '' : c === 'F' ? (w.funcionarios[f].soFds ? '–' : Escala.feriado(soma(w.inicio, d), ctxU()) ? 'FERIADO' : 'FOLGA') : esc(COD[c] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')
     + '<p style="font-size:.8rem"><b>Legenda:</b> em branco = trabalha · FOLGA = dia de folga · FÉRIAS · ATEST. = atestado · FALTA · AFAST. = afastamento · FOLGA EXTRA · FOLGA BANCO = folga descontada do banco de horas. Feito na Sua Escala 5x2, dentro da nova lei.</p>';
   window.print();
 }
@@ -403,11 +403,14 @@ function desenhaBloco(ctx, x0, y0, W, w) {
     const hr = w.funcionarios[f].horario;
     ctx.fillText(nome, x0 + 8, hr ? y + 16 : y + linH / 2);
     if (hr) { ctx.fillStyle = '#566173'; ctx.font = '500 13px "Public Sans", Arial, sans-serif'; ctx.fillText(hr, x0 + 8, y + 34); }
-    l.forEach((c, d) => {
+    l.forEach((c0, d) => {
+      // folga em feriado sai como FERIADO; plantonista de fim de semana fica com '–' nos dias em que não trabalha
+      const pl = c0 === 'F' && w.funcionarios[f].soFds, fe = c0 === 'F' && !pl && w.abertos[d] && Escala.feriado(soma(w.inicio, d), ctxU());
+      const c = pl ? 'P' : c0;
       const k = !w.abertos[d] || c === 'P' ? 'fc' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho(), cx = x0 + nomeW + colW * d;
       ctx.fillStyle = fundo; arred(ctx, cx + 4, y + 5, colW - 8, linH - 10, 8);
       ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = `${c === 'F' ? 800 : 600} 16px "Public Sans", Arial, sans-serif`;
-      ctx.fillText(rotuloCel(c, w.abertos[d]), cx + colW / 2, y + linH / 2);
+      ctx.fillText(fe ? 'FERIADO' : rotuloCel(c, w.abertos[d]), cx + colW / 2, y + linH / 2);
     });
     y += linH;
   });
@@ -469,6 +472,7 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
       const k = c === 'P' ? 'fc' : c === 'H' ? 'F' : COD[c] ? 'A' : c, [fundo, tinta] = k === 'T' ? corTrabalho() : k === 'F' ? corFolga() : COR[k] || corTrabalho();
       ctx.fillStyle = fundo; arred(ctx, cx + 3, y + 5, colW - 6, linH - 10, 6);
       ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.font = c === 'H' ? '800 13px "Public Sans", Arial, sans-serif' : `${c === 'F' ? 800 : 600} 15px "Public Sans", Arial, sans-serif`;
+      if (c === 'H') { let fs = 13; while (fs > 8 && ctx.measureText('FER').width > colW - 10) { fs--; ctx.font = `800 ${fs}px "Public Sans", Arial, sans-serif`; } }
       ctx.fillText(c === 'H' ? 'FER' : CURTO[c] || '', cx + colW / 2, y + linH / 2);
     });
     ctx.fillStyle = '#0c1b33'; ctx.textAlign = 'center'; ctx.font = '800 17px "Public Sans", Arial, sans-serif';
