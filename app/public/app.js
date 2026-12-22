@@ -28,6 +28,7 @@ const II_TEXTO = {
   feriadoAbre: 'Marcado: o feriado vira dia de trabalho, e quem trabalha recebe em dobro ou ganha outra folga. Desmarcado: ninguém trabalha e cada pessoa continua com as 2 folgas da semana. Se a unidade abre aos domingos, vem marcado.',
   descontar: 'Marcado: vira FB (folga banco) e as horas do dia saem do banco de horas. Desmarcado: fica FX (folga extra), uma folga a mais sem desconto.',
   folgaAlterna: 'Para quem troca de folga toda semana. Ex.: numa semana folga quinta e sexta, na outra sábado e domingo. Marque a folga fixa de uma semana, os dias da outra semana e em qual das duas estamos agora. O app alterna sozinho dali em diante.',
+  foraBanco: 'Quem entra no banco de horas aparece na Planilha do mês e nos saldos. Prestador de serviço e cargo de confiança já ficam fora sozinhos; marque aqui se algum deles também tem banco de horas. As horas que já foram lançadas ficam guardadas e voltam se você marcar de novo.',
   prestador: 'Para quem não é empregado CLT (autônomo, PJ, médico ou veterinário terceirizado). O app aceita até 6 dias de trabalho, tira a pessoa da conta de horas e do rodízio de domingo da CLT, e ela continua contando na cobertura do dia. Use folga fixa e "Dias com horário diferente" para o combinado com ela.', soFds: 'Para o plantonista de fim de semana: a pessoa trabalha todo sábado, todo domingo e todo feriado em que a unidade abre, e folga nos outros dias, sem entrar no rodízio de folgas. Se a unidade fecha no feriado, ela folga também.', confianca: 'Gerente ou quem tem cargo de confiança (CLT, art. 62, II): fica fora do controle de jornada, então o app não avisa horas por dia ou por semana e aceita até 6 dias de trabalho. O descanso semanal continua: pelo menos 1 dia de folga por semana (Lei 605/49). O dia em que a unidade fecha conta como esse descanso. Na escala aparece um escudo ao lado do nome. Para valer, a pessoa precisa ter poder de gestão e, em geral, gratificação de pelo menos 40% do salário. Confirme com o contador.',
   horaDif: 'Para quem entra ou sai em outro horário em algum dia, como o sábado que fecha mais cedo. A escala, as horas da semana, o PDF e o link do colaborador mostram o horário certo de cada dia. Nos outros dias vale a entrada e a saída de cima.',
   jornada: '5x2: 5 dias de trabalho e 2 folgas por semana. Plantão (12x36, 12x60, 24x48, 24x72, 24x96): um plantão e depois os dias de descanso. Ciclos (2x2, 3x3, 4x2, 6x2, 5x1): dias seguidos de trabalho e de folga, contados do primeiro dia. Quem faz plantão de 12 horas precisa estar numa jornada de plantão; na 5x2 a escala acusa fora da lei.',
@@ -2071,6 +2072,9 @@ async function salvaOcorrencia(body, msg, elErro, arquivo) {
 // ================= banco de horas =================
 const hBR = n => { const v = Math.round(Math.abs(+n || 0) * 60), h = Math.floor(v / 60), m = v % 60; return `${+n < 0 ? '−' : +n > 0 ? '+' : ''}${h}h${m ? String(m).padStart(2, '0') : ''}`; };
 let bhDados = null;
+// banco de horas: quem entra (prestador e cargo de confiança ficam fora sem marcar) e o filtro de setor da Escala
+const noBanco = f => !(f.fora_banco ?? (f.prestador || f.confianca));
+const bhSetor = p => !setorSel.length || setorSel.includes(p.setor_id ?? null);
 // Planilha do mês: como a planilha que o cliente faz com o programa de ponto (uma linha por colaborador, um dia por coluna,
 // horas a mais ou a menos em HH:MM). Aceita colar do Excel/Planilhas (Ctrl+V espalha a linha e as linhas de baixo).
 let bhVista = 'resumo', bhMes = null;
@@ -2086,6 +2090,7 @@ async function telaBancoMes(mes) {
   bhMes = mes || bhMes || hojeIso().slice(0, 7);
   if (bhModo === 'ano' || bhTodas) return telaBancoVisao();
   let r; try { r = await api(`/api/equipes/${atual.id}/banco/mes?mes=${bhMes}`); } catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
+  r.pessoas = r.pessoas.filter(bhSetor);
   const [a, m] = bhMes.split('-').map(Number), n = new Date(a, m, 0).getDate(), dias = Array.from({length: n}, (_, i) => `${bhMes}-${String(i + 1).padStart(2, '0')}`);
   const pode = ed && !r.fechado, nomeMes = MES[m - 1][0].toUpperCase() + MES[m - 1].slice(1);
   const ds = d => DIA_LONGO[(new Date(d + 'T12:00:00').getDay() + 6) % 7].slice(0, 3).toLowerCase();
@@ -2095,17 +2100,17 @@ async function telaBancoMes(mes) {
       <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Mês anterior">‹</button><b>${nomeMes} de ${a}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo mês">›</button></div>
       <div class="bhm-acoes"><span class="bhm-status" id="bhmStatus" role="status" aria-live="polite">${r.fechado ? 'Mês fechado: só leitura' : pode ? 'Salva sozinho' : ''}</span>
       <button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
-    ${bhControles()}
+    ${bhControles()}${chipsSetor()}
     ${pode ? '<p class="dica" style="margin:0 0 10px">Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas. Tudo fica salvo aqui, sem precisar de outra planilha.</p>' : ''}
-    ${cabImpBanco(`${esc(atual.nome)} · ${nomeMes} de ${a}`)}
+    ${cabImpBanco(`${esc(nomeVisao())} · ${nomeMes} de ${a}`)}
     <div class="bh-tab-wrap bhm-wrap"><table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes ${ii('saldoAntes')}</th>
       ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês ${ii('noMes')}</th><th class="num">Saldo ${ii('saldo')}</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
-      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] && (p.dias[d] == null || isNaN(p.dias[d])) ? `<span class="bhm-v bhm-fbv" title="Folga banco: sai do banco sozinho">FB ${hmBH(p.fb[d])}</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}${p.fb?.[d] && !(p.dias[d] == null || isNaN(p.dias[d])) ? `<small class="bhm-fb" title="Folga banco: sai do banco sozinho">FB ${hmBH(p.fb[d])}</small>` : ''}</td>`).join('')}
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] || p.fb_dias?.includes(d) ? `<span class="bhm-v bhm-fbv" title="Folga banco: as horas saem do banco sozinhas">FB${p.fb?.[d] ? ' ' + hmBH(p.fb[d]) : ''}</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
       <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
-    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, as horas daquele dia já saem do banco sozinhas e aparecem embaixo do No mês (não digite de novo na planilha). O saldo final vai para o fechamento.</p>`;
+    <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, o dia aparece como FB e as horas já saem do banco sozinhas (não precisa digitar). Veterinários e médicos prestadores, e cargos de confiança, ficam fora do banco; para mudar, abra o cadastro da pessoa. O saldo final vai para o fechamento.</p>`;
   // valores atuais da tabela (lidos dos campos, ou do servidor quando é só leitura)
   const valores = () => r.pessoas.map(p => {
     const tr = $(`.bhm tbody tr[data-p="${p.id}"]`), ini = tr.querySelector('input[data-ini]');
@@ -2152,7 +2157,7 @@ async function telaBancoMes(mes) {
     const corpo = V.map(v => [v.p.nome, hmBH(v.antes) || '00:00', ...v.dv.map(x => isNaN(x) ? '' : hmBH(x)), hmBH(v.mesT) || '00:00', hmBH(v.saldo) || '00:00']);
     baixar(xlsxTabela(`Banco de horas · ${atual.nome} · ${nomeMes} de ${a}`, cab, corpo, ['', '', ...tipo, '', '']), `banco-de-horas-${bhMes}.xlsx`);
   };
-  ligaControles(); if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
+  ligaControles(); ligaChipsSetor(() => sai(() => telaBancoMes())); if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
   const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
   const vai = (i, dr, dc) => { let c = null; for (let k = 1; k <= 40 && !c; k++) { c = cel(+i.dataset.r + dr * k, +i.dataset.c + dc * k); if (+i.dataset.c + dc * k < 0) break; } /* pula o dia de folga banco (sem campo) */ if (!c && dc === -1 && +i.dataset.c === 1) c = cel(+i.dataset.r, 0); if (c) { c.focus(); c.select(); return true; } return false; };
   $$('.bhm input.bhm-c').forEach(i => {
@@ -2255,6 +2260,7 @@ async function telaBancoVisao() {
   const tipoDia = d => Escala.feriado(d, ctxU()) ? 'fer' : new Date(d + 'T12:00:00').getDay() === 0 ? 'dom' : '';
   const planilha = []; // para o Excel
   const tabela = (u, r) => {
+    if (u.id === atual.id) r = {...r, pessoas: r.pessoas.filter(bhSetor)};
     if (bhModo === 'ano') {
       const tot = Array(12).fill(0); let tA = 0, tS = 0;
       r.pessoas.forEach(p => { p.meses.forEach((x, i) => tot[i] += x); tA += p.anterior; tS += p.saldo; planilha.push([u.nome, p.nome, h0(p.anterior), ...p.meses.map(x => hmBH(x)), h0(p.saldo)]); });
@@ -2263,9 +2269,11 @@ async function telaBancoVisao() {
         <tfoot><tr><th class="bhm-nome" scope="row">Total</th><td class="num"><b class="${cls(tA)}">${h0(tA)}</b></td>${tot.map(x => `<td class="num"><b class="${cls(x)}">${hmBH(x)}</b></td>`).join('')}<td class="num"><b class="${cls(tS)}">${h0(tS)}</b></td></tr></tfoot></table>`;
     }
     const col = dias.map(() => 0); let tM = 0, tS = 0;
-    const linhas = r.pessoas.map(p => { const noMes = Object.values(p.dias).reduce((x, y) => x + y, 0) + p.outros, sal = p.anterior + noMes; dias.forEach((d, i) => col[i] += p.dias[d] || 0); tM += noMes; tS += sal;
-      planilha.push([u.nome, p.nome, h0(p.anterior), ...dias.map(d => hmBH(p.dias[d])), h0(noMes), h0(sal)]);
-      return `<tr><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th><td class="num"><span class="bhm-v ${cls(p.anterior)}">${h0(p.anterior)}</span></td>${dias.map(d => `<td class="${tipoDia(d)}"><span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span></td>`).join('')}<td class="num"><b class="${cls(noMes)}">${h0(noMes)}</b></td><td class="num"><b class="bh-saldo ${cls(sal)}">${h0(sal)}</b></td></tr>`; });
+    // a folga banco (FB) aparece no dia dela e entra no total do dia, para a linha somar igual ao No mês
+    const linhas = r.pessoas.map(p => { const noMes = Object.values(p.dias).reduce((x, y) => x + y, 0) + p.outros, sal = p.anterior + noMes; dias.forEach((d, i) => col[i] += (p.dias[d] || 0) + (p.fb?.[d] || 0)); tM += noMes; tS += sal;
+      const celD = d => { const v = (p.dias[d] || 0) + (p.fb?.[d] || 0); return p.fb?.[d] ? (p.dias[d] ? hmBH(v) + ' (FB)' : 'FB ' + hmBH(p.fb[d])) : hmBH(p.dias[d]); };
+      planilha.push([u.nome, p.nome, h0(p.anterior), ...dias.map(celD), h0(noMes), h0(sal)]);
+      return `<tr><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th><td class="num"><span class="bhm-v ${cls(p.anterior)}">${h0(p.anterior)}</span></td>${dias.map(d => `<td class="${tipoDia(d)}">${p.fb?.[d] && !p.dias[d] ? `<span class="bhm-v bhm-fbv">FB ${hmBH(p.fb[d])}</span>` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>${p.fb?.[d] ? `<small class="bhm-fb">FB ${hmBH(p.fb[d])}</small>` : ''}`}</td>`).join('')}<td class="num"><b class="${cls(noMes)}">${h0(noMes)}</b></td><td class="num"><b class="bh-saldo ${cls(sal)}">${h0(sal)}</b></td></tr>`; });
     return `<table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}</th>`).join('')}<th class="num">No mês</th><th class="num">Saldo</th></tr></thead><tbody>${linhas.join('')}</tbody>
       <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td></td>${col.map((x, i) => `<td class="${tipoDia(dias[i])}"><b class="${cls(x)}">${hmBH(x)}</b></td>`).join('')}<td class="num"><b class="${cls(tM)}">${h0(tM)}</b></td><td class="num"><b class="${cls(tS)}">${h0(tS)}</b></td></tr></tfoot></table>`;
   };
@@ -2273,7 +2281,7 @@ async function telaBancoVisao() {
   el.innerHTML = `<div class="bh-topo"><button class="btn sec" id="bhVoltar">‹ Saldos</button>
       <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Anterior">‹</button><b>${titulo}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo">›</button></div>
       <div class="bhm-acoes"><button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
-    ${bhControles()}
+    ${bhControles()}${chipsSetor()}
     <p class="dica" style="margin:0 0 10px">${bhModo === 'ano' ? 'Quanto cada pessoa fez em cada mês, e o saldo. Toque num mês para abrir a planilha dele.' : 'Todas as unidades juntas, só para ver. Para lançar horas, escolha uma unidade.'}</p>
     ${cabImpBanco(`${bhTodas ? 'Todas as unidades' : esc(atual.nome)} · ${titulo}`)}${corpo}`;
   $('#bhVoltar').onclick = () => { bhVista = 'resumo'; telaBanco(); };
@@ -2287,29 +2295,32 @@ async function telaBancoVisao() {
   };
   if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
   $$('.bhm-irmes').forEach(b => b.onclick = () => { bhModo = 'mes'; bhTodas = false; bhMes = b.dataset.mes; telaBancoMes(); });
-  ligaControles();
+  ligaControles(); ligaChipsSetor(telaBancoVisao);
 }
 addEventListener('beforeunload', ev => { if (bhPendente) { bhSalvar && bhSalvar(); ev.preventDefault(); } });
 async function telaBanco() {
   if (!atual) return ir('comecar');
   const el = $('#bhCorpo'), ed = podeEditar(), dono = conta.papel === 'dono';
   try { bhDados = await api(`/api/equipes/${atual.id}/banco`); } catch (e) { el.innerHTML = `<p class="erro-tx">${esc(e.message)}</p>`; return; }
-  const {prazo, pessoas} = bhDados;
+  const {prazo} = bhDados, pessoas = bhDados.pessoas.filter(bhSetor);
   const alerta = p => p.vencidas > 0 ? `<span class="bh-alerta venc">${hBR(p.vencidas).replace('+', '')} passaram do prazo</span>`
     : p.vencendo > 0 ? `<span class="bh-alerta">${hBR(p.vencendo).replace('+', '')} vencem até ${br(p.vence_primeiro)}</span>` : '';
   if (bhVista === 'mes') return telaBancoMes();
   el.innerHTML = `<div class="bh-topo">${ed ? '<button class="btn cheio" id="bhLancar">Lançar horas</button>' : ''}<button class="btn sec" id="bhPlan">Planilha do mês</button>
       <p class="dica">Prazo para compensar ${ii('prazo')}: <b>${prazo} meses</b> (${prazo === 12 ? 'acordo ou convenção coletiva' : 'acordo individual por escrito'}).${dono ? ' <button type="button" class="link" id="bhPrazo">Mudar</button>' : ''}</p></div>
+    ${chipsSetor()}
     ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo ${ii('saldo')}</th><th scope="col">Situação</th></tr></thead><tbody>
       ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome nm-av" data-bh="${p.id}">${avc(p.nome, 'pq')}<span>${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</span></button></td>
         <td class="num">${p.creditos ? hBR(p.creditos) : '—'}</td><td class="num">${p.debitos ? hBR(-p.debitos) : '—'}</td>
-        <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
+        <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.depois ? `<small class="dica" style="display:block">${hBR(p.depois)} já marcado para o mês que vem</small>` : ''}${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
         <td>${alerta(p) || (p.saldo < 0 ? '<span class="dica">Deve horas</span>' : p.saldo > 0 ? '<span class="dica">Em dia</span>' : '<span class="dica">Sem saldo</span>')}</td></tr>`).join('')}</tbody></table></div>`
-      : '<div class="vazio"><p>Cadastre os colaboradores para usar o banco de horas.</p></div>'}
+      : `<div class="vazio"><p>${bhDados.pessoas.length ? 'Ninguém deste setor no banco de horas.' : 'Cadastre os colaboradores para usar o banco de horas.'}</p></div>`}
+    <p class="dica" style="margin-top:10px">O saldo vai até o fim deste mês, igual à Planilha do mês. Prestadores de serviço e cargos de confiança ficam fora do banco; para mudar, abra o cadastro da pessoa em Colaboradores.</p>
     <details class="cartao" style="margin-top:16px"><summary><b>Como funciona o banco de horas</b></summary>
       <p style="margin-top:10px">A hora extra pode virar folga em vez de ser paga, se houver acordo. Por acordo individual escrito, as horas precisam ser compensadas em até 6 meses; por acordo ou convenção coletiva, em até 1 ano (CLT, art. 59, §§ 2º e 5º). O que não for compensado no prazo é pago como hora extra, com o adicional.</p>
       <p>Para dar folga com as horas do banco, lance uma <b>folga de compensação</b>: a escala mostra a folga e o saldo desconta sozinho.</p></details>`;
   $$('#v-banco [data-bh]').forEach(b => b.onclick = () => folhaExtrato(+b.dataset.bh));
+  ligaChipsSetor(telaBanco);
   if ($('#bhLancar')) $('#bhLancar').onclick = () => folhaBancoQuem();
   $('#bhPlan').onclick = () => { bhVista = 'mes'; telaBancoMes(); };
   if ($('#bhPrazo')) $('#bhPrazo').onclick = () => {
@@ -2320,7 +2331,7 @@ async function telaBanco() {
   };
 }
 function folhaBancoQuem() {
-  folha(`<h2>Lançar horas</h2><p class="dica" style="margin-top:4px">Escolha o colaborador.</p><div class="opcoes-grandes">${funcs.map(f => `<button data-quem="${f.id}" class="com-av">${avc(f.nome, 'pq')}${esc(f.nome)}${cargoVisivel(f) ? `<small>${esc(cargoVisivel(f))}</small>` : ''}</button>`).join('')}</div>`);
+  folha(`<h2>Lançar horas</h2><p class="dica" style="margin-top:4px">Escolha o colaborador.</p><div class="opcoes-grandes">${funcs.filter(noBanco).map(f => `<button data-quem="${f.id}" class="com-av">${avc(f.nome, 'pq')}${esc(f.nome)}${cargoVisivel(f) ? `<small>${esc(cargoVisivel(f))}</small>` : ''}</button>`).join('')}</div>`);
   $$('[data-quem]').forEach(b => b.onclick = () => folhaBancoTipo(+b.dataset.quem));
 }
 function folhaBancoTipo(fid) {
@@ -2422,6 +2433,8 @@ function folhaFunc(f) {
     <p class="dica" style="margin-top:4px">Fora do controle de jornada: pode trabalhar até 6 dias, com 1 dia de descanso na semana.</p>
     <label class="ck" style="margin-top:12px"><input type="checkbox" id="efPrest" ${f.prestador ? 'checked' : ''}> Prestador de serviço (não é CLT) ${ii('prestador')}</label>
     <p class="dica" style="margin-top:4px">Autônomo ou PJ, como o médico ou o veterinário terceirizado: pode trabalhar até 6 dias, fora da conta de horas.</p>
+    <label class="ck" style="margin-top:12px"><input type="checkbox" id="efBanco" ${(f.fora_banco ?? (f.prestador || f.confianca)) ? '' : 'checked'}> Entra no banco de horas ${ii('foraBanco')}</label>
+    <p class="dica" style="margin-top:4px">Desmarque para tirar a pessoa da planilha do banco de horas (ex.: veterinário ou médico prestador).</p>
     <label class="ck" style="margin-top:12px"><input type="checkbox" id="efUltimo" ${f.por_ultimo ? 'checked' : ''}> Mostrar por último na escala ${ii('ultimo')}</label>
     <p class="dica" style="margin-top:4px">Para quem fica de fora da ordem alfabética, como o gerente ou o dono.</p>
     <details style="margin-top:14px"><summary class="link">Mais dados (para a contabilidade)</summary>
@@ -2495,6 +2508,10 @@ function folhaFunc(f) {
   dicaCiclo();
   if ($('#efTurno')) $('#efTurno').onchange = () => { const t = (atual.turnos || []).find(x => x.id === $('#efTurno').value); if (t) { $('#efEnt').value = t.inicio; $('#efSai').value = t.fim; } };
   $('#efRegime').onchange = () => { dicaCiclo(); const p = Escala.ehCiclo($('#efRegime').value); $('#efRegDica').hidden = p; $('#efPlantaoBox').hidden = !p; $('#efFixaBox').hidden = p; $('#efDifBox').hidden = p; $('#efPrefBox').hidden = p; $('#efDiasBox').hidden = p; if ($('#efFdsBox')) $('#efFdsBox').hidden = p; $('#efSoFdsBox').hidden = p; soFdsVis(); parPlantao(); };
+  // banco de horas: sem escolha da pessoa, segue o automático (prestador e cargo de confiança ficam fora)
+  let bancoMexeu = f.fora_banco != null;
+  $('#efBanco').onchange = () => { bancoMexeu = true; };
+  [$('#efConf'), $('#efPrest')].forEach(c => c.addEventListener('change', () => { if (!bancoMexeu) $('#efBanco').checked = !($('#efConf').checked || $('#efPrest').checked); }));
   $('#efSalvar').onclick = async () => {
     const regime = $('#efRegime').value;
     const ciclo = Escala.ehCiclo(regime);
@@ -2503,7 +2520,7 @@ function folhaFunc(f) {
       sem_feriado: !$('#efFeriado').checked && !(!ciclo && $('#efSoFds').checked), confianca: !ciclo && $('#efConf').checked,
       prestador: !ciclo && $('#efPrest').checked, so_fds: !ciclo && $('#efSoFds').checked,
       ...($('#efFds') && {fds_alterna: ciclo || !$('#efFds').value ? null : Escala.fdsPara(segundaDe(hojeIso()), +$('#efFds').value)}),
-      por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value,
+      fora_banco: bancoMexeu ? !$('#efBanco').checked : null, por_ultimo: $('#efUltimo').checked, sexo: $('#efSexo').value || null, entrada: $('#efEnt').value || null, saida: $('#efSai').value || null, intervalo_min: $('#efAlm').value === '' ? null : +$('#efAlm').value,
       horarios_dia: ciclo ? null : Object.fromEntries(Object.entries(difs).filter(([, x]) => x.entrada && x.saida))};
     // quem já trabalha com a escala publicada: mudar horário ou folga fixa pede cuidado (CLT, art. 468). No primeiro cadastro, não avisa.
     const mudou = ('fds_alterna' in body && (f.fds_alterna ?? null) !== body.fds_alterna) || (f.entrada && body.entrada !== f.entrada) || (f.saida && body.saida !== f.saida) || !!f.confianca !== body.confianca || !!f.prestador !== body.prestador || !!f.so_fds !== body.so_fds || JSON.stringify(f.horarios_dia || {}) !== JSON.stringify(body.horarios_dia || {}) || [...f.folga_fixa].sort().join() !== [...body.folga_fixa].sort().join() || JSON.stringify(f.folga_alterna || null) !== JSON.stringify(body.folga_alterna)

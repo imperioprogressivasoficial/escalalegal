@@ -513,3 +513,11 @@ update ocorrencias b set horas = -8 * (f.fim - f.inicio + 1)
   from ocorrencias f
   where b.vinculo = f.id and b.tipo = 'banco_horas' and f.tipo = 'folga_extra' and f.fim < date '2026-12-16'
     and b.horas = -8.4 * (f.fim - f.inicio + 1);
+
+-- quem fica fora do banco de horas (ex.: veterinário prestador). Nulo = automático: prestador e cargo de confiança ficam fora.
+alter table funcionarios add column if not exists fora_banco boolean;
+-- dia de folga banco (FB): o desconto já vem da folga. Horas a menos digitadas na planilha nesse mesmo dia descontavam duas vezes.
+delete from ocorrencias p using ocorrencias f
+  where p.tipo = 'banco_horas' and p.obs = 'Do ponto' and p.horas < 0 and p.vinculo is null
+    and f.funcionario_id = p.funcionario_id and f.tipo = 'folga_extra' and p.inicio between f.inicio and f.fim
+    and exists (select 1 from ocorrencias b where b.vinculo = f.id and b.tipo = 'banco_horas');

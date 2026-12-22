@@ -426,12 +426,13 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       confianca=case when $35 then $36 else f.confianca end,
       prestador=case when $37 then $38 else f.prestador end,
       so_fds=case when $39 then $40 else f.so_fds end,
-      folga_alterna=case when $41 then $42::jsonb when $14 and $15 <> '5x2' then null else f.folga_alterna end
+      folga_alterna=case when $41 then $42::jsonb when $14 and $15 <> '5x2' then null else f.folga_alterna end,
+      fora_banco=case when $43 then $44::boolean else f.fora_banco end
       from equipes e where f.id=$7 and f.equipe_id=e.id and e.usuario_id=$8 returning f.*`,
     [f.nome, f.cargo, JSON.stringify(f.folga_fixa), f.matricula, f.admissao, f.telefone, +req.params.fid || 0, req.conta.id,
       'sexo' in b, f.sexo, 'entrada' in b || 'saida' in b, f.entrada, f.saida, 'regime' in b, f.regime, f.plantao_inicio, 'intervalo_min' in b, f.intervalo_min,
       'folga_fixa' in b || 'folga_pref' in b, JSON.stringify(f.folga_pref), 'dias_semana' in b, f.dias_semana,
-      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo, 'sem_feriado' in b, !!b.sem_feriado, 'horarios_dia' in b, f.horarios_dia ? JSON.stringify(f.horarios_dia) : null, 'confianca' in b, !!b.confianca, 'prestador' in b, !!b.prestador, 'so_fds' in b, !!b.so_fds, 'folga_alterna' in b, f.folga_alterna ? JSON.stringify(f.folga_alterna) : null]);
+      'cpf' in b, f.cpf, 'salario_mensal' in b, f.salario_mensal, 'fds_alterna' in b, f.fds_alterna, 'por_ultimo' in b, !!b.por_ultimo, 'sem_feriado' in b, !!b.sem_feriado, 'horarios_dia' in b, f.horarios_dia ? JSON.stringify(f.horarios_dia) : null, 'confianca' in b, !!b.confianca, 'prestador' in b, !!b.prestador, 'so_fds' in b, !!b.so_fds, 'folga_alterna' in b, f.folga_alterna ? JSON.stringify(f.folga_alterna) : null, 'fora_banco' in b, b.fora_banco == null ? null : !!b.fora_banco]);
     if (!rows[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     // folga fixa nova é a decisão mais recente do dono: as trocas à mão dessa pessoa nas semanas que vêm saem,
     // senão o refazer reaplica a troca antiga (ex.: domingo de trabalho) por cima da folga fixa nova
@@ -849,20 +850,25 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     return antesDaLei(data, +r.horas_dia > 0 ? +r.horas_dia : 8);
   }
   // antes de 16/12/2026 a jornada era de 8h por dia (44h): as 8h24 da nova lei (42h) só valem dali em diante
+  // quem fica fora do banco de horas: marcado no cadastro; sem marcar, prestador (não é CLT) e cargo de confiança (art. 62) ficam fora
+  const FORA_BANCO = 'coalesce(fora_banco, prestador or confianca)';
   function antesDaLei(data, h) { return data && INICIO && data < INICIO && h > 8 && h <= 8.5 ? 8 : h; }
   app.get('/api/equipes/:id/banco', L, erro(async (req, res) => {
     const { rows: eq } = await q('select id from equipes where id=$1 and usuario_id=$2', [+req.params.id || 0, req.conta.id]);
     if (!eq[0]) return res.status(404).json({ erro: 'Unidade não encontrada.' });
     const { rows: cfg } = await q('select banco_prazo_meses from empresa_config where conta_id=$1', [req.conta.id]);
     const prazo = cfg[0]?.banco_prazo_meses === 12 ? 12 : 6;
-    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [eq[0].id]);
+    const { rows: fs } = await q(`select id, nome, cargo, setor_id from funcionarios where equipe_id=$1 and ativo and not ${FORA_BANCO} order by por_ultimo, nome`, [eq[0].id]);
     const { rows: ls } = await q(`select o.id, o.funcionario_id, to_char(o.inicio,'YYYY-MM-DD') data, o.horas::float horas, o.obs, o.vinculo, u.nome por
       from ocorrencias o left join usuarios u on u.id=o.criado_por where o.funcionario_id = any($1) and o.tipo='banco_horas'
       order by o.inicio, o.id`, [fs.map(f => f.id)]);
     const hoje = hojeBR();
     const somaMeses = (d, m) => { const [a, mm, dd] = d.split('-').map(Number); const x = new Date(Date.UTC(a, mm - 1 + m, dd)); return x.toISOString().slice(0, 10); };
+    // saldo até o fim deste mês, igual à planilha do mês; o que já está marcado para depois (ex.: folga banco em janeiro) vem à parte
+    const fimEste = fimMes(hoje.slice(0, 7));
     const pessoas = fs.map(f => {
-      const meus = ls.filter(l => l.funcionario_id === f.id);
+      const todos = ls.filter(l => l.funcionario_id === f.id), meus = todos.filter(l => l.data <= fimEste);
+      const depois = Math.round(todos.filter(l => l.data > fimEste).reduce((t, l) => t + l.horas, 0) * 100) / 100;
       // compensação na ordem: as horas a menos gastam primeiro o crédito mais antigo
       const fila = []; let devendo = 0;
       for (const l of meus) {
@@ -875,9 +881,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const aberto = fila.filter(x => x.h > 0.001);
       const venc = aberto.map(x => ({ ...x, vence: somaMeses(x.data, prazo) }));
       const vencendo = r2(venc.filter(x => x.vence <= somaMeses(hoje, 1)).reduce((t, x) => t + x.h, 0));
-      return { id: f.id, nome: f.nome, cargo: f.cargo, saldo, creditos: r2(meus.filter(l => l.horas > 0).reduce((t, l) => t + l.horas, 0)),
+      return { id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, saldo, depois, creditos: r2(meus.filter(l => l.horas > 0).reduce((t, l) => t + l.horas, 0)),
         debitos: r2(-meus.filter(l => l.horas < 0).reduce((t, l) => t + l.horas, 0)), vence_primeiro: venc[0]?.vence || null, vencendo, vencidas: r2(venc.filter(x => x.vence < hoje).reduce((t, x) => t + x.h, 0)),
-        horas_dia: null, lancamentos: meus.slice().reverse() };
+        horas_dia: null, lancamentos: todos.slice().reverse() };
     });
     await Promise.all(pessoas.map(async p => { p.horas_dia = await horasDoDia(p.id); }));
     res.json({ prazo, pessoas });
@@ -890,16 +896,23 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   const fimMes = m => { const [a, mm] = m.split('-').map(Number); return new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10); };
   async function bancoMes(equipeId, mes) {
     const de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1);
-    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [equipeId]);
+    const { rows: fs } = await q(`select id, nome, cargo, setor_id from funcionarios where equipe_id=$1 and ativo and not ${FORA_BANCO} order by por_ultimo, nome`, [equipeId]);
     const ids = fs.map(f => f.id);
     const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas, obs, vinculo from ocorrencias
       where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [ids, ate]);
+    // todos os dias das folgas banco (uma folga de 2 dias tem o desconto no 1º, mas os 2 são FB)
+    const { rows: fbs } = await q(`select o.funcionario_id fid, to_char(greatest(o.inicio, $2::date),'YYYY-MM-DD') ini, to_char(least(o.fim, $3::date),'YYYY-MM-DD') fim from ocorrencias o
+      where o.funcionario_id = any($1) and o.tipo='folga_extra' and o.inicio <= $3 and o.fim >= $2
+      and exists (select 1 from ocorrencias b where b.vinculo=o.id and b.tipo='banco_horas')`, [ids, de, ate]);
     const pessoas = fs.map(f => {
       const meus = ls.filter(l => l.fid === f.id), r4 = n => Math.round(n * 10000) / 10000;
       const dias = {};
       meus.filter(l => l.obs === DO_PONTO && l.data >= de).forEach(l => { dias[l.data] = r4((dias[l.data] || 0) + l.horas); });
       const ini = meus.find(l => l.obs === SALDO_INI && l.data === antes);
-      return { id: f.id, nome: f.nome, cargo: f.cargo, dias,
+      const fbDias = []; fbs.filter(x => x.fid === f.id).forEach(x => { for (let d = x.ini; d <= x.fim; d = somaDias(d, 1)) fbDias.push(d); });
+      // o que foi digitado num dia de FB não aparece: a folga já desconta
+      fbDias.forEach(d => { delete dias[d]; });
+      return { id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, dias, fb_dias: fbDias,
         anterior: r4(meus.filter(l => l.data < de).reduce((t, l) => t + l.horas, 0)),
         // saldo inicial só se pode editar enquanto não há nada antes do mês além dele
         inicial_editavel: !meus.some(l => l.data < de && !(l.obs === SALDO_INI && l.data === antes)), inicial: ini ? ini.horas : 0,
@@ -919,7 +932,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   // o ano inteiro: quanto cada pessoa fez em cada mês e o saldo
   async function bancoAno(equipeId, ano) {
     const de = `${ano}-01-01`, ate = `${ano}-12-31`;
-    const { rows: fs } = await q('select id, nome, cargo from funcionarios where equipe_id=$1 and ativo order by por_ultimo, nome', [equipeId]);
+    const { rows: fs } = await q(`select id, nome, cargo, setor_id from funcionarios where equipe_id=$1 and ativo and not ${FORA_BANCO} order by por_ultimo, nome`, [equipeId]);
     const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas from ocorrencias
       where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [fs.map(f => f.id), ate]);
     const r4 = n => Math.round(n * 10000) / 10000;
@@ -927,7 +940,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       const meus = ls.filter(l => l.fid === f.id), meses = Array(12).fill(0);
       meus.filter(l => l.data >= de).forEach(l => { meses[+l.data.slice(5, 7) - 1] += l.horas; });
       const anterior = r4(meus.filter(l => l.data < de).reduce((t, l) => t + l.horas, 0));
-      return { id: f.id, nome: f.nome, cargo: f.cargo, anterior, meses: meses.map(r4), saldo: r4(anterior + meses.reduce((a, b) => a + b, 0)) };
+      return { id: f.id, nome: f.nome, cargo: f.cargo, setor_id: f.setor_id, anterior, meses: meses.map(r4), saldo: r4(anterior + meses.reduce((a, b) => a + b, 0)) };
     }) };
   }
   app.get('/api/equipes/:id/banco/ano', L, minhaEquipe, erro(async (req, res) => {
@@ -977,7 +990,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       L2.push([`Banco de horas ${mesBR(mes)} (atualiza sozinho)`], [], ['Unidade', 'Colaborador', 'Saldo de antes', ...dias.map(d => d.slice(8)), 'No mês', 'Saldo']);
       for (const e of eqs) for (const p of (await bancoMes(e.id, mes)).pessoas) {
         const noMes = Object.values(p.dias).reduce((a, b) => a + b, 0) + p.outros;
-        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
+        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.fb[d] ? 'FB ' + hm(p.fb[d]) : p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
       }
     }
     L2.push([], ['Feito na Sua Escala 5x2. Horas a mais com sinal +, a menos com sinal -.']);
@@ -992,10 +1005,15 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const ok = new Set(fs.map(f => f.id)), linhas = b.linhas && typeof b.linhas === 'object' ? b.linhas : {}, iniciais = b.iniciais && typeof b.iniciais === 'object' ? b.iniciais : {};
     const num = v => { const n = Math.round(parseFloat(v) * 10000) / 10000; return Number.isFinite(n) && Math.abs(n) <= 999 ? n : null; };
     const ins = [];
+    // dia de folga banco (FB): as horas já saem do banco pela folga; o que vier digitado nesse dia não conta de novo
+    const { rows: fbs } = await q(`select o.funcionario_id fid, to_char(o.inicio,'YYYY-MM-DD') ini, to_char(o.fim,'YYYY-MM-DD') fim from ocorrencias o
+      where o.funcionario_id = any($1) and o.tipo='folga_extra' and o.inicio <= $3 and o.fim >= $2
+      and exists (select 1 from ocorrencias b where b.vinculo=o.id and b.tipo='banco_horas')`, [[...ok], de, ate]);
+    const ehFB = (fid, data) => fbs.some(x => x.fid === fid && x.ini <= data && x.fim >= data);
     for (const [fid, dias] of Object.entries(linhas)) {
       if (!ok.has(+fid) || !dias || typeof dias !== 'object') continue;
       for (const [data, h] of Object.entries(dias)) {
-        if (!dataValida(data) || data < de || data > ate) continue;
+        if (!dataValida(data) || data < de || data > ate || ehFB(+fid, data)) continue;
         const n = num(h); if (n === null) return res.status(400).json({ erro: `Horas inválidas em ${data.split('-').reverse().join('/')}.` });
         if (n) ins.push([+fid, data, n, DO_PONTO]);
       }
@@ -1102,7 +1120,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         sum(horas) filter (where inicio between $2 and $3 and horas > 0) credito,
         sum(horas) filter (where inicio between $2 and $3 and horas < 0) debito,
         sum(horas) total
-      from ocorrencias where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $3 group by funcionario_id`, [funcs.map(f => f.id), de, ate]);
+      from ocorrencias where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $3
+        and funcionario_id in (select id from funcionarios where id = any($1) and not ${FORA_BANCO}) group by funcionario_id`, [funcs.map(f => f.id), de, ate]);
     const mapaOc = mapaOcorrencias(await ocorrenciasDe(funcs.map(f => f.id), de, ate));
     const bancoDe = Object.fromEntries(banco.map(b => [b.funcionario_id, b]));
     const ctx = await ctxDe(contaId);
