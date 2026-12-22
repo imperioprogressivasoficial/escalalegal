@@ -2184,7 +2184,11 @@ let bhModo = 'mes', bhTodas = false, bhAno = null;
 // explica o que entrou no "No mês" sem estar digitado na planilha (folga banco e lançamentos à mão)
 function bhOutros(p) {
   const fb = p.folga_banco || 0, mao = Math.round(((p.outros || 0) - fb) * 10000) / 10000, partes = [];
-  if (fb) partes.push(`${hmBH(fb)} da folga banco (FB)`);
+  if (fb) {
+    const ds = Object.keys(p.fb || {}).sort(), dd = ds.map(d => br(d).slice(0, 5)).join(', ');
+    const futura = ds.some(d => d > hojeIso());
+    partes.push(`${hmBH(fb)} da folga banco (FB${dd ? ' de ' + dd : ''})${futura ? ', que ainda vai acontecer: o relógio de ponto só desconta quando o dia chegar' : ''}`);
+  }
   if (mao) partes.push(`${hmBH(mao)} lançadas à mão`);
   return 'já inclui ' + partes.join(' e ');
 }
