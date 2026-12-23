@@ -129,7 +129,7 @@ async function api(url, opts = {}) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (j.trocar_conta) { gravar('conta', ''); location.hash = ''; location.reload(); }
-    const e = new Error(j.erro || 'Algo deu errado. Tente de novo.'); e.status = r.status; e.campo = j.campo; throw e;
+    const e = new Error(j.erro || 'Algo deu errado. Tente de novo.'); e.status = r.status; e.campo = j.campo; e.dados = j; throw e;
   }
   return j;
 }
@@ -2066,7 +2066,17 @@ async function salvaOcorrencia(body, msg, elErro, arquivo) {
       const del = await api(`/api/ocorrencias/${oc.id}`, {method: 'DELETE'}); if (!del.refeito) await refazPorOcorrencia(body); if (del.aviso) toast(del.aviso); recarregaOcorrencia();
     });
     recarregaOcorrencia();
-  } catch (err) { if (elErro) elErro.textContent = err.message; else toast(err.message); }
+  } catch (err) {
+    // férias por cima de uma folga extra: oferece tirar a folga e lançar de uma vez
+    if (err.dados?.pode_substituir && !body.substituir) {
+      const tx = `${err.message} Quer tirar a folga extra e lançar ${ROTULO[body.tipo]?.toLowerCase() || 'a ausência'}?`;
+      const go = () => salvaOcorrencia({...body, substituir: true}, msg + ' A folga extra que estava nesses dias saiu.', elErro, arquivo);
+      if (elErro) { elErro.innerHTML = `${esc(tx)}<button class="btn cheio" type="button" style="margin-top:10px" id="ocSubst">Tirar a folga extra e lançar</button>`; $('#ocSubst').onclick = go; }
+      else if (confirm(tx)) go();
+      return;
+    }
+    if (elErro) elErro.textContent = err.message; else toast(err.message);
+  }
 }
 
 // ================= banco de horas =================

@@ -751,10 +751,21 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       where f.id=$1 and e.usuario_id=$2 and f.ativo`, [+b.funcionario_id || 0, req.conta.id]);
     if (!fr[0]) return res.status(404).json({ erro: 'Funcionário não encontrado.' });
     if (tipo !== 'banco_horas') {
-      const conflito = await ocorrenciasDe([fr[0].id], inicio, fim);
+      let conflito = await ocorrenciasDe([fr[0].id], inicio, fim);
+      // férias, afastamento ou atestado por cima de folga extra: a folga sai (e o desconto do banco dela) se quem lança confirmar
+      const troca = ['ferias', 'afastamento', 'atestado'].includes(tipo) && conflito.length && conflito.every(c => c.tipo === 'folga_extra');
+      if (troca && b.substituir) {
+        const ids = conflito.map(c => c.id).filter(Boolean);
+        if (ids.length) {
+          await q(`delete from ocorrencias where vinculo = any($1) and tipo='banco_horas' and funcionario_id=$2`, [ids, fr[0].id]);
+          await q(`delete from ocorrencias where id = any($1) and funcionario_id=$2`, [ids, fr[0].id]);
+          auditar(req, `Tirou ${ids.length === 1 ? 'a folga extra' : ids.length + ' folgas extras'} de ${fr[0].nome} para lançar ${OCORRENCIAS[tipo].nome.toLowerCase()}`);
+        }
+        conflito = await ocorrenciasDe([fr[0].id], inicio, fim);
+      }
       if (conflito.length) {
-        const c = conflito[0];
-        return res.status(409).json({ erro: `${fr[0].nome} já tem ${OCORRENCIAS[c.tipo].nome.toLowerCase()} de ${c.inicio.split('-').reverse().join('/')} a ${c.fim.split('-').reverse().join('/')}.` });
+        const c = conflito[0], per = c.inicio === c.fim ? `em ${c.inicio.split('-').reverse().join('/')}` : `de ${c.inicio.split('-').reverse().join('/')} a ${c.fim.split('-').reverse().join('/')}`;
+        return res.status(409).json({ erro: `${fr[0].nome} já tem ${OCORRENCIAS[c.tipo].nome.toLowerCase()} ${per}.`, pode_substituir: !!troca });
       }
     }
     const { rows } = await q(`insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por)
