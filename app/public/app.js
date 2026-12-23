@@ -2107,8 +2107,8 @@ async function telaBancoMes(mes) {
       ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês ${ii('noMes')}</th><th class="num">Saldo ${ii('saldo')}</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
-      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] || p.fb_dias?.includes(d) ? `<span class="bhm-v bhm-fbv" title="Folga banco: as horas saem do banco sozinhas">FB${p.fb?.[d] ? ' ' + hmBH(p.fb[d]) : ''}</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
-      <td class="num"><b class="bhm-mes"></b>${p.outros ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] || p.fb_dias?.includes(d) ? `<span class="bhm-v bhm-fbv" title="Folga banco: as horas saem do banco sozinhas">FB${p.fb?.[d] ? ' ' + hmBH(p.fb[d]) : p.fb_futura?.[d] ? ' ' + hmBH(p.fb_futura[d]) : ''}</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
+      <td class="num"><b class="bhm-mes"></b>${p.outros || Object.keys(p.fb_futura || {}).length ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
     <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, o dia aparece como FB e as horas já saem do banco sozinhas (não precisa digitar). Veterinários e médicos prestadores, e cargos de confiança, ficam fora do banco; para mudar, abra o cadastro da pessoa. O saldo final vai para o fechamento.</p>`;
   // valores atuais da tabela (lidos dos campos, ou do servidor quando é só leitura)
@@ -2184,13 +2184,12 @@ let bhModo = 'mes', bhTodas = false, bhAno = null;
 // explica o que entrou no "No mês" sem estar digitado na planilha (folga banco e lançamentos à mão)
 function bhOutros(p) {
   const fb = p.folga_banco || 0, mao = Math.round(((p.outros || 0) - fb) * 10000) / 10000, partes = [];
-  if (fb) {
-    const ds = Object.keys(p.fb || {}).sort(), dd = ds.map(d => br(d).slice(0, 5)).join(', ');
-    const futura = ds.some(d => d > hojeIso());
-    partes.push(`${hmBH(fb)} da folga banco (FB${dd ? ' de ' + dd : ''})${futura ? ', que ainda vai acontecer: o relógio de ponto só desconta quando o dia chegar' : ''}`);
-  }
-  if (mao) partes.push(`${hmBH(mao)} lançadas à mão`);
-  return 'já inclui ' + partes.join(' e ');
+  const dts = o => Object.keys(o || {}).sort().map(d => br(d).slice(0, 5)).join(', ');
+  if (fb) partes.push(`já inclui ${hmBH(fb)} da folga banco (FB de ${dts(p.fb)})`);
+  if (mao) partes.push(`${fb ? '' : 'já inclui '}${hmBH(mao)} lançadas à mão`);
+  const fut = Object.values(p.fb_futura || {}).reduce((a, b) => a + b, 0);
+  if (fut) partes.push(`a folga banco de ${dts(p.fb_futura)} (${hmBH(fut)}) entra no saldo no dia dela, como no relógio de ponto`);
+  return partes.join('; ');
 }
 function cabImpBanco(sub) {
   const emp = conta?.empresa || '';
@@ -2316,7 +2315,7 @@ async function telaBanco() {
     ${pessoas.length ? `<div class="bh-tab-wrap"><table><thead><tr><th scope="col">Colaborador</th><th scope="col" class="num">Horas a mais</th><th scope="col" class="num">Horas a menos</th><th scope="col" class="num">Saldo ${ii('saldo')}</th><th scope="col">Situação</th></tr></thead><tbody>
       ${pessoas.map(p => `<tr><td><button type="button" class="bh-nome nm-av" data-bh="${p.id}">${avc(p.nome, 'pq')}<span>${esc(p.nome)}${cargoVisivel(p) ? `<small>${esc(cargoVisivel(p))}</small>` : ''}</span></button></td>
         <td class="num">${p.creditos ? hBR(p.creditos) : '—'}</td><td class="num">${p.debitos ? hBR(-p.debitos) : '—'}</td>
-        <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.depois ? `<small class="dica" style="display:block">${hBR(p.depois)} já marcado para o mês que vem</small>` : ''}${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
+        <td class="num"><span class="bh-saldo ${p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : ''}">${p.saldo ? hBR(p.saldo) : '0h'}</span>${p.depois ? `<small class="dica" style="display:block">${hBR(p.depois)} já marcado para depois (folga banco que ainda vai acontecer)</small>` : ''}${p.saldo > 0 && p.horas_dia ? `<small class="dica" style="display:block">≈ ${String(Math.floor(p.saldo / p.horas_dia * 10) / 10).replace('.', ',')} dia(s) de folga</small>` : ''}</td>
         <td>${alerta(p) || (p.saldo < 0 ? '<span class="dica">Deve horas</span>' : p.saldo > 0 ? '<span class="dica">Em dia</span>' : '<span class="dica">Sem saldo</span>')}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="vazio"><p>${bhDados.pessoas.length ? 'Ninguém deste setor no banco de horas.' : 'Cadastre os colaboradores para usar o banco de horas.'}</p></div>`}
     <p class="dica" style="margin-top:10px">O saldo vai até o fim deste mês, igual à Planilha do mês. Prestadores de serviço e cargos de confiança ficam fora do banco; para mudar, abra o cadastro da pessoa em Colaboradores.</p>

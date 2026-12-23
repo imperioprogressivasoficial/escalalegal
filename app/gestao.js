@@ -867,8 +867,10 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     // saldo até o fim deste mês, igual à planilha do mês; o que já está marcado para depois (ex.: folga banco em janeiro) vem à parte
     const fimEste = fimMes(hoje.slice(0, 7));
     const pessoas = fs.map(f => {
-      const todos = ls.filter(l => l.funcionario_id === f.id), meus = todos.filter(l => l.data <= fimEste);
-      const depois = Math.round(todos.filter(l => l.data > fimEste).reduce((t, l) => t + l.horas, 0) * 100) / 100;
+      // folga banco que ainda não chegou só desconta no dia dela, como o relógio de ponto
+      const conta = l => l.data <= fimEste && !(l.vinculo && l.data > hoje);
+      const todos = ls.filter(l => l.funcionario_id === f.id), meus = todos.filter(conta);
+      const depois = Math.round(todos.filter(l => !conta(l)).reduce((t, l) => t + l.horas, 0) * 100) / 100;
       // compensação na ordem: as horas a menos gastam primeiro o crédito mais antigo
       const fila = []; let devendo = 0;
       for (const l of meus) {
@@ -904,8 +906,11 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const { rows: fbs } = await q(`select o.funcionario_id fid, to_char(greatest(o.inicio, $2::date),'YYYY-MM-DD') ini, to_char(least(o.fim, $3::date),'YYYY-MM-DD') fim from ocorrencias o
       where o.funcionario_id = any($1) and o.tipo='folga_extra' and o.inicio <= $3 and o.fim >= $2
       and exists (select 1 from ocorrencias b where b.vinculo=o.id and b.tipo='banco_horas')`, [ids, de, ate]);
+    const hoje = hojeBR();
     const pessoas = fs.map(f => {
-      const meus = ls.filter(l => l.fid === f.id), r4 = n => Math.round(n * 10000) / 10000;
+      const todosL = ls.filter(l => l.fid === f.id), r4 = n => Math.round(n * 10000) / 10000;
+      // folga banco que ainda não chegou só entra no saldo no dia dela (igual ao relógio de ponto)
+      const futuras = todosL.filter(l => l.vinculo && l.data > hoje && l.obs !== DO_PONTO), meus = todosL.filter(l => !futuras.includes(l));
       const dias = {};
       meus.filter(l => l.obs === DO_PONTO && l.data >= de).forEach(l => { dias[l.data] = r4((dias[l.data] || 0) + l.horas); });
       const ini = meus.find(l => l.obs === SALDO_INI && l.data === antes);
@@ -920,7 +925,8 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
         // parte de "outros" que veio de folga banco (FB): débito ligado à folga por vinculo
         folga_banco: r4(meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((t, l) => t + l.horas, 0)),
         // o débito da folga banco aparece no dia da folga, para a linha somar igual ao No mês
-        fb: meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((o, l) => { o[l.data] = r4((o[l.data] || 0) + l.horas); return o; }, {}) };
+        fb: meus.filter(l => l.data >= de && l.obs !== DO_PONTO && l.vinculo).reduce((o, l) => { o[l.data] = r4((o[l.data] || 0) + l.horas); return o; }, {}),
+        fb_futura: futuras.filter(l => l.data >= de).reduce((o, l) => { o[l.data] = r4((o[l.data] || 0) + l.horas); return o; }, {}) };
     });
     return { mes, de, ate, pessoas };
   }
@@ -933,8 +939,9 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
   async function bancoAno(equipeId, ano) {
     const de = `${ano}-01-01`, ate = `${ano}-12-31`;
     const { rows: fs } = await q(`select id, nome, cargo, setor_id from funcionarios where equipe_id=$1 and ativo and not ${FORA_BANCO} order by por_ultimo, nome`, [equipeId]);
-    const { rows: ls } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas from ocorrencias
+    const { rows: ls0 } = await q(`select funcionario_id fid, to_char(inicio,'YYYY-MM-DD') data, horas::float horas, vinculo from ocorrencias
       where funcionario_id = any($1) and tipo='banco_horas' and inicio <= $2`, [fs.map(f => f.id), ate]);
+    const hoje = hojeBR(), ls = ls0.filter(l => !(l.vinculo && l.data > hoje));
     const r4 = n => Math.round(n * 10000) / 10000;
     return { ano, pessoas: fs.map(f => {
       const meus = ls.filter(l => l.fid === f.id), meses = Array(12).fill(0);
@@ -990,7 +997,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       L2.push([`Banco de horas ${mesBR(mes)} (atualiza sozinho)`], [], ['Unidade', 'Colaborador', 'Saldo de antes', ...dias.map(d => d.slice(8)), 'No mês', 'Saldo']);
       for (const e of eqs) for (const p of (await bancoMes(e.id, mes)).pessoas) {
         const noMes = Object.values(p.dias).reduce((a, b) => a + b, 0) + p.outros;
-        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.fb[d] ? 'FB ' + hm(p.fb[d]) : p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
+        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.fb[d] ? 'FB ' + hm(p.fb[d]) : p.fb_futura[d] ? 'FB (no dia) ' + hm(p.fb_futura[d]) : p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
       }
     }
     L2.push([], ['Feito na Sua Escala 5x2. Horas a mais com sinal +, a menos com sinal -.']);
