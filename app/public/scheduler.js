@@ -518,6 +518,9 @@
     const hDia = idx5.length ? Math.max(...idx5.map(horasDe)) : horasDia;
     const ondeH = idx5.length && new Set(idx5.map(horasDe)).size > 1 ? opts.setorPessoa?.[idx5.find(i => horasDe(i) === hDia)] : null;
     const emH = ondeH ? ` (${ondeH})` : '';
+    // identificar de quem é a jornada: nome de quem está nela e onde ela está configurada
+    const quemH = idx5.filter(i => horasDe(i) === hDia).map(i => e.funcionarios[i].nome);
+    const identificaH = quemH.length ? ` Quem está com essa jornada: ${quemH.join(', ')}. ${ondeH ? `Ela está configurada no setor ${ondeH}: Menu → Configurações → Setores → ${ondeH}, em "Horas de cada um por dia".` : 'Ela é a jornada configurada da unidade: Menu → Configurações → Funcionamento, em "Horas por dia".'}` : '';
     const lim = limiteSemanal(e.inicio), semanais = Math.round(hDia * (opts.modelo === '6x1' ? 6 : 5) * 10) / 10;
     const limFim = limiteSemanal(somaDias(e.inicio, e.semanas * 7 - 1));
     const limMin = Math.min(lim, limFim);
@@ -534,8 +537,8 @@
         : { ok: true, titulo: `Jornada ${c.curto}`, texto: `${pess(quem)} em ${c.curto}, ${hm(med)} por semana na média. ${base}` });
     });
     if (todosPlantao) {}
-    else if (hDia > 8 && limMin === 42 && hDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(hDia)} por dia${emH}: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.` });
-    else if (hDia > 8) itens.push({ ok: false, lei: true, titulo: `${hm(hDia)} por dia${emH} passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.${hDia >= 11 ? ' Se essas pessoas fazem plantão, marque a jornada 12x36 no cadastro de cada uma (Colaboradores).' : ''}${plantonistas ? ` Vale para quem é 5x2 nesta unidade; ${pl(plantonistas, 'pessoa é', 'pessoas são')} 12x36.` : ''}` });
+    else if (hDia > 8 && limMin === 42 && hDia <= 8.4 + 1e-9) itens.push({ ok: null, titulo: `${hm(hDia)} por dia${emH}: só na transição`, texto: `Até 15/12/2027, as 42h podem ser divididas em 5 dias de até 8h24, sem hora extra (decisão provisória do STF). Depois o limite é 40h por semana: o jeito simples é 8h por dia.${identificaH}` });
+    else if (hDia > 8) itens.push({ ok: false, lei: true, titulo: `${hm(hDia)} por dia${emH} passa de 8h`, texto: `Com 5 dias, são ${hm(semanais)} na semana. Acima de 8h por dia só com acordo ou convenção coletiva. O jeito simples é 8h por dia = 40h.${hDia >= 11 ? ' Se essas pessoas fazem plantão, marque a jornada 12x36 no cadastro de cada uma (Colaboradores).' : ''}${plantonistas ? ` Vale para quem é 5x2 nesta unidade; ${pl(plantonistas, 'pessoa é', 'pessoas são')} 12x36.` : ''}${identificaH}` });
     else if (semanais > limMin) itens.push({ ok: false, lei: true, titulo: `${hm(semanais)} por semana passa do limite`, texto: `O limite no período é ${limMin}h por semana.` });
     else itens.push({ ok: true, titulo: `${hm(semanais)} por semana`, texto: semanais <= 40
       ? 'Já dentro do limite final de 40h da nova lei. Não vai precisar mudar em 2027.'
