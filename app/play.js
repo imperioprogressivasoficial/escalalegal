@@ -25,6 +25,13 @@ function credencial(env = process.env) {
   } catch { return null; }
 }
 const configurado = (env = process.env) => !!credencial(env);
+// Compra de teste antes de abrir para todos: com PLAY_TESTE_EMAILS (e-mails de login separados por vírgula),
+// só essas contas veem os botões e conseguem comprar. Sem a variável, vale para todo mundo.
+function podeComprar(email, env = process.env) {
+  if (!configurado(env)) return false;
+  const lista = String(env.PLAY_TESTE_EMAILS || '').toLowerCase().split(/[,;\s]+/).filter(Boolean);
+  return !lista.length || lista.includes(String(email || '').trim().toLowerCase());
+}
 
 const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 function jwt(cred, agora = Date.now()) {
@@ -105,19 +112,19 @@ function rotas({ app, q, erro, limite, logado, limpa, emailValido, liberarCompra
 
   // quem já tem conta (renovar ou levar o ano): a compra vai para o e-mail de quem está logado
   app.post('/api/play/renovar', logado, limite(10), erro(async (req, res) => {
-    if (!configurado()) return res.status(503).json({ erro: 'Cobrança pelo Google Play ainda não está disponível.' });
+    if (!podeComprar(req.u.email)) return res.status(503).json({ erro: 'Cobrança pelo Google Play ainda não está disponível.' });
     try { res.json(await processa({ email: req.u.email, nome: req.u.nome, produto: req.body?.produto, token: req.body?.token })); } catch (e) { if (!e.status) console.error('play renovar:', e); responde(res, e); }
   }));
   // quem ainda não tem conta: compra primeiro; o servidor cria a conta e manda o link de criar a senha por e-mail,
   // igual a uma compra aprovada na Kiwify
   app.post('/api/play/comprar', limite(6), erro(async (req, res) => {
-    if (!configurado()) return res.status(503).json({ erro: 'Cobrança pelo Google Play ainda não está disponível.' });
     const b = req.body || {}, email = limpa(b.email, 160).toLowerCase();
+    if (!podeComprar(email)) return res.status(503).json({ erro: 'Cobrança pelo Google Play ainda não está disponível.' });
     if (!emailValido(email)) return res.status(400).json({ erro: 'Informe um e-mail válido.' });
     try { res.json(await processa({ email, nome: limpa(b.nome), whatsapp: limpa(b.whatsapp, 20).replace(/\D/g, ''), produto: b.produto, token: b.token })); } catch (e) { if (!e.status) console.error('play comprar:', e); responde(res, e); }
   }));
   // /api/config mostra isto: o app só oferece o botão quando está configurado
-  return { config: () => (configurado() ? { produtos: PRODUTOS() } : null) };
+  return { config: email => (podeComprar(email) ? { produtos: PRODUTOS() } : null), emTeste: () => configurado() && !podeComprar('') };
 }
 
-module.exports = { rotas, criaCliente, credencial, configurado, jwt, PRODUTOS };
+module.exports = { rotas, criaCliente, credencial, configurado, podeComprar, jwt, PRODUTOS };

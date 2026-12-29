@@ -89,7 +89,8 @@ test('planos no servidor: vencimento, renovação, cancelamento, atraso, reembol
   // renovação (cobrança nova) soma a partir do vencimento atual
   await webhook({ ...evento(m, 'subscription_renewed', { order_id: 'M2' }), ...sub('Mensal', 'monthly', 'S-M') });
   const venc2 = new Date((await conta(m)).acesso_ate);
-  assert.ok(Math.abs((venc2 - venc1) / 864e5 - 30) <= 1.1, 'renovação soma ~1 mês: ' + (venc2 - venc1) / 864e5);
+  // um mês do calendário tem de 28 (fevereiro) a 31 dias
+  assert.ok((venc2 - venc1) / 864e5 > 27.9 && (venc2 - venc1) / 864e5 < 31.1, 'renovação soma ~1 mês: ' + (venc2 - venc1) / 864e5);
 
   // atraso não estende, só marca
   r = await webhook({ ...evento(m, 'subscription_late', { order_id: 'M3' }), ...sub('Mensal', 'monthly', 'S-M') });

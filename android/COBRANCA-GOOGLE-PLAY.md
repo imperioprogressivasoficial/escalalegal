@@ -9,8 +9,8 @@ Tudo fica **desligado** até o servidor ter a chave da conta de serviço (`GOOGL
    - `plano_mensal` (R$ 19,90), um mês de acesso
    - `plano_anual` (R$ 97,90), um ano de acesso
    (outros ids? defina `PLAY_PRODUTO_MENSAL` e `PLAY_PRODUTO_ANUAL` no servidor). O Google fica com 15% (até US$ 1 milhão por ano) ou 30%; se quiser, o preço no Play pode ser maior que o da Kiwify.
-2. **Conta de serviço**: Google Cloud → IAM → Contas de serviço → criar chave JSON → no Play Console, **Usuários e permissões → Convidar usuários** com o e-mail da conta de serviço e as permissões *Ver informações do app* e *Gerenciar pedidos e assinaturas*. (Pode levar algumas horas para valer.) Ative a API **Google Play Android Developer API** no mesmo projeto.
-3. No servidor, definir `GOOGLE_PLAY_SA_JSON` com o conteúdo do JSON (ou em base64). Nunca no repositório.
+2. **Conta de serviço**: Google Cloud → IAM → Contas de serviço → criar chave JSON → no Play Console, **Usuários e permissões → Convidar usuários** com o e-mail da conta de serviço e as permissões *Ver informações do app*, *Ver dados financeiros* e *Gerenciar pedidos e assinaturas* (só neste app). (Pode levar algumas horas para valer.) Ative a API **Google Play Android Developer API** no mesmo projeto.
+3. No servidor, definir `GOOGLE_PLAY_SA_JSON` com o conteúdo do JSON em base64, numa linha só. Nunca no repositório. Antes de abrir para todos, definir também `PLAY_TESTE_EMAILS` com o e-mail de login de quem vai testar: só essa conta vê os botões. Depois da compra de teste, apagar `PLAY_TESTE_EMAILS`.
 4. Gerar o `.aab` novo (`versionCode 3`, já no `build.gradle`) e subir numa faixa de teste. Testadores de licença (Play Console → Configurações → Testes de licença) compram sem pagar.
 5. Os testes só funcionam com o app **instalado pela Play** e o Chrome padrão do aparelho atualizado.
 
