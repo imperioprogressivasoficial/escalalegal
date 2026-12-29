@@ -1008,7 +1008,7 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
       L2.push([`Banco de horas ${mesBR(mes)} (atualiza sozinho)`], [], ['Unidade', 'Colaborador', 'Saldo de antes', ...dias.map(d => d.slice(8)), 'No mês', 'Saldo']);
       for (const e of eqs) for (const p of (await bancoMes(e.id, mes)).pessoas) {
         const noMes = Object.values(p.dias).reduce((a, b) => a + b, 0) + p.outros;
-        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.fb[d] ? 'FB ' + hm(p.fb[d]) : p.fb_futura[d] ? 'FB (no dia) ' + hm(p.fb_futura[d]) : p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
+        L2.push([e.nome, p.nome, hm(p.anterior), ...dias.map(d => p.fb[d] ? 'FB' : p.fb_futura[d] ? 'FB'  : p.dias[d] ? hm(p.dias[d]) : ''), hm(noMes), hm(p.anterior + noMes)]);
       }
     }
     L2.push([], ['Feito na Sua Escala 5x2. Horas a mais com sinal +, a menos com sinal -.']);
@@ -1056,6 +1056,47 @@ module.exports = function gestao({ app, q, pool, erro, limpa, logado, limite, LI
     const ka = `${req.conta.id}|${req.equipe.id}|${mes}|${req.u.id}`;
     if (!(Date.now() - (auditBanco.get(ka) || 0) < 30 * 60000)) { auditBanco.set(ka, Date.now()); auditar(req, `Salvou a planilha do banco de horas de ${mesBR(mes)} (${fids.length} colaboradores)`); }
     res.json({ ok: true, lancamentos: ins.length });
+  }));
+  // Importar o banco do programa de ponto (Control iD): o cliente manda nome já casado + banco saldo.
+  // destino 'antes': o saldo importado vira o saldo de antes do mês; 'fechar': o saldo final do mês
+  // fica igual ao do ponto. Nos dois casos entra um ajuste (diferença), substituindo a importação
+  // anterior do mesmo mês, para importar de novo não somar duas vezes.
+  const IMPORT_PONTO = 'Importado do ponto (Control iD)';
+  app.post('/api/equipes/:id/banco/importar', LE, minhaEquipe, limite(20), erro(async (req, res) => {
+    const b = req.body || {}, mes = mesValido(b.mes), destino = b.destino === 'fechar' ? 'fechar' : 'antes';
+    if (!mes) return res.status(400).json({ erro: 'Mês inválido.' });
+    const linhas = Array.isArray(b.linhas) ? b.linhas.slice(0, 500) : [];
+    if (!linhas.length) return res.status(400).json({ erro: 'Nenhum colaborador para importar.' });
+    const de = mes + '-01', ate = fimMes(mes), antes = somaDias(de, -1), dataAjuste = destino === 'antes' ? antes : ate;
+    if (await mesFechadoEntre(req.conta.id, dataAjuste, dataAjuste)) return res.status(409).json({ erro: erroFechado(dataAjuste.slice(0, 7)) });
+    const { rows: fs } = await q(`select id from funcionarios where equipe_id=$1 and ativo and not ${FORA_BANCO}`, [req.equipe.id]);
+    const ok = new Set(fs.map(f => f.id)), num = v => { const n = Math.round(parseFloat(v) * 10000) / 10000; return Number.isFinite(n) && Math.abs(n) <= 9999 ? n : null; };
+    const pedidos = [];
+    for (const l of linhas) {
+      const fid = +l?.funcionario_id, saldo = num(l?.saldo);
+      if (!ok.has(fid) || saldo === null) return res.status(400).json({ erro: 'Linha de importação inválida. Confira a prévia e tente de novo.' });
+      if (!pedidos.some(x => x.fid === fid)) pedidos.push({ fid, saldo });
+    }
+    // base atual sem a importação anterior deste destino/mês, para o ajuste fechar no saldo importado
+    const { rows: somas } = await q(`select funcionario_id fid, coalesce(sum(horas),0)::float total from ocorrencias
+      where funcionario_id = any($1) and tipo='banco_horas' and inicio ${destino === 'antes' ? '< $2' : '<= $2'}
+        and not (obs=$3 and inicio=$4::date)
+      group by funcionario_id`, [pedidos.map(x => x.fid), destino === 'antes' ? de : ate, IMPORT_PONTO, dataAjuste]);
+    const base = new Map(somas.map(r => [r.fid, r.total]));
+    const r4 = n => Math.round(n * 10000) / 10000;
+    const ajustes = pedidos.map(x => ({ ...x, ajuste: r4(x.saldo - (base.get(x.fid) || 0)) }));
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query(`delete from ocorrencias where funcionario_id = any($1) and tipo='banco_horas' and obs=$2 and inicio=$3`,
+        [pedidos.map(x => x.fid), IMPORT_PONTO, dataAjuste]);
+      for (const a of ajustes) if (a.ajuste) await c.query(
+        `insert into ocorrencias (funcionario_id, tipo, inicio, fim, horas, obs, criado_por) values ($1,'banco_horas',$2,$2,$3,$4,$5)`,
+        [a.fid, dataAjuste, a.ajuste, IMPORT_PONTO, req.u.id]);
+      await c.query('commit');
+    } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+    auditar(req, `Importou o banco de horas do ponto (Control iD) em ${mesBR(mes)}: ${pedidos.length} colaboradores, destino ${destino === 'antes' ? 'saldo de antes' : 'fechar o mês'}`);
+    res.json({ ok: true, importados: pedidos.length, ajustes: ajustes.filter(a => a.ajuste).length });
   }));
   app.put('/api/empresa/banco', L, erro(async (req, res) => {
     if (req.conta.papel !== 'dono') return res.status(403).json({ erro: 'Só o dono da empresa muda o prazo do banco de horas.' });
