@@ -434,8 +434,9 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
   const W = 1240, M = 40, esc2 = 2;
   const nomeW = 250, folW = 64, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = parte?.linH || 42;
-  const conf = conferenciaMes(q, sems, soCobertura);
-  const confLinhas = parte && !parte.conf ? [] : conf.ok ? ['✓ Tudo certo: folgas, domingos e cobertura'] : ['Conferência: ' + plural(conf.problemas.length, 'ponto precisa', 'pontos precisam') + ' de atenção', ...conf.problemas.slice(0, 3)];
+  // folha impressa limpa: sem caixa de conferência/pontos de atenção (isso fica só na tela do app)
+  const conf = {ok: true, problemas: []};
+  const confLinhas = [];
   const medir = document.createElement('canvas').getContext('2d'); medir.font = '500 16px "Public Sans", Arial, sans-serif';
   const confQuebra = confLinhas.flatMap(t => quebra(medir, t, W - 2 * M));
   const H = 90 + 40 + 48 + indices.length * linH + cabSetores * 30 + 12 + (confQuebra.length ? 24 + confQuebra.length * 24 + 20 : 0) + 70 + 50;
@@ -571,11 +572,10 @@ async function jpgDaEscala(sems) { return jpgBlob(await canvasDaEscala(sems)); }
 // Páginas equilibradas: nunca sobra uma folha com uma pessoa só se der para repartir.
 async function canvasPaginasQuadroMes(q, sems, titulo = (typeof atual !== 'undefined' && atual?.nome) || nomeVisao(), soCobertura = false) { // topo só com o nome da unidade (ex.: AB Hosp), sem setores
   const indices = q.funcs.map((_, i) => i).sort((a, b) => q.funcs[a].nome.localeCompare(q.funcs[b].nome, 'pt-BR') || a - b);
-  const conf = conferenciaMes(q, sems, soCobertura);
-  const confH = conf.ok ? 70 : 90 + Math.min(3, conf.problemas.length) * 60; // caixa da conferência com quebra de linha
+  const confH = 0; // sem caixa de conferência na folha: sobra altura para nome e horário respirarem
   const base = 90 + 40 + 48 + 12 + 70 + 50, Hmax = 880;
   // unidade pequena/média sai sempre numa folha só, apertando a linha o quanto precisar
-  const linH = indices.length <= 16 ? Math.max(30, Math.min(38, Math.floor((Hmax - base - confH) / Math.max(1, indices.length)))) : 42;
+  const linH = indices.length <= 16 ? Math.max(34, Math.min(48, Math.floor((Hmax - base - confH) / Math.max(1, indices.length)))) : 42;
   const altura = (n, comConf) => base + n * linH + (comConf ? confH : 0);
   let partes = [indices];
   for (let nPag = indices.length <= 16 ? 1 : 1; ; nPag++) {
