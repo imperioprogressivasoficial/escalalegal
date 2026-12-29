@@ -314,7 +314,7 @@
           r: 'Em Menu → Minha Escala 5x2 → Indique e ganhe você pega o seu link e manda para outros empresários. Cada empresa que comprar pelo seu link (plano de 1 mês ou de 1 ano, e cada renovação dela) dá a você 10% de desconto no seu próximo pagamento. A indicação não paga dinheiro: é desconto no seu plano. O desconto libera 7 dias depois da compra do indicado e aparece como cupom em Meu plano e em Indique e ganhe; é só digitar o cupom no pagamento. Reembolso do indicado cancela aquele desconto.',
         },
         { id: 'encerrar', p: 'Quero encerrar a conta e apagar os dados.', ir: 'conta', botao: 'Minha conta',
-          r: 'O encerramento da conta e a exclusão dos dados são feitos pelo suporte. Fale com a gente pelo WhatsApp do suporte.',
+          r: 'Em Menu → Configurações → Minha conta, toque em Excluir minha conta, no fim da página. Digite a sua senha e confirme: o login, a empresa, a equipe e as escalas são apagados na hora, e não dá para desfazer. Se não consegue entrar, use Esqueci a senha ou fale com o suporte.',
           palavras: 'encerrar conta apagar dados excluir lgpd' },
       ],
     },

@@ -3316,6 +3316,30 @@ $('#formTrocaSenha').onsubmit = async e => {
   catch (err) { $('#erroSenhaConta').textContent = err.message; }
 };
 
+$('#mcExcluir').onclick = () => {
+  const dono = conta?.papel === 'dono';
+  folha(`<h2>Excluir minha conta</h2>
+    <p>${dono ? 'Vamos apagar agora o seu login, a empresa, as unidades, a equipe, as escalas, os fechamentos e as conversas. Gerentes e contador perdem o acesso.' : 'Vamos apagar agora o seu login e o seu acesso às empresas. Os dados de cada empresa continuam com ela.'}</p>
+    <p style="margin-top:8px"><b>Não dá para desfazer.</b> ${dono ? 'O tempo que falta do seu plano também se perde. Se precisar, baixe antes as escalas e os fechamentos.' : ''}</p>
+    <form id="formExcluir">
+      <label for="exSenha">Sua senha</label><input id="exSenha" type="password" autocomplete="current-password" required>
+      <label for="exConfirma">Escreva EXCLUIR para confirmar</label><input id="exConfirma" autocomplete="off" autocapitalize="characters" required>
+      <p class="erro" id="exErro" role="alert"></p>
+      <div class="lado" style="margin-top:14px"><button type="button" class="btn sec" id="exCancelar">Cancelar</button><button class="btn perigo" id="exOk">Excluir de vez</button></div>
+    </form>
+    <p class="dica" style="margin-top:12px">O registro das compras fica guardado pelo prazo da lei fiscal. As cópias de segurança somem em até 14 dias.</p>`);
+  $('#exCancelar').onclick = fechaFolha;
+  $('#formExcluir').onsubmit = async e => {
+    e.preventDefault(); $('#exErro').textContent = ''; $('#exOk').disabled = true;
+    try {
+      await api('/api/eu/excluir', {method: 'POST', body: {senha: $('#exSenha').value, confirma: $('#exConfirma').value}});
+      // limpa o aparelho, menos a marca do app da Play Store (sem ela apareceriam links de compra)
+      try { const and = localStorage.getItem('appAndroid'); localStorage.clear(); sessionStorage.clear(); if (and) localStorage.setItem('appAndroid', and); } catch {}
+      location.href = '/excluir-conta?feito=1';
+    } catch (err) { $('#exErro').textContent = err.message; $('#exOk').disabled = false; }
+  };
+};
+
 try { const m = sessionStorage.getItem('fechMes'); if (m) { $('#fechMes').value = m; sessionStorage.removeItem('fechMes'); } } catch {}
 if (tokenAcesso) telaSenha(); else iniciar();
 
