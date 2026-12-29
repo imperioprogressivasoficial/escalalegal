@@ -569,14 +569,17 @@ async function jpgDaEscala(sems) { return jpgBlob(await canvasDaEscala(sems)); }
 // Quadro do mês em páginas horizontais: ordem alfabética, sem títulos de setor, quebrando
 // só quando não cabe legível numa folha A4 deitada (conferência na última página).
 // Páginas equilibradas: nunca sobra uma folha com uma pessoa só se der para repartir.
-async function canvasPaginasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = false) {
+async function canvasPaginasQuadroMes(q, sems, titulo = (typeof atual !== 'undefined' && atual?.nome) || nomeVisao(), soCobertura = false) { // topo só com o nome da unidade (ex.: AB Hosp), sem setores
   const indices = q.funcs.map((_, i) => i).sort((a, b) => q.funcs[a].nome.localeCompare(q.funcs[b].nome, 'pt-BR') || a - b);
   const conf = conferenciaMes(q, sems, soCobertura);
   const confH = conf.ok ? 70 : 90 + Math.min(3, conf.problemas.length) * 60; // caixa da conferência com quebra de linha
-  const base = 90 + 40 + 48 + 12 + 70 + 50, linH = indices.length <= 16 ? 38 : 42, Hmax = 880;
+  const base = 90 + 40 + 48 + 12 + 70 + 50, Hmax = 880;
+  // unidade pequena/média sai sempre numa folha só, apertando a linha o quanto precisar
+  const linH = indices.length <= 16 ? Math.max(30, Math.min(38, Math.floor((Hmax - base - confH) / Math.max(1, indices.length)))) : 42;
   const altura = (n, comConf) => base + n * linH + (comConf ? confH : 0);
   let partes = [indices];
-  for (let nPag = 1; ; nPag++) {
+  for (let nPag = indices.length <= 16 ? 1 : 1; ; nPag++) {
+    if (indices.length <= 16) { partes = [indices]; break; }
     const porPagina = Math.ceil(indices.length / nPag);
     partes = [];
     for (let i = 0; i < indices.length; i += porPagina) partes.push(indices.slice(i, i + porPagina));
