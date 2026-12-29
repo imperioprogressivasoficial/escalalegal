@@ -427,12 +427,13 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   // parte: {indices, pagina, paginas, conf} — quadro grande sai em páginas horizontais legíveis,
   // em vez de encolher numa faixa vertical na folha (unidade com muita gente, ex.: AB Hosp).
   const indices = parte?.indices || q.funcs.map((_, i) => i);
+  // sem títulos de setor na folha: a cliente prefere a lista limpa, em ordem alfabética, numa folha só
   const nomeSetorDe = f => (typeof setoresU !== 'undefined' ? setoresU.find(x => x.id === f.setor_id)?.nome : null) || (f.setor_id ? 'Setor' : 'Sem setor');
-  const mostrarSetores = new Set(indices.map(i => q.funcs[i].setor_id ?? null)).size > 1;
-  const cabSetores = mostrarSetores ? indices.filter((fi, k) => k === 0 || (q.funcs[fi].setor_id ?? null) !== (q.funcs[indices[k - 1]].setor_id ?? null)).length : 0;
+  const mostrarSetores = false;
+  const cabSetores = 0;
   try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
   const W = 1240, M = 40, esc2 = 2;
-  const nomeW = 250, folW = 64, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = 42;
+  const nomeW = 250, folW = 64, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = parte?.linH || 42;
   const conf = conferenciaMes(q, sems, soCobertura);
   const confLinhas = parte && !parte.conf ? [] : conf.ok ? ['✓ Tudo certo: folgas, domingos e cobertura'] : ['Conferência: ' + plural(conf.problemas.length, 'ponto precisa', 'pontos precisam') + ' de atenção', ...conf.problemas.slice(0, 3)];
   const medir = document.createElement('canvas').getContext('2d'); medir.font = '500 16px "Public Sans", Arial, sans-serif';
@@ -565,32 +566,25 @@ async function jpgDaEscala(sems) { return jpgBlob(await canvasDaEscala(sems)); }
 // ---------- PDF: uma página por semana + a página da lei (feito à mão, sem biblioteca) ----------
 // No modo Mês, o PDF é a grade do mês (a mesma da tela, com as mesmas semanas) + a
 // página da lei — em vez de uma página por semana. Fora do mês, continua como antes.
-// Quadro do mês em páginas horizontais: agrupa por setor (na ordem dos setores) e quebra
-// para cada página caber legível numa folha A4 deitada, com a conferência na última página.
+// Quadro do mês em páginas horizontais: ordem alfabética, sem títulos de setor, quebrando
+// só quando não cabe legível numa folha A4 deitada (conferência na última página).
+// Páginas equilibradas: nunca sobra uma folha com uma pessoa só se der para repartir.
 async function canvasPaginasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = false) {
-  const ordemSetor = f => { const i = typeof setoresU !== 'undefined' ? setoresU.findIndex(x => x.id === f.setor_id) : -1; return i < 0 ? 999 : i; };
-  const indices = q.funcs.map((_, i) => i).sort((a, b) => ordemSetor(q.funcs[a]) - ordemSetor(q.funcs[b]) || a - b);
+  const indices = q.funcs.map((_, i) => i).sort((a, b) => q.funcs[a].nome.localeCompare(q.funcs[b].nome, 'pt-BR') || a - b);
   const conf = conferenciaMes(q, sems, soCobertura);
-  const confH = conf.ok ? 110 : 150 + Math.min(3, conf.problemas.length) * 72; // caixa da conferência com quebra de linha
-  const base = 90 + 40 + 48 + 12 + 70 + 50, linH = 42, Hmax = 860;
-  const altura = (idx, comConf) => base + idx.length * linH
-    + (new Set(idx.map(i => q.funcs[i].setor_id ?? null)).size > 1 ? idx.filter((fi, k) => k === 0 || (q.funcs[fi].setor_id ?? null) !== (q.funcs[idx[k - 1]].setor_id ?? null)).length * 30 : 0)
-    + (comConf ? confH : 0);
-  const partes = [];
-  let atual = [];
-  for (const fi of indices) {
-    if (atual.length && altura([...atual, fi], false) > Hmax) { partes.push(atual); atual = []; }
-    atual.push(fi);
-  }
-  if (atual.length) partes.push(atual);
-  // a última página carrega a conferência: se não couber, passa gente dela para uma página a mais
-  while (partes.length && altura(partes[partes.length - 1], true) > Hmax && partes[partes.length - 1].length > 1) {
-    const ultima = partes[partes.length - 1];
-    partes.push([ultima.pop()]);
+  const confH = conf.ok ? 70 : 90 + Math.min(3, conf.problemas.length) * 60; // caixa da conferência com quebra de linha
+  const base = 90 + 40 + 48 + 12 + 70 + 50, linH = indices.length <= 16 ? 38 : 42, Hmax = 880;
+  const altura = (n, comConf) => base + n * linH + (comConf ? confH : 0);
+  let partes = [indices];
+  for (let nPag = 1; ; nPag++) {
+    const porPagina = Math.ceil(indices.length / nPag);
+    partes = [];
+    for (let i = 0; i < indices.length; i += porPagina) partes.push(indices.slice(i, i + porPagina));
+    if (partes.every((parte, i) => altura(parte.length, i === partes.length - 1) <= Hmax) || nPag > indices.length) break;
   }
   const paginas = [];
   for (let i = 0; i < partes.length; i++)
-    paginas.push(await canvasQuadroMes(q, sems, titulo, soCobertura, {indices: partes[i], pagina: i + 1, paginas: partes.length, conf: i === partes.length - 1}));
+    paginas.push(await canvasQuadroMes(q, sems, titulo, soCobertura, {indices: partes[i], pagina: i + 1, paginas: partes.length, conf: i === partes.length - 1, linH}));
   return paginas;
 }
 async function paginasDaEscala(sems) {
