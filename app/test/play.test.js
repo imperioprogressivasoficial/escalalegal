@@ -115,3 +115,21 @@ test('se a liberação falha, a compra não fica presa e dá para tentar de novo
     assert.equal((await s.post('/api/play/renovar', { produto: 'mensal', token: TOKEN })).status, 200);
   } finally { s.fecha(); }
 });
+
+test('em teste, só os e-mails de PLAY_TESTE_EMAILS veem os botões e compram; sem a variável, todos', async () => {
+  const env = { GOOGLE_PLAY_SA_JSON: SA, PLAY_TESTE_EMAILS: 'Teste@Empresa.com, outra@empresa.com' };
+  assert.equal(Play.podeComprar('teste@empresa.com', env), true);
+  assert.equal(Play.podeComprar('cliente@empresa.com', env), false);
+  assert.equal(Play.podeComprar('', env), false);
+  assert.equal(Play.podeComprar('cliente@empresa.com', { GOOGLE_PLAY_SA_JSON: SA }), true);
+  assert.equal(Play.podeComprar('teste@empresa.com', { PLAY_TESTE_EMAILS: 'teste@empresa.com' }), false);
+  const s = await sobe({ purchaseState: 0, orderId: 'GPA.11' });
+  process.env.PLAY_TESTE_EMAILS = 'teste@empresa.com';
+  try {
+    assert.equal((await s.post('/api/play/renovar', { produto: 'mensal', token: TOKEN })).status, 503);
+    assert.equal((await s.post('/api/play/comprar', { email: 'cliente@empresa.com', produto: 'mensal', token: TOKEN })).status, 503);
+    assert.equal(s.db.liberacoes.length, 0);
+    process.env.PLAY_TESTE_EMAILS = 'dona@empresa.com';
+    assert.equal((await s.post('/api/play/renovar', { produto: 'mensal', token: TOKEN })).status, 200);
+  } finally { delete process.env.PLAY_TESTE_EMAILS; s.fecha(); }
+});
