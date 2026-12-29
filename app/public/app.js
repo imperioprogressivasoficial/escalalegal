@@ -1441,7 +1441,12 @@ const horasDosSetores = fs => { const st = id => setoresU.find(s => s.id === id)
 const leHorasDia = v => Escala.horasRelogio(String(v ?? ''));
 const hhmmDia = h => { const mm = Math.round((+h || 0) * 60); return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`; };
 // exigência de função que ficou sem dono (função renomeada ou removida antes da correção) não vira aviso
-const criticasVivas = (eq, fs) => [...Escala.turnosComoCriticas(eq.turnos || [], eq.abertos), ...(eq.criticas || [])].filter(c => c.turno || (!Escala.ehFuncaoGenerica(c) && (!c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim()))));
+const criticasVivas = (eq, fs) => [...Escala.turnosComoCriticas(eq.turnos || [], eq.abertos), ...(eq.criticas || [])].filter(c => {
+  // com setor escolhido na Escala, a conferência é só de quem está na visão: turno/função de outro
+  // setor (ex.: DIA/NOITE dos veterinários na escala do operacional) não vira ponto de atenção aqui
+  if (typeof setorSel !== 'undefined' && setorSel.length && fs) return fs.some(f => Escala.daFuncao(f, c));
+  return c.turno || (!Escala.ehFuncaoGenerica(c) && (!c.cargo || (eq.funcoes || []).some(f => f.nome === c.cargo) || (fs || eq.funcionarios || []).some(f => (f.cargo || '').trim() === c.cargo.trim())));
+});
 const opcoesAnalise = (eq, fs) => ({modelo: eq.modelo || '5x2', horasDia: +eq.horas_dia || 8, ctx: ctxU(), criticas: criticasVivas(eq, fs), domingoSemanas: Escala.domingoSemanasDe(eq.setor), abre: eq.abre, fecha: eq.fecha, ...(fs && horasDosSetores(fs))});
 // sexo vem do cadastro atual (escalas antigas não guardavam) e os domingos seguidos de antes da semana entram na conta
 const comSexo = fs => fs.map(f => ({...f, sexo: f.sexo || funcs.find(x => x.id === f.id)?.sexo || null}));
@@ -2109,7 +2114,7 @@ async function telaBancoMes(mes) {
   el.innerHTML = `<div class="bh-topo"><button class="btn sec" id="bhVoltar">‹ Saldos</button>
       <div class="bhm-nav"><button type="button" class="btn sec" id="bhmAnt" aria-label="Mês anterior">‹</button><b>${nomeMes} de ${a}</b><button type="button" class="btn sec" id="bhmProx" aria-label="Próximo mês">›</button></div>
       <div class="bhm-acoes"><span class="bhm-status" id="bhmStatus" role="status" aria-live="polite">${r.fechado ? 'Mês fechado: só leitura' : pode ? 'Salva sozinho' : ''}</span>
-      <button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
+      ${pode ? '<button type="button" class="btn sec" id="bhmImporta">Importar do ponto</button>' : ''}<button type="button" class="btn sec" id="bhmImp">Imprimir ou PDF</button><button type="button" class="btn sec" id="bhmXls">Baixar Excel</button>${conta?.papel === 'dono' ? '<button type="button" class="btn sec" id="bhmSheets">Google Planilhas</button>' : ''}</div></div>
     ${bhControles()}${chipsSetor()}
     ${pode ? '<p class="dica" style="margin:0 0 10px">Digite as horas de cada dia como no ponto: <b>01:20</b> a mais, <b>-00:48</b> a menos. Pode colar do Excel ou do Google Planilhas. Tudo fica salvo aqui, sem precisar de outra planilha.</p>' : ''}
     ${cabImpBanco(`${esc(nomeVisao())} · ${nomeMes} de ${a}`)}
@@ -2117,7 +2122,7 @@ async function telaBancoMes(mes) {
       ${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}<small>${ds(d)}</small></th>`).join('')}<th class="num">No mês ${ii('noMes')}</th><th class="num">Saldo ${ii('saldo')}</th></tr></thead>
     <tbody>${r.pessoas.map((p, pi) => `<tr data-p="${p.id}"><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th>
       <td class="num">${pode && p.inicial_editavel ? `<input class="bhm-c bhm-ini" data-ini="${p.id}" value="${hmBH(p.inicial)}" inputmode="text" aria-label="Saldo de antes de ${esc(p.nome)}" data-r="${pi}" data-c="0">` : `<span class="bhm-v ${cls(p.anterior)}">${hmBH(p.anterior) || '00:00'}</span>`}</td>
-      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] || p.fb_dias?.includes(d) ? `<span class="bhm-v bhm-fbv" title="Folga banco: as horas saem do banco sozinhas">FB${p.fb?.[d] ? ' ' + hmBH(p.fb[d]) : p.fb_futura?.[d] ? ' ' + hmBH(p.fb_futura[d]) : ''}</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
+      ${dias.map((d, di) => `<td class="${tipoDia(d)}">${p.fb?.[d] || p.fb_dias?.includes(d) ? `<span class="bhm-v bhm-fbv" title="Folga banco${p.fb?.[d] ? ': ' + hmBH(p.fb[d]) + ' saem do banco sozinhas' : p.fb_futura?.[d] ? ': ' + hmBH(p.fb_futura[d]) + ' saem do banco no dia' : ': as horas saem do banco sozinhas'}">FB</span>` : pode ? `<input class="bhm-c" data-d="${d}" value="${hmBH(p.dias[d])}" aria-label="${esc(p.nome)}, ${br(d)}" data-r="${pi}" data-c="${di + 1}">` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>`}</td>`).join('')}
       <td class="num"><b class="bhm-mes"></b>${p.outros || Object.keys(p.fb_futura || {}).length ? `<small class="dica" style="display:block">${bhOutros(p)}</small>` : ''}</td><td class="num"><b class="bh-saldo bhm-tot"></b></td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td class="num"><b id="bhmTotIni"></b></td>${dias.map((d, di) => `<td class="${tipoDia(d)}"><b class="bhm-td" data-col="${di + 1}"></b></td>`).join('')}<td class="num"><b id="bhmTotMes"></b></td><td class="num"><b id="bhmTotSaldo"></b></td></tr></tfoot></table></div>
     <p class="dica" style="margin-top:10px">O saldo de antes só pode ser digitado no primeiro mês de cada colaborador. Depois ele vem sozinho do mês anterior. Quando a pessoa tira uma folga banco (FB) na escala, o dia aparece como FB e as horas já saem do banco sozinhas (não precisa digitar). Veterinários e médicos prestadores, e cargos de confiança, ficam fora do banco; para mudar, abra o cadastro da pessoa. O saldo final vai para o fechamento.</p>`;
@@ -2168,6 +2173,7 @@ async function telaBancoMes(mes) {
     baixar(xlsxTabela(`Banco de horas · ${atual.nome} · ${nomeMes} de ${a}`, cab, corpo, ['', '', ...tipo, '', '']), `banco-de-horas-${bhMes}.xlsx`);
   };
   ligaControles(); ligaChipsSetor(() => sai(() => telaBancoMes())); if ($('#bhmSheets')) $('#bhmSheets').onclick = () => folhaBancoSheets();
+  if ($('#bhmImporta')) $('#bhmImporta').onclick = () => sai(() => folhaImportaPonto(r));
   const cel = (ri, ci) => $(`.bhm input[data-r="${ri}"][data-c="${ci}"]`);
   const vai = (i, dr, dc) => { let c = null; for (let k = 1; k <= 40 && !c; k++) { c = cel(+i.dataset.r + dr * k, +i.dataset.c + dc * k); if (+i.dataset.c + dc * k < 0) break; } /* pula o dia de folga banco (sem campo) */ if (!c && dc === -1 && +i.dataset.c === 1) c = cel(+i.dataset.r, 0); if (c) { c.focus(); c.select(); return true; } return false; };
   $$('.bhm input.bhm-c').forEach(i => {
@@ -2185,6 +2191,82 @@ async function telaBancoMes(mes) {
       t.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((lin, dr) => lin.split('\t').forEach((v, dc) => { const c = cel(+i.dataset.r + dr, +i.dataset.c + dc); if (c) c.value = v.trim(); }));
       pinta(); agenda(); };
   });
+}
+// Importar o banco do programa de ponto (Control iD): sobe o CSV exportado, o app lê o nome e a
+// coluna do banco saldo/total, casa com quem já está cadastrado e mostra a prévia. Só salva ao confirmar.
+function folhaImportaPonto(r) {
+  const nomeMes = MES[+bhMes.slice(5) - 1] + ' de ' + bhMes.slice(0, 4);
+  folha(`<h2>Importar do ponto (Control iD)</h2>
+    <p style="margin-top:6px">Exporte o relatório do Control iD em <b>CSV</b> e escolha o arquivo aqui. O app lê o <b>nome</b> e a coluna <b>BANCO SALDO</b> (ou banco total) de cada colaborador, sem você digitar um por um.</p>
+    <input type="file" id="impArquivo" accept=".csv,text/csv" style="margin-top:14px">
+    <div id="impPrevia"></div>`);
+  const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  const saldoDe = t => {
+    t = String(t ?? '').trim().replace('−', '-').replace(/\s/g, '');
+    if (!t || /#/.test(t)) return NaN;
+    let m = t.match(/^([+-]?)(\d{1,4}):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (m) return (+m[3] < 60 && +(m[4] || 0) < 60) ? (m[1] === '-' ? -1 : 1) * (+m[2] + m[3] / 60 + (m[4] || 0) / 3600) : NaN;
+    m = t.match(/^([+-]?\d+)(?:[.,](\d+))?h?$/i);
+    return m ? parseFloat(m[1] + '.' + (m[2] || 0)) : NaN;
+  };
+  const parseCsv = texto => {
+    const linhas = texto.replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
+    const cab = linhas.findIndex(l => /nome/i.test(l) && /banco|saldo/i.test(l));
+    if (cab < 0) throw new Error('Não achei as colunas de nome e banco saldo nesse arquivo. Exporte o relatório do Control iD em CSV e tente de novo.');
+    const sep = [';', ',', '\t'].sort((a, b) => linhas[cab].split(b).length - linhas[cab].split(a).length)[0];
+    const celulas = l => { const out = []; let cur = '', aspas = false;
+      for (let i = 0; i < l.length; i++) { const c = l[i];
+        if (aspas && c === '"' && l[i + 1] === '"') { cur += '"'; i++; }
+        else if (c === '"') aspas = !aspas;
+        else if (c === sep && !aspas) { out.push(cur.trim()); cur = ''; }
+        else cur += c; }
+      out.push(cur.trim()); return out; };
+    const cols = celulas(linhas[cab]).map(norm);
+    const iNome = cols.findIndex(c => c.includes('NOME'));
+    const iSaldo = ['BANCO SALDO', 'BANCO TOTAL', 'SALDO BANCO', 'SALDO TOTAL', 'BANCO'].map(k => cols.indexOf(k)).find(i => i >= 0)
+      ?? cols.findIndex(c => c.includes('BANCO') && (c.includes('SALDO') || c.includes('TOTAL')));
+    if (iNome < 0 || iSaldo < 0) throw new Error('Não achei a coluna BANCO SALDO nesse arquivo.');
+    return linhas.slice(cab + 1).map(l => { const c = celulas(l); return {nome: c[iNome] || '', saldo: saldoDe(c[iSaldo])}; }).filter(x => x.nome);
+  };
+  const casa = nome => {
+    const n = norm(nome), pessoas = r.pessoas;
+    return pessoas.find(p => norm(p.nome) === n)
+      || (pessoas.filter(p => norm(p.nome).startsWith(n) || n.startsWith(norm(p.nome))).length === 1 ? pessoas.find(p => norm(p.nome).startsWith(n) || n.startsWith(norm(p.nome))) : null)
+      || (pessoas.filter(p => { const a = norm(p.nome).split(' '), b = n.split(' '); return a[0] === b[0] && a[a.length - 1] === b[b.length - 1]; }).length === 1
+        ? pessoas.find(p => { const a = norm(p.nome).split(' '), b = n.split(' '); return a[0] === b[0] && a[a.length - 1] === b[b.length - 1]; }) : null);
+  };
+  $('#impArquivo').onchange = async ev => {
+    const arq = ev.target.files?.[0], box = $('#impPrevia');
+    if (!arq) return;
+    box.innerHTML = '<p class="dica" style="margin-top:12px">Lendo o arquivo…</p>';
+    try {
+      const lidas = parseCsv(await arq.text());
+      const itens = lidas.map(x => ({...x, pessoa: casa(x.nome)}));
+      const bons = itens.filter(x => x.pessoa && Number.isFinite(x.saldo));
+      const fora = itens.filter(x => !x.pessoa || !Number.isFinite(x.saldo));
+      const saldoApp = p => (p.anterior || 0) + Object.values(p.dias || {}).reduce((a, b) => a + b, 0) + (p.outros || 0);
+      box.innerHTML = `
+        <p style="margin-top:14px"><b>${bons.length}</b> ${bons.length === 1 ? 'colaborador casou' : 'colaboradores casaram'} com o cadastro${fora.length ? ` · <b>${fora.length}</b> ficaram de fora` : ''}.</p>
+        <label class="ck" style="margin-top:10px"><input type="radio" name="impDestino" value="antes" checked> Usar como <b>saldo de antes de ${nomeMes}</b> (o banco que a pessoa traz para este mês)</label>
+        <label class="ck" style="margin-top:6px"><input type="radio" name="impDestino" value="fechar"> <b>Fechar ${nomeMes}</b> com esse saldo (o saldo final do mês fica igual ao do ponto)</label>
+        <div class="bh-tab-wrap" style="margin-top:12px"><table><thead><tr><th>Colaborador</th><th class="num">Banco no ponto</th><th class="num">Saldo no app</th></tr></thead>
+        <tbody>${bons.map(x => `<tr><td>${esc(x.pessoa.nome)}</td><td class="num"><b>${hmBH(x.saldo) || '00:00'}</b></td><td class="num">${hmBH(saldoApp(x.pessoa)) || '00:00'}</td></tr>`).join('')}</tbody></table></div>
+        ${fora.length ? `<p class="dica" style="margin-top:10px">Ficaram de fora (nome não casou ou saldo ilegível): ${fora.map(x => esc(x.nome)).join(', ')}. Confira o nome no cadastro e importe de novo se precisar.</p>` : ''}
+        <p class="erro" id="impErro"></p>
+        <button class="btn cheio" id="impConfirma" ${bons.length ? '' : 'disabled'} style="margin-top:12px">Confirmar importação</button>`;
+      $('#impConfirma').onclick = async () => {
+        const destino = document.querySelector('input[name="impDestino"]:checked')?.value || 'antes';
+        $('#impConfirma').disabled = true;
+        try {
+          const resp = await api(`/api/equipes/${atual.id}/banco/importar`, {method: 'POST', body: {mes: bhMes, destino,
+            linhas: bons.map(x => ({funcionario_id: x.pessoa.id, saldo: Math.round(x.saldo * 10000) / 10000}))}});
+          fechaFolha(); bhDados = null;
+          toast(`Banco importado do ponto: ${resp.importados} ${resp.importados === 1 ? 'colaborador atualizado' : 'colaboradores atualizados'}.`);
+          telaBancoMes(bhMes);
+        } catch (e) { $('#impErro').textContent = e.message; $('#impConfirma').disabled = false; }
+      };
+    } catch (e) { box.innerHTML = `<p class="erro" style="margin-top:12px">${esc(e.message)}</p>`; }
+  };
 }
 let bhSalvar = null;
 let bhModo = 'mes', bhTodas = false, bhAno = null;
@@ -2284,9 +2366,9 @@ async function telaBancoVisao() {
     const col = dias.map(() => 0); let tM = 0, tS = 0;
     // a folga banco (FB) aparece no dia dela e entra no total do dia, para a linha somar igual ao No mês
     const linhas = r.pessoas.map(p => { const noMes = Object.values(p.dias).reduce((x, y) => x + y, 0) + p.outros, sal = p.anterior + noMes; dias.forEach((d, i) => col[i] += (p.dias[d] || 0) + (p.fb?.[d] || 0)); tM += noMes; tS += sal;
-      const celD = d => { const v = (p.dias[d] || 0) + (p.fb?.[d] || 0); return p.fb?.[d] ? (p.dias[d] ? hmBH(v) + ' (FB)' : 'FB ' + hmBH(p.fb[d])) : hmBH(p.dias[d]); };
+      const celD = d => { const v = (p.dias[d] || 0) + (p.fb?.[d] || 0); return p.fb?.[d] ? (p.dias[d] ? hmBH(v) + ' (FB)' : 'FB') : hmBH(p.dias[d]); };
       planilha.push([u.nome, p.nome, h0(p.anterior), ...dias.map(celD), h0(noMes), h0(sal)]);
-      return `<tr><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th><td class="num"><span class="bhm-v ${cls(p.anterior)}">${h0(p.anterior)}</span></td>${dias.map(d => `<td class="${tipoDia(d)}">${p.fb?.[d] && !p.dias[d] ? `<span class="bhm-v bhm-fbv">FB ${hmBH(p.fb[d])}</span>` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>${p.fb?.[d] ? `<small class="bhm-fb">FB ${hmBH(p.fb[d])}</small>` : ''}`}</td>`).join('')}<td class="num"><b class="${cls(noMes)}">${h0(noMes)}</b></td><td class="num"><b class="bh-saldo ${cls(sal)}">${h0(sal)}</b></td></tr>`; });
+      return `<tr><th class="bhm-nome" scope="row"><span class="nm-av">${avc(p.nome, 'pq')}${esc(p.nome)}</span></th><td class="num"><span class="bhm-v ${cls(p.anterior)}">${h0(p.anterior)}</span></td>${dias.map(d => `<td class="${tipoDia(d)}">${p.fb?.[d] && !p.dias[d] ? `<span class="bhm-v bhm-fbv" title="Folga banco: ${hmBH(p.fb[d])}">FB</span>` : `<span class="bhm-v ${cls(p.dias[d])}">${hmBH(p.dias[d])}</span>${p.fb?.[d] ? `<small class="bhm-fb" title="Folga banco: ${hmBH(p.fb[d])}">FB</small>` : ''}`}</td>`).join('')}<td class="num"><b class="${cls(noMes)}">${h0(noMes)}</b></td><td class="num"><b class="bh-saldo ${cls(sal)}">${h0(sal)}</b></td></tr>`; });
     return `<table class="bhm"><thead><tr><th class="bhm-nome">Colaborador</th><th class="num">Saldo de antes</th>${dias.map(d => `<th class="bhm-d ${tipoDia(d)}">${+d.slice(8)}</th>`).join('')}<th class="num">No mês</th><th class="num">Saldo</th></tr></thead><tbody>${linhas.join('')}</tbody>
       <tfoot><tr><th class="bhm-nome" scope="row">Total do dia</th><td></td>${col.map((x, i) => `<td class="${tipoDia(dias[i])}"><b class="${cls(x)}">${hmBH(x)}</b></td>`).join('')}<td class="num"><b class="${cls(tM)}">${h0(tM)}</b></td><td class="num"><b class="${cls(tS)}">${h0(tS)}</b></td></tr></tfoot></table>`;
   };
