@@ -24,7 +24,7 @@ test('site público pronto para busca, anúncios e LGPD', { skip: pular }, async
     assert.ok(home.txt.includes(x), 'falta na página de vendas: ' + x);
   assert.ok(!home.txt.includes('<!--HEAD-->') && !home.txt.includes('{{'), 'marcadores trocados');
 
-  for (const u of ['/ajuda', '/privacidade', '/termos']) {
+  for (const u of ['/ajuda', '/privacidade', '/termos', '/excluir-conta']) {
     const r = await get(u);
     assert.equal(r.status, 200, u); assert.ok(r.txt.includes('<link rel="canonical"'), u); assert.ok(!r.txt.includes('{{'), u);
   }

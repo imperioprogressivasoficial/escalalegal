@@ -638,6 +638,8 @@ const admin = [limite(120), adminAuth];
 // materiais extras (order bumps): /api/extras, download e /api/admin/extras
 const playMod = require('./play.js').rotas({ app, q, erro, limite, logado, limpa, emailValido, liberarCompra, PLANOS });
 const extrasMod = require('./extras.js')({ app, q, erro, limpa, logado, fila, modelo, APP_URL, rodapeSuporte, admin, emailValido });
+// excluir a conta dentro do app (pedido pelas lojas e pela LGPD)
+require('./conta.js')({ app, pool, erro, logado, limite, confereSenha, travado, falhou, acertou, MAX_POR_EMAIL, PRODUCAO });
 // suporte: dúvidas frequentes, assistente de IA (n8n) e chamados no /admin
 require('./suporte.js')({ app, q, erro, limpa, logado, limite, admin, LIBERAR_TUDO, seg });
 // artigos automáticos do blog (tabela blog_posts): publicação com BLOG_TOKEN e controle no /admin
