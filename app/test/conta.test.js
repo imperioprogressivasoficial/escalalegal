@@ -26,7 +26,7 @@ test('excluir conta: senha e confirmação, apaga os dados e mantém o que é de
     return { cookie: r.cookie, id: (await pool.query('select id from usuarios where email=$1', [e])).rows[0].id };
   };
   const a = await compra(email), b = await compra(socio);
-  const { rows: [eq] } = await pool.query("insert into equipes (usuario_id, nome, setor) values ($1,'Loja','mercado') returning id", [a.id]);
+  const { rows: [eq] } = await pool.query("insert into equipes (usuario_id, nome, setor, abertos, minimo) values ($1,'Loja','mercado','[true,true,true,true,true,true,true]','[1,1,1,1,1,1,1]') returning id", [a.id]);
   await pool.query("insert into funcionarios (equipe_id, nome) values ($1,'Ana')", [eq.id]);
   // duas empresas extras: uma só de A, outra dividida com B
   const extra = async nome => (await pool.query("insert into usuarios (nome, empresa, email, acesso_liberado, origem) values ($1,$1,$2,false,'empresa_extra') returning id", [nome, `${nome}${sx}@empresa.local`])).rows[0].id;
