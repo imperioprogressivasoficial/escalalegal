@@ -13,7 +13,8 @@ final class Navegador: UIViewController {
     private var baixados: [ObjectIdentifier: URL] = [:]
     private var pronto = false
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    var topoClaro = false { didSet { setNeedsStatusBarAppearanceUpdate() } }
+    override var preferredStatusBarStyle: UIStatusBarStyle { guardada != nil ? .default : topoClaro ? .darkContent : .lightContent }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -92,10 +93,12 @@ final class Navegador: UIViewController {
         let tela = EscalaGuardada.tela { [weak self] in self?.tentaDeNovo() }
         addChild(tela); tela.view.frame = view.bounds; tela.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(tela.view); tela.didMove(toParent: self); guardada = tela
+        setNeedsStatusBarAppearanceUpdate()
     }
     private func tentaDeNovo() { carrega() }
     fileprivate func tiraGuardada() {
         guardada?.willMove(toParent: nil); guardada?.view.removeFromSuperview(); guardada?.removeFromParent(); guardada = nil
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     // ---------- impressão ----------
@@ -144,6 +147,12 @@ extension Navegador: WKNavigationDelegate {
         pronto = true; tiraGuardada()
         if let c = Avisos.unico.codigoNovo { avisaPagina("ios-avisos", c); Avisos.unico.codigoNovo = nil }
         UIView.animate(withDuration: 0.25) { self.web.alpha = 1 }
+        #if DEBUG
+        // conferência no simulador: aperta um botão da página sozinho
+        if let js = ProcessInfo.processInfo.environment["SUA_ESCALA_JS"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.web.evaluateJavaScript(js) { _, e in if let e { NSLog("SUAESCALA js: %@", e.localizedDescription) } } }
+        }
+        #endif
     }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
         let erro = e as NSError

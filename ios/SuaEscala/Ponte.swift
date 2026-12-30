@@ -13,7 +13,8 @@ final class Ponte: NSObject, WKScriptMessageHandlerWithReply {
         case "pendentes": return (await Loja.unica.pendentes(), nil)
         case "concluir": await Loja.unica.conclui(d["transacao"] as? String ?? ""); return (true, nil)
         case "imprimir": await Navegador.atual?.imprime(deitada: d["deitada"] as? Bool ?? false, titulo: d["titulo"] as? String ?? ""); return (true, nil)
-        case "guardarEscala": EscalaGuardada.guarda(d["json"] as? String ?? ""); return (true, nil)
+        case "guardarEscala": return EscalaGuardada.guarda(d["json"] as? String ?? "") ? (true, nil) : (nil, "Escala em formato inesperado.")
+        case "barra": Navegador.atual?.topoClaro = d["claro"] as? Bool ?? false; return (true, nil)
         case "estadoAvisos": return (await Avisos.unico.estado(), nil)
         case "ativarAvisos":
             let c = await Avisos.unico.ativa()

@@ -80,8 +80,11 @@
   function guardaSemana(r) {
     try {
       const e = r?.escala; if (!e?.dados?.length || !nativo) return;
-      const semanas = e.dados.map(w => ({ inicio: w.inicio, abertos: w.abertos,
-        pessoas: w.linhas.map((l, f) => ({ nome: w.funcionarios[f].nome, horario: w.funcionarios[f].horario || '', dias: l.map((c, d) => (!w.abertos[d] ? 'Fechado' : ROTULO[c] ?? (typeof COD !== 'undefined' && COD[c]) ?? c)) })) }));
+      // e.dados[semana][pessoa][dia]; os dias de funcionamento valem para a escala inteira
+      const abertos = Array.from({ length: 7 }, (_, d) => !!e.abertos?.[d]), visiveis = e.funcionarios.map((f, i) => i).filter(i => !e.funcionarios[i].oculto);
+      const inicioDe = n => new Date(Date.parse(e.inicio + 'T12:00:00Z') + n * 7 * 864e5).toISOString().slice(0, 10);
+      const semanas = e.dados.map((linhas, n) => ({ inicio: inicioDe(n), abertos, pessoas: visiveis.filter(f => linhas[f]).map(f => ({ nome: String(e.funcionarios[f].nome || ''), horario: String(e.funcionarios[f].horario || ''),
+        dias: abertos.map((ab, d) => { const c = linhas[f][d]; return !ab ? 'Fechado' : String(ROTULO[c] ?? (typeof COD !== 'undefined' ? COD[c] : null) ?? c ?? ''); }) })) }));
       ponte('guardarEscala', { json: JSON.stringify({ unidade: typeof nomeVisao === 'function' ? nomeVisao() : atual.nome, guardada_em: new Date().toISOString(), semanas }) }).catch(() => {});
     } catch { /* a tela não pode parar por causa disso */ }
   }
@@ -115,5 +118,19 @@
       <button type="button" class="btn sec" id="iosTrava" aria-pressed="${t.ligada}">${t.ligada ? 'Desligar' : 'Ligar'} ${t.nome}</button>`;
     el.querySelector('#iosTrava').onclick = async () => { await ponte('trava', { ligar: !t.ligada }).catch(() => {}); pintaConta(el); };
   }
+  // ---------- relógio e bateria legíveis: claro ou escuro conforme o topo da tela ----------
+  let barra = null;
+  function pintaBarra() {
+    let el = document.elementFromPoint(innerWidth / 2, 4), claro = false;
+    for (; el; el = el.parentElement) {
+      const c = getComputedStyle(el); if (c.backgroundImage !== 'none') break; // foto ou degradê: os nossos são escuros
+      const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?/.exec(c.backgroundColor);
+      if (m && (m[4] === undefined || +m[4] > .5)) { claro = (+m[1] * 299 + +m[2] * 587 + +m[3] * 114) / 1000 > 150; break; }
+    }
+    if (claro !== barra) { barra = claro; ponte('barra', { claro }).catch(() => { barra = null; }); }
+  }
+  for (const ev of ['load', 'hashchange', 'click', 'scrollend']) window.addEventListener(ev, () => { setTimeout(pintaBarra, 60); setTimeout(pintaBarra, 600); });
+  new MutationObserver(() => setTimeout(pintaBarra, 60)).observe(document.body, { attributes: true, childList: true, attributeFilter: ['class'] });
+
   window.AppIOS = { ponte, podePerguntar: () => ultimo === 'perguntar', guardaSemana, ativaAvisos, estadoAvisos, sair, pintaConta };
 })();

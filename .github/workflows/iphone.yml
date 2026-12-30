@@ -59,8 +59,16 @@ jobs:
           tira 7-conta conta
           tira 8-escalinha escalinha
           tira 9-plano plano
+          export SIMCTL_CHILD_SUA_ESCALA_JS='autorizaIA()';              tira 11-autorizar-ia escalinha 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='folhaExportar()';           tira 12-enviar escala/semana 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='baixar(new Blob(["Ana;Folga"],{type:"text/csv"}),"escala-loja-centro.csv")'; tira 13-compartilhar escala/semana 13
+          export SIMCTL_CHILD_SUA_ESCALA_JS='imprimirSems([Object.assign({},semana.escala,{linhas:semanaDados()})])';  tira 14-imprimir escala/semana 15
+          export SIMCTL_CHILD_SUA_ESCALA_JS='document.querySelector("#tExcluir").scrollIntoView()'; tira 15-excluir conta 11
+          unset SIMCTL_CHILD_SUA_ESCALA_JS
+          tira 16-semana-de-novo escala/semana
           kill "$(cat "$RUNNER_TEMP/pid")" || true; pkill -f "node server.js" || true
           tira 10-sem-internet escala 14
+          xcrun simctl spawn "$APARELHO" log show --last 6m --predicate 'process == "SuaEscala" AND eventMessage CONTAINS "SUAESCALA"' --style compact | tail -20
       - name: Guardar as telas no ramo telas-iphone, para dar para ver sem baixar nada
         run: |
           cp -R telas "$RUNNER_TEMP/cheias"

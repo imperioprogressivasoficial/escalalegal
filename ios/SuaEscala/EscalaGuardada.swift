@@ -14,9 +14,9 @@ enum EscalaGuardada {
         var r = URLResourceValues(); r.isExcludedFromBackup = true; try? u.setResourceValues(r)
         return u
     }
-    static func guarda(_ json: String) {
-        guard let d = json.data(using: .utf8), d.count < 2_000_000, (try? JSONDecoder().decode(EscalaSalva.self, from: d)) != nil, let a = arquivo else { return }
-        try? d.write(to: a, options: [.atomic, .completeFileProtection])
+    static func guarda(_ json: String) -> Bool {
+        guard let d = json.data(using: .utf8), d.count < 2_000_000, (try? JSONDecoder().decode(EscalaSalva.self, from: d)) != nil, let a = arquivo else { return false }
+        return (try? d.write(to: a, options: [.atomic, .completeFileProtection])) != nil
     }
     static func le() -> EscalaSalva? {
         guard let a = arquivo, let d = try? Data(contentsOf: a) else { return nil }
