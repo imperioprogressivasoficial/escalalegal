@@ -51,7 +51,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   // ---------- páginas com o cabeçalho completo ----------
   const ATENDIMENTO = `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='/suporte.js?v=11';s.dataset.modo='site';document.body.appendChild(s)},1200)})</script>`;
   const PUB = path.join(__dirname, 'public');
-  const PAGINAS = { '/': 'index.html', '/ajuda': 'ajuda.html', '/privacidade': 'privacidade.html', '/termos': 'termos.html', '/obrigado': 'obrigado.html' };
+  const PAGINAS = { '/': 'index.html', '/ajuda': 'ajuda.html', '/privacidade': 'privacidade.html', '/termos': 'termos.html', '/excluir-conta': 'excluir-conta.html', '/obrigado': 'obrigado.html' };
   const cache = new Map();
   function render(arq, rota) {
     if (PRODUCAO && cache.has(arq)) return cache.get(arq);
@@ -143,7 +143,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   app.get('/robots.txt', (_req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(naoCopiar +
     `${IAS.map(b => 'User-agent: ' + b).join('\n')}\n${REGRAS}\nUser-agent: *\n${REGRAS}\nSitemap: ${APP_URL}/sitemap.xml\n${BLOG_URL ? `Sitemap: ${BLOG_URL}/sitemap.xml\n` : ''}`));
   app.get('/sitemap.xml', (_req, res) => {
-    const itens = [['/', 'index.html', '1.0'], ['/ajuda', 'ajuda.html', '0.8'], ['/privacidade', 'privacidade.html', '0.3'], ['/termos', 'termos.html', '0.3']];
+    const itens = [['/', 'index.html', '1.0'], ['/ajuda', 'ajuda.html', '0.8'], ['/privacidade', 'privacidade.html', '0.3'], ['/termos', 'termos.html', '0.3'], ['/excluir-conta', 'excluir-conta.html', '0.2']];
     const xml = itens.map(([r, a, p]) => {
       const mod = fs.statSync(path.join(PUB, a)).mtime.toISOString().slice(0, 10);
       return `  <url><loc>${APP_URL}${r}</loc><lastmod>${mod}</lastmod><priority>${p}</priority></url>`;
