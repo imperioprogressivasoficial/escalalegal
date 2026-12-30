@@ -69,11 +69,10 @@ jobs:
           kill "$(cat "$RUNNER_TEMP/pid")" || true; pkill -f "node server.js" || true
           tira 10-sem-internet escala 14
           xcrun simctl spawn "$APARELHO" log show --last 6m --predicate 'process == "SuaEscala" AND eventMessage CONTAINS "SUAESCALA"' --style compact | tail -20
-      - name: Guardar as telas no ramo telas-iphone, para dar para ver sem baixar nada
+      - name: Guardar as telas no ramo telas-iphone, no tamanho que a App Store pede
         run: |
           cp -R telas "$RUNNER_TEMP/cheias"
           git switch -q --orphan telas-iphone
-          for f in telas/*.png; do sips -Z 1434 "$f" --out "$f" >/dev/null; done
           git add telas && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Telas do app do iPhone (${GITHUB_SHA::8})"
           git push -qf origin telas-iphone
       - name: Registro do servidor, se algo falhar
