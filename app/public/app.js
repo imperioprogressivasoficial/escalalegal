@@ -13,7 +13,7 @@ const TIPOS = [
   ['falta', 'Faltou', 'sem avisar ou sem atestado'], ['atestado', 'Atestado', 'trouxe atestado médico'],
   ['ferias', 'Férias', 'a escala se refaz sozinha'], ['afastamento', 'Afastamento', 'INSS, licença'],
   ['folga_extra', 'Folga extra', 'compensação, banco'], ['banco_horas', 'Banco de horas', 'hora extra ou a menos']];
-const CURTO = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
+const CURTO = {T: 'T', F: 'F', V: 'FE', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
 // No Mês cada dia mostra a palavra inteira dentro da barrinha, nunca só a cor ou a letra.
 // izinho (i dentro de um círculo): toca e aparece uma explicação curta. Use ii('chave') com um texto de II_TEXTO.
 const II_TEXTO = {
@@ -90,8 +90,8 @@ const ii = k => II_TEXTO[k] ? `<button type="button" class="ii" data-ii="${k}" a
   addEventListener('scroll', () => pop && fecha(), true); addEventListener('hashchange', fecha);
 })();
 const PALAVRA_MES = {T: 'Trabalha', F: 'Folga', V: 'Férias', M: 'Atestado', X: 'Falta', L: 'Afastado', E: 'Folga extra', B: 'Folga banco'};
-// "Resumido": a sigla (T, F, FÉ...), para caber o mês inteiro numa tela só. Escolha salva no aparelho (mes:curto).
-const SIGLA_MES = {T: 'T', F: 'F', V: 'FÉ', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
+// "Resumido": a sigla (T, F, FE...), para caber o mês inteiro numa tela só. Escolha salva no aparelho (mes:curto).
+const SIGLA_MES = {T: 'T', F: 'F', V: 'FE', M: 'AT', X: 'FA', L: 'AF', E: 'FX', B: 'FB'};
 let mesSigla = false; // lido junto com esc:vista, depois que ler() existe
 // no computador o mês cabe inteiro na tela (sem rolar para o lado): sempre com a sigla; no celular vale a chavinha Resumido
 const mesCabe = () => typeof celular !== 'undefined' && !celular.matches;
@@ -1545,7 +1545,7 @@ async function telaEscala() {
 }
 // grade de uma semana (colaborador x dia); toque numa célula muda o dia daquela pessoa
 // no celular a célula mostra o código curto (T, F, AT...) e a legenda aparece embaixo
-const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>Dia de trabalho (horas e horário de cada um)</span><span><i class="c-F"></i>F folga</span><span><i class="c-F"></i>FER feriado</span><span><i class="c-V"></i>FÉ férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
+const LEG_SEM = '<p class="legenda leg-sem"><span><i class="c-T"></i>Dia de trabalho (horas e horário de cada um)</span><span><i class="c-F"></i>F folga</span><span><i class="c-F"></i>FER feriado</span><span><i class="c-V"></i>FE férias</span><span><i class="c-M"></i>AT atestado</span><span><i class="c-X"></i>FA falta</span><span><i class="c-L"></i>AF afastamento</span><span><i class="c-E"></i>FX folga extra'+ii('fx')+'</span><span><i class="c-B"></i>FB folga banco'+ii('fb')+'</span></p>';
 // horas trabalhadas: horas de um dia de trabalho da pessoa (entrada e saída do cadastro menos o intervalo;
 // plantão pelas horas do plantão; senão as horas do setor ou da unidade) e o total de dias T vezes isso
 // dia com horário diferente no cadastro (ex.: sábado sai mais cedo): {entrada, saida} daquele dia
@@ -1677,7 +1677,7 @@ async function desenhaMes() {
   const cT = corMarca() || '#1351b4', cF = corFolgaMarca() || '#168821', tx = c => luz(c) > 0.35 ? escuroDe(c) : '#ffffff';
   const cores = `--mes-t:${cT};--mes-t-tx:${tx(cT)};--mes-f:${cF};--mes-f-tx:${tx(cF)}`;
   const LEG_MES = siglaMes() ? LEG_SEM.replace('<i class="c-T"></i>', `<i style="background:${cT}"></i>`).replaceAll('<i class="c-F"></i>', `<i style="background:${cF}"></i>`)
-    : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('<i class="c-F"></i>FER feriado', `<i style="background:${cF}"></i>Feriado`).replace('FÉ férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra').replace('FB folga banco', 'Folga banco');
+    : LEG_SEM.replace('<i class="c-T"></i>T trabalha', `<i style="background:${cT}"></i>Trabalha`).replace('<i class="c-F"></i>F folga', `<i style="background:${cF}"></i>Folga`).replace('<i class="c-F"></i>FER feriado', `<i style="background:${cF}"></i>Feriado`).replace('FE férias', 'Férias').replace('AT atestado', 'Atestado').replace('FA falta', 'Falta').replace('AF afastamento', 'Afastado').replace('FX folga extra', 'Folga extra').replace('FB folga banco', 'Folga banco');
   const troca = varias ? `<div class="setor-chips" role="group" aria-label="Unidades no quadro"><button type="button" data-mes-todas="0" class="${todas ? '' : 'on'}" aria-pressed="${!todas}">${esc(atual.nome)}</button><button type="button" data-mes-todas="1" class="${todas ? 'on' : ''}" aria-pressed="${todas}">Todas as unidades (${lista.length})</button></div>` : '';
   const ed = podeEditar();
   const botoes = `<div class="acoes-esc"><button class="btn ${fato('publicada') ? 'sec' : ''}" id="btnExportar">${todas ? 'Baixar PDF de todas' : 'Enviar escala'}</button>${ed ? `<button class="btn sec" id="btnRefazerMes">${todas ? 'Refazer o mês de todas' : 'Refazer o mês'}</button>` : ''}</div>`;
