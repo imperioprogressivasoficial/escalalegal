@@ -6,7 +6,7 @@ on:
     paths: ["ios/**", "!ios/*.md", "app/public/ios.js", "app/apple.js", ".github/workflows/iphone.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # só para o ramo telas-iphone
 concurrency: { group: "iphone-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   compila:
@@ -61,10 +61,16 @@ jobs:
           tira 9-plano plano
           kill "$(cat "$RUNNER_TEMP/pid")" || true; pkill -f "node server.js" || true
           tira 10-sem-internet escala 14
-          env -u SIMCTL_CHILD_SUA_ESCALA_SESSAO true
+      - name: Guardar as telas no ramo telas-iphone, para dar para ver sem baixar nada
+        run: |
+          cp -R telas "$RUNNER_TEMP/cheias"
+          git switch -q --orphan telas-iphone
+          for f in telas/*.png; do sips -Z 1434 "$f" --out "$f" >/dev/null; done
+          git add telas && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Telas do app do iPhone (${GITHUB_SHA::8})"
+          git push -qf origin telas-iphone
       - name: Registro do servidor, se algo falhar
         if: failure()
         run: tail -50 "$RUNNER_TEMP/servidor.log" "$RUNNER_TEMP/pg.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: telas-iphone, path: telas, if-no-files-found: ignore }
+        with: { name: telas-iphone, path: "${{ runner.temp }}/cheias", if-no-files-found: ignore }
