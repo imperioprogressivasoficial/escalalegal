@@ -5,7 +5,8 @@
 // Desligado até APPLE_COBRANCA=1 (com os produtos criados e aprovados no App Store Connect).
 //
 // Produtos (assinatura SEM renovação, "non-renewing subscription"): ids em APPLE_PRODUTO_MENSAL / APPLE_PRODUTO_ANUAL.
-// Compra de teste (Sandbox) só vale para os e-mails de APPLE_SANDBOX_EMAILS: é como o revisor da Apple testa a compra.
+// Compra de teste (Sandbox) só vale para os e-mails de APPLE_SANDBOX_EMAILS: é como o revisor da Apple testa a compra. Durante a revisão use * (qualquer e-mail);
+// compra de teste só existe em app de teste (TestFlight) ou no aparelho do revisor, nunca no app baixado da loja.
 const crypto = require('crypto');
 
 const PACOTE = (env = process.env) => env.APPLE_BUNDLE || 'com.suaescala5x2.app';
@@ -58,7 +59,7 @@ function rotas({ app, q, erro, limite, logado, limpa, emailValido, liberarCompra
     if (t.bundleId !== PACOTE(env)) throw nega('Essa compra é de outro app.');
     const prods = PRODUTOS(env), plano = Object.keys(prods).find(k => prods[k] === t.productId);
     if (!plano) throw nega('Produto inválido.');
-    if (t.environment !== 'Production' && !(t.environment === 'Sandbox' && lista(env.APPLE_SANDBOX_EMAILS).includes(email))) throw nega('Compra de teste não libera acesso.');
+    if (t.environment !== 'Production' && !(t.environment === 'Sandbox' && [email, '*'].some(x => lista(env.APPLE_SANDBOX_EMAILS).includes(x)))) throw nega('Compra de teste não libera acesso.');
     if (t.revocationDate) throw Object.assign(new Error('Essa compra foi reembolsada.'), { status: 402 });
     const id = String(t.transactionId || '');
     if (!/^\d{1,40}$/.test(id)) throw nega('Compra inválida.');

@@ -38,3 +38,10 @@ test('a compra só é concluída na Apple depois que o servidor confirma', async
 test('fora do iPhone, o arquivo não mexe em nada e a IA segue como está', async () => {
   const { w } = abre({ APP_IOS: false }); assert.equal(w.AppIOS, undefined); assert.equal(w.Play, undefined); assert.equal(await w.autorizaIA(), true);
 });
+
+test('no iPhone, o teste grátis mostra a escala sem pedir dado pessoal e a compra pela App Store não vai para a Meta', () => {
+  const le = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const teste = le('public/teste.js'), i = teste.indexOf('if (window.APP_IOS) return resultado(');
+  assert.ok(i > 0 && i < teste.indexOf('      passo2(r);'), 'o desvio do iPhone vem antes do formulário');
+  assert.match(le('server.js'), /if \(!\['manual', 'apple'\]\.includes\(origem\)\) site\.compraMeta\(/);
+});

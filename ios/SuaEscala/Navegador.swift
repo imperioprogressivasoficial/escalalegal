@@ -81,10 +81,17 @@ final class Navegador: UIViewController {
     }
     func abreForaOuDentro(_ url: URL) {
         if url.scheme == "https" || url.scheme == "http", url.host != "wa.me", url.host != "api.whatsapp.com" {
-            present(SFSafariViewController(url: url), animated: true)
+            present(SFSafariViewController(url: soTexto(url)), animated: true)
         } else {
             UIApplication.shared.open(url)
         }
+    }
+
+    // termos, privacidade e ajuda dentro do app: o servidor manda a versão sem medição de anúncio e sem link para a página de vendas
+    private func soTexto(_ url: URL) -> URL {
+        guard Endereco.eNosso(url), var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        c.queryItems = (c.queryItems ?? []).filter { $0.name != "app" } + [URLQueryItem(name: "app", value: "ios")]
+        return c.url ?? url
     }
 
     // ---------- sem internet ----------

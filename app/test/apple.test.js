@@ -91,6 +91,9 @@ test('não libera: outro app, produto inventado, reembolso, teste de quem não �
     assert.equal((await s.post('/api/apple/comprar', { email: 'revisor@empresa.com', token: assina(compra({ environment: 'Sandbox', transactionId: '77' })) })).status, 200);
     assert.equal((await s.post('/api/apple/comprar', { email: 'ruim', token: assina(compra({ transactionId: '78' })) })).status, 400);
   } finally { s.fecha(); }
+  // durante a revisão da Apple: qualquer e-mail pode testar a compra
+  const r = await sobe({ APPLE_SANDBOX_EMAILS: '*' });
+  try { assert.equal((await r.post('/api/apple/comprar', { email: 'novo@empresa.com', token: assina(compra({ environment: 'Sandbox', transactionId: '79' })) })).status, 200); } finally { r.fecha(); }
   const d = await sobe({ APPLE_COBRANCA: '' });
   try { assert.equal(d.mod.config(), null); assert.equal((await d.post('/api/apple/renovar', { token: assina(compra()) })).status, 503); } finally { d.fecha(); }
 });

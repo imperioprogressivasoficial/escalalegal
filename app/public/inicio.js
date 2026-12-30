@@ -691,7 +691,7 @@ function itensMenu() {
   const principal = mc ? [['contador', 'Suas empresas']] : cont ? [...(eu?.contador ? [['contador', 'Suas empresas']] : []), fech, rel, escala, colab] : [['inicio', 'Início'], escala, colab, fech, rel, ...(ferr ? [ferr] : [])];
   const recursos = [['aula', 'Aprenda mais'], ['noticias', 'Notícias']];
   // Meu Escala 5x2: o plano (pagamentos, extras, renovar) e indicar para outros empresários
-  const meu = mc || cont ? null : ['plano', 'Minha Escala 5x2', [['plano', 'Meu plano'], ['indique', 'Indique e ganhe']]];
+  const meu = mc || cont ? null : ['plano', 'Minha Escala 5x2', [['plano', 'Meu plano'], ...(window.APP_IOS ? [] : [['indique', 'Indique e ganhe']])]];
   return { principal, recursos, config, meu };
 }
 // relatórios do menu e das abas de #relatorios (a tela fica em relatorios.js)
@@ -1029,7 +1029,7 @@ function tourInterface() {
     ['[data-grupo="materiais"]', 'Ferramentas', 'Kit RH, Calculadora de custo e Plaquinhas de aviso, direto no app. O que você tem fica com uma estrelinha.'],
     ['[data-escalinha-menu]', 'Escalinha', 'Converse com a IA da escala: ela lê a sua escala, explica a lei, mostra onde mudar cada coisa e já entrega o PDF ou a imagem. Pode falar por áudio.'],
     ['[data-lat="aula"]', 'Aprenda mais', 'As aulas do app e da nova lei, em vídeos curtos.'],
-    ['[data-grupo="plano"]', 'Minha Escala 5x2', 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto a cada empresa indicada que comprar.'],
+    ['[data-grupo="plano"]', 'Minha Escala 5x2', window.APP_IOS ? 'Seu plano, até quando ele vale e os pagamentos.' : 'Seu plano, os pagamentos e o Indique e ganhe: 10% de desconto a cada empresa indicada que comprar.'],
     ['[data-grupo="configuracoes"]', 'Configurações', 'Funcionamento de cada unidade, Unidades e empresas, Dados da empresa, Aparência e Minha conta.'],
     ['!#spFab', 'A Escalinha te ajuda', 'Ficou com dúvida em qualquer tela? Toque na Escalinha aqui no canto e pergunte. Se precisar, ela chama o suporte no WhatsApp.'],
   ].filter(([s]) => s[0] === '!' ? !celular.matches && document.querySelector(s.slice(1)) : $('#lateral ' + s));
@@ -1372,7 +1372,7 @@ async function telaNoticias() {
   el.innerHTML = `<ul class="nt-lista">${l.map((n, i) => `<li class="nt-item${i ? '' : ' nt-dest'}">
       ${n.foto ? `<img src="${esc(n.foto)}" alt="" width="1200" height="630" loading="${i ? 'lazy' : 'eager'}" decoding="async">` : ''}
       <div><time datetime="${n.publicado}">${dt(n.publicado)}</time><h2>${esc(n.titulo)}</h2><p>${esc(n.resumo)}</p>
-      <p class="nt-links"><a class="btn sec" href="${esc(n.url)}" target="_blank" rel="noopener">Ler o resumo completo</a>${n.fonte_url ? `<a class="nt-fonte" href="${esc(n.fonte_url)}" target="_blank" rel="noopener nofollow">Fonte: ${esc(n.fonte_nome || 'matéria original')} ↗</a>` : ''}</p></div></li>`).join('')}</ul>
+      <p class="nt-links">${window.APP_IOS ? '' : `<a class="btn sec" href="${esc(n.url)}" target="_blank" rel="noopener">Ler o resumo completo</a>`}${n.fonte_url ? `<a class="nt-fonte" href="${esc(n.fonte_url)}" target="_blank" rel="noopener nofollow">Fonte: ${esc(n.fonte_nome || 'matéria original')} ↗</a>` : ''}</p></div></li>`).join('')}</ul>
     <p class="dica" style="margin-top:14px">Resumos feitos pela equipe Sua Escala 5x2 a partir de matérias e publicações oficiais. Na dúvida, confira com sua contabilidade.</p>`;
 }
 
@@ -1382,7 +1382,7 @@ async function telaNoticias() {
 function carregaFaqCentral() {
   if (window.SuporteFAQ) return Promise.resolve(window.SuporteFAQ);
   return new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=8'; s.async = true;
+    const s = document.createElement('script'); s.src = '/suporte/faq.js?v=9'; s.async = true;
     s.onload = () => window.SuporteFAQ ? ok(window.SuporteFAQ) : falha(new Error('Não foi possível abrir a Central de ajuda.'));
     s.onerror = () => falha(new Error('Não foi possível abrir a Central de ajuda. Confira a internet e tente de novo.'));
     document.head.appendChild(s);

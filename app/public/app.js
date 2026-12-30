@@ -478,7 +478,7 @@ async function rota() {
     else if (v === 'aula') { if (extra === undefined || extra === '') telaAulas(); else { aulaI = aulaIndice(extra); telaAula(); } }
     else if (v === 'materiais') await renderizarMateriais($('#v-materiais'), extra);
     else if (v === 'instalar') telaInstalar();
-    else if (v === 'indique') await telaIndique();
+    else if (v === 'indique') { if (window.APP_IOS) await telaPlano(); else await telaIndique(); }
     else if (v === 'plano') await telaPlano();
     else if (v === 'configuracoes') { telaConfig(); if (extra === 'aparencia') $('#aparencia')?.scrollIntoView({ block: 'start' }); }
     else if (v === 'unidades') telaUnidades();

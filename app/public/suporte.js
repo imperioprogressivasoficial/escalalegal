@@ -17,7 +17,7 @@
     zapTexto: 'Uma pessoa da nossa equipe responde pelo WhatsApp. A mensagem já vai pronta com a sua dúvida.', zapBotao: 'Falar com uma pessoa no WhatsApp',
     mensagem: '/api/atendimento/mensagem', chamado: '/api/atendimento/chamado', max: 800,
   } : {
-    chave: 'sp-', faq: '/suporte/faq.js?v=8', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
+    chave: 'sp-', faq: '/suporte/faq.js?v=9', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
     tit: 'Escalinha', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Escalinha', busca: 'Busque: trocar folga, férias, contador…',
     conversar: 'Conversar com a Escalinha', ola: 'Oi! Sou a Escalinha. Escreva sua dúvida ou toque numa pergunta aqui embaixo.',
     zapTexto: 'Uma pessoa do suporte continua o atendimento pelo WhatsApp. A mensagem já vai pronta com o seu nome, a empresa e a dúvida.', zapBotao: 'Falar com o suporte no WhatsApp',
@@ -396,8 +396,8 @@
   }
   // perguntas prontas: a resposta sai na hora, da lista de dúvidas, sem esperar o assistente
   const POPULARES = ['trocar-folga', 'ausencia', 'publicar', 'folga-fixa-sumiu', 'banco-ponto', 'contador'];
-  // no app do iPhone não faz sentido ensinar a instalar pelo navegador
-  const CATS = () => (window.APP_IOS ? FAQ.CATEGORIAS.map(c => ({ ...c, perguntas: c.perguntas.filter(q => q.id !== 'tela-inicial') })) : FAQ.CATEGORIAS);
+  // no app do iPhone o faq.js já tira ou troca o que não vale lá (instalar pelo navegador, compra fora da App Store)
+  const CATS = () => FAQ.CATEGORIAS;
   const todasQ = () => CATS().flatMap(c => c.perguntas);
   const populares = () => POPULARES.map(id => todasQ().find(q => q.id === id)).filter(Boolean);
   function respondeFaq(id) {
@@ -408,7 +408,7 @@
   }
   function sugere(txt) {
     const box = painel?.p.querySelector('#spSug'); if (!box) return;
-    const l = String(txt || '').trim().length >= 3 ? FAQ.buscar(txt, 3).filter(q => !(window.APP_IOS && q.id === 'tela-inicial')) : [];
+    const l = String(txt || '').trim().length >= 3 ? FAQ.buscar(txt, 3) : [];
     box.innerHTML = l.length ? '<small>Talvez seja:</small>' + l.map(q => `<button type="button" class="sp-chip" data-faq="${esc(q.id)}">${esc(q.p)}</button>`).join('') : '';
     box.querySelectorAll('[data-faq]').forEach(b => b.onclick = () => respondeFaq(b.dataset.faq));
   }

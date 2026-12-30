@@ -306,7 +306,7 @@ async function liberarCompraJa({ email, nome, whatsapp, transacao, origem, ref, 
   if (!jaTinha) {
     if (!u.senha_hash) link = await enviaBoasVindas(u);
     else await enviaLiberado(u);
-    if (origem !== 'manual') site.compraMeta({ email, nome: u.nome || nome, whatsapp: u.whatsapp, transacao, valor }).catch(e => console.error('Meta:', e.message));
+    if (!['manual', 'apple'].includes(origem)) site.compraMeta({ email, nome: u.nome || nome, whatsapp: u.whatsapp, transacao, valor }).catch(e => console.error('Meta:', e.message));
     enviar(N8N_WEBHOOK_URL, { evento: 'compra_aprovada', nome: u.nome, email, whatsapp: u.whatsapp || null, conta_nova: novo, plano: planoFinal, link_acesso: link || `${APP_URL}/app` });
   } else if (!duplicado && planoFinal !== 'vitalicio') {
     enviar(N8N_WEBHOOK_URL, { evento: 'assinatura_renovada', email, plano: planoFinal, acesso_ate: ate });

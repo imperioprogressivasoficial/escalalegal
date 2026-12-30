@@ -1,6 +1,6 @@
 // Sua Escala 5x2 — teste grátis dentro do app (tela de entrada, para quem ainda não tem conta).
 // Mesmo motor e limites do gerador do blog (GeradorGratis em /gerador.js): 1 semana, até 10 pessoas, sem nomes.
-// Antes de ver a escala pede nome, WhatsApp e e-mail com autorização; o lead vai para /api/leads com origem 'app-teste'
+// No site e no Android, antes de ver a escala pede nome, WhatsApp e e-mail com autorização; o lead vai para /api/leads com origem 'app-teste'
 // e a fonte (android | web + utm da URL) para o /admin separar de onde veio. No app Android não há link de compra (regra do Google Play).
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -46,7 +46,7 @@
   function passo1() {
     var setores = Escala.SETORES;
     folha('<div class="tg">' +
-      '<p class="tg-passo">Teste grátis · 1 de 2</p>' +
+      '<p class="tg-passo">Teste grátis' + (window.APP_IOS ? '' : ' · 1 de 2') + '</p>' +
       '<h2>Monte uma semana de escala 5x2</h2>' +
       '<p class="dica">Grátis, sem cadastro de cartão. Até ' + GeradorGratis.LIMITES.pessoas + ' pessoas, 1 semana.</p>' +
       '<label for="tgSetor">Tipo de negócio</label><select id="tgSetor">' +
@@ -62,6 +62,8 @@
     $('#tgVer').onclick = function () {
       var r = monta();
       if (r.erro) { $('#tgErro').textContent = r.erro; return; }
+      // no iPhone a escala do teste aparece sem pedir dado pessoal (regra 5.1.1 da App Store); o e-mail só é pedido para comprar
+      if (window.APP_IOS) return resultado(r, dadosSalvos().nome);
       passo2(r);
     };
     pinta();
@@ -162,9 +164,11 @@
     if (!window.Play) return;
     window.Play.pronto().then(function (ok) {
       var fim = $('#folha .tg-fim'), d = dadosSalvos();
-      if (!ok || !fim || !d.email) return;
+      if (!ok || !fim || (!d.email && !window.APP_IOS)) return;
       var box = document.createElement('div'); box.className = 'planos-bt play-bt';
-      box.innerHTML = '<button type="button" class="btn cheio" data-tp="anual">Plano anual: <span data-tpp="anual"></span></button><small>1 ano de acesso.</small>' +
+      var campo = window.APP_IOS ? '<label for="tgMailCompra">Seu e-mail</label><input id="tgMailCompra" type="email" autocomplete="email" value="' + esc(d.email) + '">' +
+        '<small>É para criar a sua conta: o link da senha chega nele.</small><p class="erro" id="tgErroCompra" role="alert"></p>' : '';
+      box.innerHTML = campo + '<button type="button" class="btn cheio" data-tp="anual">Plano anual: <span data-tpp="anual"></span></button><small>1 ano de acesso.</small>' +
         '<button type="button" class="btn sec cheio" data-tp="mensal">1 mês: <span data-tpp="mensal"></span></button><small>Pagamento único pela ' + window.Play.loja + ', sem cobrança automática.</small>';
       fim.insertAdjacentElement('afterend', box);
       ['anual', 'mensal'].forEach(function (k) {
@@ -174,6 +178,10 @@
       });
       box.addEventListener('click', function (ev) {
         var bt = ev.target.closest('[data-tp]'); if (!bt || bt.disabled) return;
+        if (window.APP_IOS) {
+          d.email = $('#tgMailCompra').value.trim(); $('#tgErroCompra').textContent = '';
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return void ($('#tgErroCompra').textContent = 'Informe um e-mail válido.');
+        }
         var produto = bt.getAttribute('data-tp'); bt.disabled = true;
         window.Play.comprar(produto, function (token) {
           return fetch(window.Play.rota + 'comprar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: d.email, nome: d.nome, whatsapp: d.whatsapp, produto: produto, token: token }) })

@@ -346,6 +346,22 @@
     },
   ];
 
+  // app do iPhone: a compra é só pela App Store (regra 3.1.1), então as respostas não falam do site, de cupom nem de outra forma de pagar.
+  // null = a pergunta não aparece lá.
+  const IPHONE = {
+    'tela-inicial': null, indique: null, 'trocar-anual': null, antigo: null,
+    acesso: 'Depois da compra pela App Store, o link para criar a senha chega no e-mail que você informou. Olhe também o spam e as promoções. Se não chegou, na entrada do app toque em Esqueci minha senha e informe esse e-mail. Se ainda assim não chegar, fale com o suporte.',
+    liberar: 'A escala só é gerada com o plano ativo. A compra pela App Store libera na hora. Se o plano venceu, aparece "Seu plano venceu em": renove em Menu → Minha Escala 5x2 → Meu plano. Se comprou e continua aparecendo, feche e abra o app com a mesma conta da Apple; se não resolver, fale com o suporte.',
+    preco: 'São dois planos, os dois com pagamento único pela App Store e sem renovação automática: 1 mês ou 1 ano de acesso. O preço aparece em Menu → Minha Escala 5x2 → Meu plano. Nos dois: escalas quantas vezes quiser, várias empresas e unidades na mesma conta, acesso grátis para o contador e os gerentes e atualizações quando a lei mudar.',
+    cancelar: 'Não há nada para cancelar: a compra pela App Store é única e não renova sozinha. O acesso vale até o fim do período, que aparece em Menu → Minha Escala 5x2 → Meu plano.',
+    renovar: 'Em Menu → Minha Escala 5x2 → Meu plano, o dono da empresa escolhe 1 mês ou 1 ano e confirma pela App Store. O tempo novo soma ao que ainda falta.',
+    reembolso: 'A compra feita pela App Store é reembolsada pela Apple: peça em reportaproblem.apple.com, com a mesma conta da Apple usada na compra.',
+    nota: 'O recibo da compra pela App Store chega por e-mail, enviado pela Apple. Para nota fiscal, fale com o suporte informando o e-mail da compra e os dados da empresa.',
+    materiais: 'Se a sua empresa já tem o Kit RH, a Calculadora de custo ou as Plaquinhas de aviso, eles aparecem no Menu, em Ferramentas, e funcionam dentro do app.',
+  };
+  const doIphone = l => l.filter(q => IPHONE[q.id] !== null).map(q => (IPHONE[q.id] ? { ...q, r: IPHONE[q.id] } : q));
+  if (raiz.APP_IOS) for (const c of CATEGORIAS) c.perguntas = doIphone(c.perguntas);
+
   const tira = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   // busca simples: cada palavra digitada conta pontos onde aparece (pergunta vale mais)
   function buscar(texto, max = 8) {
@@ -372,7 +388,7 @@
   }
   const total = () => CATEGORIAS.reduce((n, c) => n + c.perguntas.length, 0);
 
-  const api = { CATEGORIAS, buscar, textoParaPrompt, total };
+  const api = { CATEGORIAS, buscar, textoParaPrompt, total, doIphone };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.SuporteFAQ = api;
 })(typeof window !== 'undefined' ? window : globalThis);

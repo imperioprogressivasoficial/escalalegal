@@ -5,6 +5,13 @@ const http = require('http');
 const FAQ = require('../suporte/faq.js');
 const { prompt } = require('../suporte/prompt.js');
 
+test('no app do iPhone as respostas só falam da compra pela App Store', () => {
+  const l = FAQ.doIphone(FAQ.CATEGORIAS.flatMap(c => c.perguntas));
+  for (const q of l) assert.doesNotMatch(q.p + ' ' + q.r, /R\$|checkout|plataforma de pagamento|cupom|google play|suaescala5x2\.com|\bpix\b|cart[aã]o de cr/i, q.id);
+  assert.ok(!l.some(q => ['indique', 'tela-inicial', 'trocar-anual'].includes(q.id)));
+  assert.match(l.find(q => q.id === 'renovar').r, /App Store/);
+});
+
 test('dúvidas frequentes: hierarquia, rotas do app e busca', () => {
   assert.ok(FAQ.CATEGORIAS.length >= 8);
   assert.ok(FAQ.total() >= 35);
