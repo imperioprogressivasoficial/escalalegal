@@ -11,10 +11,10 @@
       const d = document.createElement('dialog');
       d.className = 'folha-ia'; d.setAttribute('aria-labelledby', 'iaTit');
       d.innerHTML = `<h2 id="iaTit">Posso usar inteligência artificial?</h2>
-        <p>Para responder, a Escalinha envia o que você escreve ou fala e os dados da sua escala (nomes, funções, horários e ausências) para a Anthropic (Claude) e o Google (Gemini).</p>
-        <p>Você pode usar o app inteiro sem isso. Saiba mais na <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</p>
+        <p style="margin:10px 0">Para responder, a Escalinha envia o que você escreve ou fala e os dados da sua escala (nomes, funções, horários e ausências) para a Anthropic (Claude) e o Google (Gemini).</p>
+        <p style="margin:0 0 16px">Você pode usar o app inteiro sem isso. Saiba mais na <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</p>
         <button type="button" class="btn cheio" data-ia="1">Autorizar</button>
-        <button type="button" class="btn sec cheio" data-ia="0">Agora não</button>`;
+        <button type="button" class="btn sec cheio" style="margin-top:8px" data-ia="0">Agora não</button>`;
       const fim = v => {
         if (v) { try { typeof marcaVisto === 'function' ? marcaVisto('ia_ok') : localStorage.setItem('ia_ok', '1'); } catch { try { localStorage.setItem('ia_ok', '1'); } catch {} } }
         d.close(); d.remove(); pedindo = null; ok(v);
