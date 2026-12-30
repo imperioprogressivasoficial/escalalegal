@@ -2487,6 +2487,8 @@ body.pg-escalinha #principal{max-width:1180px}
 .tabela-escala th.cab-dia:hover .cad-dia{color:#1351b4;border-color:#cdd6e4;background:#fff}
 .cad-dia.fechado{color:#b42318;background:#fdecea;border-color:#f5c2bd}
 .cad-dia.sugere{color:#7a5a00;background:#fff4c2;border-color:#f3d36b}
+/* celular: a coluna do dia é estreita; o nome do feriado aparece ao tocar no dia */
+@media screen and (max-width:700px){.tabela-escala thead .fer-nome,.tabela-escala .cad-dia.sugere b{display:none}}
 @media print{.cad-dia{display:none}}
 .eshc-wrap{position:relative;display:grid;grid-template-columns:250px minmax(0,1fr);gap:0;height:calc(100dvh - 130px);min-height:420px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;overflow:hidden}
 .eshc-lado{display:flex;flex-direction:column;background:#f4f7fb;border-right:1px solid #e3e8f0;min-height:0}
