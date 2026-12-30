@@ -322,7 +322,12 @@ async function marcaAssinatura(email, status) {
 
 // ---------- conta ----------
 const infoPlanos = () => ({ mensal: PLANOS.mensal, anual: PLANOS.anual, por_mes_anual: PLANOS.por_mes_anual, economia: PLANOS.economia, economia_pct: PLANOS.economia_pct });
-app.get('/api/config', (_req, res) => res.json({ play: playMod.config(), checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO }));
+app.get('/api/config', erro(async (req, res) => {
+  // com a compra do Google Play em teste, só as contas de PLAY_TESTE_EMAILS recebem os botões
+  const s = playMod.emTeste() ? leSessao(req) : null;
+  const dono = s ? (await q('select email, sessao_v from usuarios where id=$1', [s.id])).rows[0] : null;
+  res.json({ play: playMod.config(dono && dono.sessao_v === s.v ? dono.email : ''), checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO });
+}));
 
 app.post('/api/cadastro', limite(8), erro(async (req, res) => {
   const b = req.body || {};
