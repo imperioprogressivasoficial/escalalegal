@@ -37,7 +37,7 @@ jobs:
           brew list postgresql@16 >/dev/null 2>&1 || brew install -q postgresql@16
           export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
           initdb -D "$RUNNER_TEMP/pg" --auth=trust >/dev/null && pg_ctl -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start && createdb escala
-          (cd app && npm ci --no-audit --no-fund && PORT=3000 nohup node server.js > "$RUNNER_TEMP/servidor.log" 2>&1 & echo $! > "$RUNNER_TEMP/pid")
+          (cd app && npm ci --no-audit --no-fund && PORT=3000 APPLE_COBRANCA=1 nohup node server.js > "$RUNNER_TEMP/servidor.log" 2>&1 & echo $! > "$RUNNER_TEMP/pid")
           for i in $(seq 90); do curl -fs localhost:3000/api/config >/dev/null && break; sleep 1; done
           node ios/telas/demo.js > "$RUNNER_TEMP/sid"
       - name: Telas no simulador
@@ -49,6 +49,7 @@ jobs:
           xcrun simctl install "$APARELHO" "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/SuaEscala.app
           export SIMCTL_CHILD_SUA_ESCALA_URL=http://localhost:3000 SIMCTL_CHILD_SUA_ESCALA_SESSAO="$(cat "$RUNNER_TEMP/sid")"
           tira() { SIMCTL_CHILD_SUA_ESCALA_TELA="$2" xcrun simctl launch --terminate-running-process "$APARELHO" com.suaescala5x2.app; sleep "${3:-9}"; xcrun simctl io "$APARELHO" screenshot "telas/$1.png"; }
+          export SIMCTL_CHILD_SUA_ESCALA_PRECOS='com.suaescala5x2.app.mensal=R$ 19,90;com.suaescala5x2.app.anual=R$ 97,90'
           tira 0-abertura inicio 25
           tira 1-inicio inicio
           tira 2-dia escala
@@ -64,6 +65,9 @@ jobs:
           export SIMCTL_CHILD_SUA_ESCALA_JS='baixar(new Blob(["Ana;Folga"],{type:"text/csv"}),"escala-loja-centro.csv")'; tira 13-compartilhar escala/semana 13
           export SIMCTL_CHILD_SUA_ESCALA_JS='imprimirSems([Object.assign({},semana.escala,{linhas:semanaDados()})])';  tira 14-imprimir escala/semana 15
           export SIMCTL_CHILD_SUA_ESCALA_JS='document.querySelector("#tExcluir").scrollIntoView()'; tira 15-excluir conta 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='document.querySelector("#plRenovar").scrollIntoView({block:"center"})'; tira 17-comprar plano 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='abreTesteGratis();setTimeout(function(){document.querySelector("#tgVer").click()},3000)'; tira 18-teste-gratis inicio 14
+          export SIMCTL_CHILD_SUA_ESCALA_JS='location.href="/privacidade"'; tira 19-privacidade conta 14
           unset SIMCTL_CHILD_SUA_ESCALA_JS
           tira 16-semana-de-novo escala/semana
           kill "$(cat "$RUNNER_TEMP/pid")" || true; pkill -f "node server.js" || true

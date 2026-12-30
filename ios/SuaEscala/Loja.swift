@@ -15,6 +15,15 @@ final class Loja {
         }
     }
     func produtos(_ ids: [String]) async -> [[String: String]] {
+        #if DEBUG
+        // telas para a loja: o simulador não fala com a App Store, então os preços vêm do teste ("id=R$ 19,90;id=R$ 97,90")
+        if let t = ProcessInfo.processInfo.environment["SUA_ESCALA_PRECOS"] {
+            return t.split(separator: ";").compactMap { par in
+                let c = par.split(separator: "=", maxSplits: 1).map(String.init)
+                return c.count == 2 && ids.contains(c[0]) ? ["id": c[0], "preco": c[1]] : nil
+            }
+        }
+        #endif
         guard let l = try? await Product.products(for: ids) else { return [] }
         for p in l { lista[p.id] = p }
         return l.map { ["id": $0.id, "preco": $0.displayPrice] }

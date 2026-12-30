@@ -20,6 +20,7 @@ async function chama(url, body, cookie) {
     pessoas: [...p('Atendente', '08:00', '16:48', 'Ana Lima', 'Bruna Reis', 'Caio Souza', 'Davi Melo'), ...p('Caixa', '10:00', '18:48', 'Elisa Prado', 'Fábio Nunes', 'Gisele Dias')] }, sid);
   await pool.query("update empresa_config set cadastro_ok=true where conta_id=(select id from usuarios where email=$1)", [email]).catch(() => {});
   for (const chave of ['novaInterface4', 'push_pop', 'indica_pop', 'cont_ind']) await chama('/api/eu/visto', { chave }, sid);
+  await pool.query("update usuarios set plano='mensal', plano_status='ativa', acesso_ate=now() + interval '20 days' where email=$1", [email]); // para a tela de renovar aparecer
   await pool.end();
   console.log(sid);
 })().catch(e => { console.error(e); process.exit(1); });
