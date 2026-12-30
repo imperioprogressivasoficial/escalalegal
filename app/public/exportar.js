@@ -432,8 +432,11 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   const mostrarSetores = false;
   const cabSetores = 0;
   try { await Promise.all(['800 26px Archivo', '700 18px "Public Sans"', '500 14px "Public Sans"'].map(f => document.fonts.load(f))); } catch {}
-  const W = 1240, M = 40, esc2 = 2;
-  const nomeW = 250, folW = 64, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = parte?.linH || 42;
+  const W = 1240, M = 32, esc2 = 2;
+  // coluna do nome no tamanho do maior nome: nome curto não rouba largura dos dias (dias imprensados)
+  const medirNome = document.createElement('canvas').getContext('2d'); medirNome.font = '700 17px "Public Sans", Arial, sans-serif';
+  const maiorNome = Math.max(0, ...indices.map(i => medirNome.measureText(q.funcs[i].nome).width));
+  const nomeW = Math.max(170, Math.min(250, maiorNome + 28)), folW = 56, colW = (W - 2 * M - nomeW - folW) / q.ndias, linH = parte?.linH || 42;
   // folha impressa limpa: sem caixa de conferência/pontos de atenção (isso fica só na tela do app)
   const conf = {ok: true, problemas: []};
   const confLinhas = [];
@@ -504,7 +507,7 @@ async function canvasQuadroMes(q, sems, titulo = nomeVisao(), soCobertura = fals
   // legenda: o que cada sigla quer dizer (só as que aparecem no quadro de verdade, mais Trabalha e Folga)
   y += 40;
   const usados = new Set(indices.flatMap(fi => q.linhas[fi].map((_, i) => celMes(q, fi, i))).filter(Boolean));
-  const LEG = [['T', 'T', 'Trabalha'], ['F', 'F', 'Folga'], ['H', 'FER', 'Feriado'], ['V', 'FÉ', 'Férias'], ['M', 'AT', 'Atestado'], ['L', 'AF', 'Afastamento'], ['E', 'FX', 'Folga extra'], ['B', 'FB', 'Folga banco']]
+  const LEG = [['T', 'T', 'Trabalha'], ['F', 'F', 'Folga'], ['H', 'FER', 'Feriado'], ['V', 'FE', 'Férias'], ['M', 'AT', 'Atestado'], ['L', 'AF', 'Afastamento'], ['E', 'FX', 'Folga extra'], ['B', 'FB', 'Folga banco']]
     .filter(([c]) => c === 'T' || c === 'F' || usados.has(c));
   ctx.textAlign = 'left'; ctx.font = '600 15px "Public Sans", Arial, sans-serif';
   let lx = M, ly = y + 14;

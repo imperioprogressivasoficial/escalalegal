@@ -3,10 +3,11 @@
 name: App do iPhone
 on:
   push:
-    paths: ["ios/**", "app/public/ios.js", "app/apple.js", ".github/workflows/iphone.yml"]
+    paths: ["ios/**", "!ios/*.md", "app/public/ios.js", "app/apple.js", ".github/workflows/iphone.yml"]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency: { group: "iphone-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   compila:
     runs-on: macos-26
