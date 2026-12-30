@@ -139,7 +139,8 @@ Gravar com o app instalado pelo TestFlight. Ajustes > Central de Controle > Grav
 1. App Store Connect > Negócios: aceitar o contrato de apps pagos e preencher banco e impostos. Sem isso a compra não funciona, nem no teste.
 2. App Store Connect > Usuários e acesso > Integrações: criar a chave da API. No GitHub deste repositório, em Settings > Secrets and variables > Actions, criar `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_P8` e `APPLE_TEAM_ID`.
 3. Autorizar o código do iPhone no ar e atualizar o servidor, com `APPLE_COBRANCA=1` e, só durante a revisão, `APPLE_SANDBOX_EMAILS=*`.
-4. developer.apple.com > Keys: criar a chave de avisos e colocar no servidor (`APNS_CHAVE_P8`, `APNS_CHAVE_ID`, `APPLE_TIME_ID`). É opcional: sem ela o app só não oferece avisos.
+   Conferir também se `EMPRESA_RAZAO_SOCIAL`, `EMPRESA_CNPJ` e `EMPRESA_EMAIL` estão preenchidos: a página de privacidade e a de termos mostram quem responde pelos dados e o contato, e a Apple confere.
+4. developer.apple.com > Keys: criar a chave de avisos e colocar no servidor (`APNS_CHAVE_P8`, `APNS_CHAVE_ID`, `APPLE_TIME_ID`). A descrição da loja cita os avisos: sem a chave, tirar essa linha da descrição e das notas antes de enviar.
 5. Declarar no App Store Connect: direitos de conteúdo, comerciante na União Europeia, classificação etária e rótulo de privacidade.
 6. Digitar as senhas das contas de demonstração.
 7. Instalar pelo TestFlight num iPhone, testar a compra e gravar o vídeo do roteiro.

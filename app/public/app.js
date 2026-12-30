@@ -1434,7 +1434,7 @@ async function telaPlano() {
     : `<div class="pl-tab-wrap"><table class="pl-tab"><thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Forma</th><th scope="col" class="num">Valor</th><th scope="col">Situação</th></tr></thead>
       <tbody>${pagos.map(x => `<tr><td>${br(String(new Date(x.data).toISOString()).slice(0, 10))}</td><td>${esc(x.descricao)}${x.pedido ? `<small>Pedido ${esc(x.pedido)}</small>` : ''}</td><td>${forma(x)}</td>
         <td class="num">${x.valor ? reaisPlano(x.valor) : '—'}</td><td><span class="pl-tag ${x.situacao === 'Pago' ? 'ok' : 'nao'}">${esc(x.situacao)}</span></td></tr>`).join('')}</tbody></table></div>
-      <p class="dica">O comprovante e a nota chegam no e-mail da compra. Para reembolso, veja os <a href="/termos#reembolso" target="_blank" rel="noopener">Termos</a>.</p>`}`;
+      <p class="dica">${window.APP_IOS ? 'O recibo da compra feita aqui vem da Apple, por e-mail.' : 'O comprovante e a nota chegam no e-mail da compra.'} Para reembolso, veja os <a href="/termos#reembolso" target="_blank" rel="noopener">Termos</a>.</p>`}`;
 }
 
 // ================= escala (tela principal) =================
