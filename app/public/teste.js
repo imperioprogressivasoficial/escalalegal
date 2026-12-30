@@ -7,12 +7,12 @@
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   var st = null, cfg = null;
-  var android = function () { return !!window.APP_ANDROID; };
+  var loja = function () { return !!window.APP_LOJA; }; // app da Google Play ou da App Store: compra só pela loja
   var rastrear = function (ev, d) { try { if (window.rastrear) window.rastrear(ev, d); } catch (e) {} };
 
   // utm da URL do app (anúncio que leva direto para /app) + de onde abriu
   function utm() {
-    var u = { fonte: android() ? 'android' : 'web' };
+    var u = { fonte: window.APP_IOS ? 'ios' : window.APP_ANDROID ? 'android' : 'web' };
     try {
       var p = new URLSearchParams(location.search);
       ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { if (p.get(k)) u[k] = p.get(k).slice(0, 120); });
@@ -133,7 +133,10 @@
     }).join('');
     var pres = '<tr class="tg-pres"><th>No dia</th>' + r.presentes.map(function (n, i) { return '<td>' + (r.dias[i].aberto ? n : '') + '</td>'; }).join('') + '</tr>';
     var primeiro = String(nome || '').split(' ')[0];
-    var fim = android()
+    var fim = window.APP_IOS
+      ? '<div class="tg-fim"><b>Pronto' + (primeiro ? ', ' + esc(primeiro) : '') + '.</b> Na versão completa sai o mês inteiro, com os nomes, faltas, férias, envio para a equipe e acesso do contador.</div>' +
+        '<div class="lado tg-pe"><button type="button" class="btn sec" id="tgDeNovo">Montar outra</button><button type="button" class="btn" id="tgFechar">Fechar</button></div>'
+      : loja()
       ? '<div class="tg-fim"><b>Pronto' + (primeiro ? ', ' + esc(primeiro) : '') + '.</b> A nossa equipe vai te chamar no WhatsApp para mostrar a versão completa: o mês inteiro, com os nomes, faltas, férias e envio para a equipe.</div>' +
         '<div class="lado tg-pe"><button type="button" class="btn sec" id="tgDeNovo">Montar outra</button><button type="button" class="btn" id="tgFechar">Fechar</button></div>'
       : '<div class="tg-fim"><b>Gostou' + (primeiro ? ', ' + esc(primeiro) : '') + '?</b> Na versão completa sai o mês inteiro, com os nomes, faltas, férias, envio pelo WhatsApp e acesso do contador.</div>' +
@@ -150,7 +153,7 @@
       fim + '</div>');
     $('#tgDeNovo').onclick = passo1;
     $('#tgFechar').onclick = function () { $('#folha').close(); };
-    if (android()) ofertaPlay();
+    if (loja()) ofertaPlay();
     var c = $('#tgComprar'); if (c) c.onclick = function () { rastrear('InitiateCheckout', { value: 19.9, currency: 'BRL', origem: 'app-teste' }); };
   }
 
@@ -162,7 +165,7 @@
       if (!ok || !fim || !d.email) return;
       var box = document.createElement('div'); box.className = 'planos-bt play-bt';
       box.innerHTML = '<button type="button" class="btn cheio" data-tp="anual">Plano anual: <span data-tpp="anual"></span></button><small>1 ano de acesso.</small>' +
-        '<button type="button" class="btn sec cheio" data-tp="mensal">1 mês: <span data-tpp="mensal"></span></button><small>Pagamento único pelo Google Play, sem cobrança automática.</small>';
+        '<button type="button" class="btn sec cheio" data-tp="mensal">1 mês: <span data-tpp="mensal"></span></button><small>Pagamento único pela ' + window.Play.loja + ', sem cobrança automática.</small>';
       fim.insertAdjacentElement('afterend', box);
       ['anual', 'mensal'].forEach(function (k) {
         var fallback = k === 'anual' ? 'R$ 97,90' : 'R$ 19,90';
@@ -173,7 +176,7 @@
         var bt = ev.target.closest('[data-tp]'); if (!bt || bt.disabled) return;
         var produto = bt.getAttribute('data-tp'); bt.disabled = true;
         window.Play.comprar(produto, function (token) {
-          return fetch('/api/play/comprar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: d.email, nome: d.nome, whatsapp: d.whatsapp, produto: produto, token: token }) })
+          return fetch(window.Play.rota + 'comprar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: d.email, nome: d.nome, whatsapp: d.whatsapp, produto: produto, token: token }) })
             .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Não consegui concluir a compra.'); return j; }); });
         }).then(function (r) {
           if (!r) { bt.disabled = false; return; }

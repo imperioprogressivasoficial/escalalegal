@@ -94,6 +94,16 @@ create table if not exists play_compras (
 );
 create index if not exists play_compras_email_idx on play_compras (email);
 
+-- compras feitas pela App Store (app do iPhone): a transação da Apple é única, então a mesma compra não libera duas vezes
+create table if not exists apple_compras (
+  transacao text primary key,
+  criado_em timestamptz not null default now(),
+  ambiente text not null,       -- Production | Sandbox (compra de teste)
+  email text not null,
+  produto text not null         -- mensal | anual
+);
+create index if not exists apple_compras_email_idx on apple_compras (email);
+
 -- links de criar/redefinir senha (guarda só o hash do token)
 create table if not exists acesso_tokens (
   token_hash text primary key,

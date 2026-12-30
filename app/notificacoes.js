@@ -5,6 +5,7 @@
 // a contagem da lei, a contabilidade que entrou e o material liberado. Lembretes ficam no cartão de próximo passo.
 const { CATALOGO } = require('./extras.js');
 const webpush = require('web-push');
+const iphone = require('./avisos-iphone.js');
 
 const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const LEI = '2026-12-16';
@@ -35,10 +36,16 @@ module.exports = function notificacoes({ app, q, erro, L }) {
         select $1::int where coalesce($2::text,'dono') = 'dono'
         union select usuario_id from membros where conta_id=$1 and ($2::text is null or ($2::text='dono' and papel in ('gestor','dono')) or ($2::text='contador' and papel='contador')))`,
     [contaId, papel]);
-    if (!rows.length) return;
+    // iPhone: o endereço guardado é "apns:<código do aparelho>" e o envio vai direto para a Apple
+    const apns = rows.filter(r => r.endpoint.startsWith('apns:')), web = rows.filter(r => !r.endpoint.startsWith('apns:'));
+    if (apns.length) {
+      const mortos = await iphone.envia(apns.map(r => r.endpoint.slice(5)), aviso);
+      if (mortos.length) await q('delete from push_inscricoes where endpoint = any($1)', [mortos.map(m => 'apns:' + m)]);
+    }
+    if (!web.length) return;
     await chaves();
     const corpo = JSON.stringify(aviso);
-    for (const r of rows) {
+    for (const r of web) {
       await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, corpo, { TTL: 86400 })
         .catch(e => { if (e.statusCode === 404 || e.statusCode === 410) return q('delete from push_inscricoes where id=$1', [r.id]); console.error('push:', e.statusCode || e.message); });
     }
@@ -95,6 +102,14 @@ module.exports = function notificacoes({ app, q, erro, L }) {
       return res.status(400).json({ erro: 'Inscrição inválida.' });
     await q(`insert into push_inscricoes (usuario_id, endpoint, p256dh, auth, android) values ($1,$2,$3,$4,$5)
       on conflict (endpoint) do update set usuario_id=$1, p256dh=$3, auth=$4, android=$5`, [req.u.id, s.endpoint, k.p256dh, k.auth, !!req.body.android]);
+    res.json({ ok: true });
+  }));
+  // app do iPhone: guarda o código que a Apple deu para este aparelho
+  app.post('/api/push/iphone', L, erro(async (req, res) => {
+    const codigo = String(req.body?.codigo || '').toLowerCase();
+    if (!/^[0-9a-f]{64,200}$/.test(codigo)) return res.status(400).json({ erro: 'Aparelho inválido.' });
+    await q(`insert into push_inscricoes (usuario_id, endpoint, p256dh, auth) values ($1,$2,'','')
+      on conflict (endpoint) do update set usuario_id=$1`, [req.u.id, 'apns:' + codigo]);
     res.json({ ok: true });
   }));
   app.post('/api/push/sair', L, erro(async (req, res) => {

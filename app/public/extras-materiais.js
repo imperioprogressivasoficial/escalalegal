@@ -446,7 +446,7 @@
       if (x.extra === 'plaquinhas' && window.MateriaisPersonalizados) return `<article class="mat-card">${cab}${htmlPlaq()}<details class="mat-modelos"><summary>Modelos em branco para baixar</summary><ul class="mat-lista">${itens}</ul></details></article>`;
       return `<article class="mat-card">${cab}${secaoPersonalizada(x.extra)}<ul class="mat-lista">${itens}</ul>${calcNota}</article>`;
     }
-    if (window.APP_ANDROID) return ''; // no app da Play Store não há compra
+    if (window.APP_LOJA) return ''; // nos apps das lojas não há compra de material
     return `<article class="mat-card">${cab}<div class="mat-oferta"><div class="mat-preco">${reais(x.preco)}<small>acesso na hora</small></div>
       <a class="mat-comprar" href="${esc(typeof comEmail === 'function' ? comEmail(x.checkout) : x.checkout)}" target="_blank" rel="noopener">${esc(QUERO[x.extra] || 'Quero este material')}</a></div></article>`;
   }

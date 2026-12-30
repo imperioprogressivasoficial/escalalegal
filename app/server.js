@@ -326,7 +326,7 @@ app.get('/api/config', erro(async (req, res) => {
   // com a compra do Google Play em teste, só as contas de PLAY_TESTE_EMAILS recebem os botões
   const s = playMod.emTeste() ? leSessao(req) : null;
   const dono = s ? (await q('select email, sessao_v from usuarios where id=$1', [s.id])).rows[0] : null;
-  res.json({ play: playMod.config(dono && dono.sessao_v === s.v ? dono.email : ''), checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO });
+  res.json({ play: playMod.config(dono && dono.sessao_v === s.v ? dono.email : ''), apple: appleMod.config(), avisos_iphone: require('./avisos-iphone.js').configurado(), checkout: CHECKOUT_URL, checkouts: PLANOS.checkout, planos: infoPlanos(), setores: SETORES, suporte: SUPORTE_WHATSAPP.replace(/\D/g, ''), comissao: PCT_COMISSAO });
 }));
 
 app.post('/api/cadastro', limite(8), erro(async (req, res) => {
@@ -642,6 +642,8 @@ function adminAuth(req, res, next) {
 const admin = [limite(120), adminAuth];
 // materiais extras (order bumps): /api/extras, download e /api/admin/extras
 const playMod = require('./play.js').rotas({ app, q, erro, limite, logado, limpa, emailValido, liberarCompra, PLANOS });
+// compra pela App Store no app do iPhone (StoreKit), desligada até APPLE_COBRANCA=1
+const appleMod = require('./apple.js').rotas({ app, q, erro, limite, logado, limpa, emailValido, liberarCompra, PLANOS });
 const extrasMod = require('./extras.js')({ app, q, erro, limpa, logado, fila, modelo, APP_URL, rodapeSuporte, admin, emailValido });
 // excluir a conta dentro do app (pedido pelas lojas e pela LGPD)
 require('./conta.js')({ app, pool, erro, logado, limite, confereSenha, travado, falhou, acertou, MAX_POR_EMAIL, PRODUCAO });

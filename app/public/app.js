@@ -226,13 +226,13 @@ async function telaSenha() {
   };
 }
 
-// No app Android da Play Store não há compra (regra de pagamentos do Google): some com os links de checkout.
+// Nos apps das lojas (Google Play e App Store) a compra só pode ser pela própria loja: some com os links de checkout.
 // checkout da Kiwify já abre com o e-mail da conta: a compra é ligada à conta pelo e-mail, então outro e-mail viraria outra conta
 function comEmail(url, u = eu) {
   try { const x = new URL(url); if (/kiwify\.com/.test(x.hostname) && u?.email) { x.searchParams.set('email', u.email); if (u.nome) x.searchParams.set('name', u.nome); } return x.toString(); } catch { return url; }
 }
 function semCompraNoApp(u) {
-  if (window.APP_ANDROID && u) u.checkouts = null;
+  if (window.APP_LOJA && u) u.checkouts = null;
   else if (u?.checkouts) for (const k of Object.keys(u.checkouts)) if (u.checkouts[k]) u.checkouts[k] = comEmail(u.checkouts[k], u);
   return u;
 }
@@ -945,12 +945,14 @@ function wizDesenha() {
     if (mic) mic.onclick = async () => {
       if (!esc_?.modo) return erro('Este aparelho não grava aqui. Escreva abaixo.');
       if (esc_.ativo) return para();
+      if (!(await autorizaIA())) return;
       try { await esc_.comeca(txt.value); visual(true); erro(''); } catch { erro('Não deu para usar o microfone. Libere o microfone ou escreva abaixo.'); }
     };
     txt.oninput = () => { wz.falaTexto = txt.value; };
     ok(async () => {
       await para(); wz.falaTexto = txt.value.trim();
       if (wz.falaTexto.length < 15) return erro('Conte um pouco mais: que dias abre, quantas pessoas em cada função e as folgas de hoje.');
+      if (!(await autorizaIA())) return;
       const b = $('#qOk'); b.disabled = true; b.firstChild.textContent = 'A Escalinha está montando…';
       try {
         const d = await api('/api/onboarding/fala', {method: 'POST', body: {texto: wz.falaTexto, setor: wz.setor || conta.segmento || 'outro', unidade: wz.nomeUn, funcoes: wz.funcoes.map(f => f.nome)}});
@@ -1249,9 +1251,9 @@ async function wizGerar() {
 const CAPA_MAT_FIM = {kit_rh: 'mat-kit', calculadora: 'mat-calc', plaquinhas: 'mat-placas'};
 const QUERO_FIM = {kit_rh: 'Quero o Kit RH', calculadora: 'Quero a Calculadora', plaquinhas: 'Quero as Plaquinhas'};
 async function telaFimQuiz(info = {}) {
-  const playStore = !window.APP_ANDROID && !/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const playStore = !window.APP_LOJA && !/iphone|ipad|ipod/i.test(navigator.userAgent);
   let mats = [];
-  if (!window.APP_ANDROID && conta?.papel === 'dono') mats = await api('/api/extras').then(l => (Array.isArray(l) ? l : []).filter(x => !x.comprado && x.checkout)).catch(() => []);
+  if (!window.APP_LOJA && conta?.papel === 'dono') mats = await api('/api/extras').then(l => (Array.isArray(l) ? l : []).filter(x => !x.comprado && x.checkout)).catch(() => []);
   const ini = semanaInicial();
   // o que ficou pronto, em 3 linhas: quem, a regra e a partir de quando
   const feito = `<ul class="fim-feito">
@@ -1302,9 +1304,9 @@ const reaisPlano = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace('
 let playOk = false;
 async function iniciaPlay() {
   playOk = false;
-  if (!window.APP_ANDROID || !window.Play) return;
+  if (!window.APP_LOJA || !window.Play) return;
   playOk = await Promise.race([Play.pronto().catch(() => false), new Promise(r => setTimeout(() => r(false), 3500))]);
-  if (playOk) Play.recuperar((produto, token) => api('/api/play/renovar', { method: 'POST', body: { produto, token } })).then(l => { if (l.some(x => x && x.ok && !x.repetido)) location.reload(); }).catch(() => {});
+  if (playOk) Play.recuperar((produto, token) => api(Play.rota + 'renovar', { method: 'POST', body: { produto, token } })).then(l => { if (l.some(x => x && x.ok && !x.repetido)) location.reload(); }).catch(() => {});
 }
 function htmlPlay() {
   if (!playOk || conta?.papel !== 'dono') return '';
@@ -1313,14 +1315,14 @@ function htmlPlay() {
   return `<div class="planos-bt play-bt"><button type="button" class="btn cheio" data-play="anual">Plano anual: <span data-play-preco="anual">${reaisPlano(p.anual)}</span></button>
     <small>1 ano de acesso${p.por_mes_anual ? `, sai ${reaisPlano(p.por_mes_anual)} por mês` : ''}.</small>
     <button type="button" class="btn sec cheio" data-play="mensal">1 mês: <span data-play-preco="mensal">${reaisPlano(p.mensal)}</span></button>
-    <small>Pagamento único pelo Google Play, sem cobrança automática.</small></div>`;
+    <small>Pagamento único pela ${Play.loja}, sem cobrança automática.</small></div>`;
 }
 document.addEventListener('click', async ev => {
   const b = ev.target.closest?.('[data-play]');
   if (!b || b.disabled) return;
   const produto = b.dataset.play; b.disabled = true;
   try {
-    const r = await Play.comprar(produto, token => api('/api/play/renovar', { method: 'POST', body: { produto, token } }));
+    const r = await Play.comprar(produto, token => api(Play.rota + 'renovar', { method: 'POST', body: { produto, token } }));
     if (r) { toast('Pagamento aprovado. Plano liberado.'); setTimeout(() => location.reload(), 900); }
   } catch (e) { toast(e.message || 'Não consegui concluir a compra. Tente de novo.'); }
   b.disabled = false;
@@ -1406,8 +1408,9 @@ async function telaPlano() {
   if (!dono) return;
   const pl = eu.plano, p = eu.planos || {}, c = eu.checkouts;
   $('#plRenovar').innerHTML = !c && playOk && pl !== 'vitalicio' ? `<h3>${pl === 'anual' ? 'Renovar' : 'Leve o ano inteiro'}</h3>${htmlPlay()}<p class="dica">O tempo novo soma ao que você ainda tem${eu.acesso_ate && !eu.vencido ? ` (hoje vai até ${br(eu.acesso_ate)})` : ''}.</p>`
-    : !c ? `<h3>Renovar</h3><p>Para renovar ou levar o ano inteiro, abra <b>suaescala5x2.com/app</b> no navegador.</p>`
     : pl === 'vitalicio' ? `<h3>Renovar</h3><p>Seu acesso não vence. Não precisa renovar.</p>`
+    : !c && window.APP_IOS ? `<h3>Renovar</h3><p>A renovação ainda não está disponível neste aplicativo.</p>`
+    : !c ? `<h3>Renovar</h3><p>Para renovar ou levar o ano inteiro, abra <b>suaescala5x2.com/app</b> no navegador.</p>`
     : `<h3>${pl === 'anual' ? 'Renovar' : 'Leve o ano inteiro'}</h3>
       ${pl === 'anual' ? '' : `<p>No anual sai ${reaisPlano(p.por_mes_anual)} por mês e você economiza ${reaisPlano(p.economia)} no ano.</p>`}
       <div class="pl-opcoes"><a class="pl-op destaque" href="${esc(c.anual)}" target="_blank" rel="noopener"><small>1 ano</small><b>${reaisPlano(p.anual)}</b><span>${p.por_mes_anual ? `sai ${reaisPlano(p.por_mes_anual)} por mês` : '12 meses de acesso'}</span></a>
@@ -1497,6 +1500,7 @@ async function telaEscala() {
   const r = await api(`/api/equipes/${atual.id}/semana?data=${semData}`);
   if (pedido !== semData) return; // trocou de semana enquanto carregava
   semana = r;
+  window.AppIOS?.guardaSemana(r);
   let aviso = '';
   if (window.escalaRecemGerada && r.escala) aviso = `<div class="res-ok claro" role="status"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23"/><path d="M14 24l6 6 12-13"/></svg><div><b>Escala gerada, dentro da lei.</b><span>Toque em um nome para trocar a folga. Quando estiver certa, publique para a equipe.</span></div></div>`;
   window.escalaRecemGerada = false;
@@ -2700,6 +2704,7 @@ async function folhaMover(f) {
 }
 async function sair() {
   if (!confirm('Sair da sua conta?')) return;
+  await window.AppIOS?.sair();
   await api('/api/sair', {method: 'POST'}).catch(() => {}); gravar('conta', ''); location.href = '/app';
 }
 
@@ -3305,7 +3310,7 @@ $('#formEmpresa').onsubmit = async e => {
 };
 
 // ================= minha conta =================
-function telaConta() { pintaAvatares(); pintaPlano(); $('#contaEmail').textContent = eu.email; $('#mcNome').value = eu.nome || ''; $('#mcZap').value = eu.whatsapp || ''; }
+function telaConta() { window.AppIOS?.pintaConta($('#mcIphone')); pintaAvatares(); pintaPlano(); $('#contaEmail').textContent = eu.email; $('#mcNome').value = eu.nome || ''; $('#mcZap').value = eu.whatsapp || ''; }
 $('#formConta').onsubmit = async e => {
   e.preventDefault();
   try { await api('/api/eu', {method: 'PUT', body: {nome: $('#mcNome').value, whatsapp: $('#mcZap').value}}); eu = semCompraNoApp(await api('/api/eu')); toast('Salvo.'); } catch (err) { toast(err.message); }

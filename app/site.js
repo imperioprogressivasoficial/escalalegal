@@ -236,7 +236,12 @@ else{
 // dentro do app o aviso nunca aparece (a pessoa já viu no site): só usa a escolha guardada na conta, se houver
 try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){var c=j&&j.escolha;if(c==='sim'||c==='nao')guardaEscolha(c)}).catch(function(){})}catch(e){}}
 })();`;
-  app.get(['/rastreio.js', '/pixel.js'], (_req, res) => res.type('application/javascript').set('Cache-Control', 'public, max-age=600').send(rastreio()));
+  app.get(['/rastreio.js', '/pixel.js'], (req, res) => {
+    res.type('application/javascript').vary('User-Agent');
+    // app do iPhone: sem Pixel nem Google Analytics (a Apple exige permissão de rastreamento; preferimos não rastrear)
+    if (/\bSuaEscalaiOS\b/.test(req.get('user-agent') || '')) return res.set('Cache-Control', 'no-store').send('window.rastrear=function(){};window.preferenciasCookies=function(){};');
+    res.set('Cache-Control', 'public, max-age=600').send(rastreio());
+  });
 
   // ---------- compra direto do servidor para a Meta (não perde venda por bloqueador de anúncio) ----------
   const h256 = v => crypto.createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex');

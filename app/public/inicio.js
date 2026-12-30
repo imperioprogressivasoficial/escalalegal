@@ -475,7 +475,7 @@ function proximoPasso() {
 }
 // banners de dica (20, arte em marketing/banners-dicas, `node gerar.js`): filtrados por papel, a ordem gira a cada dia
 function dicasBanner(p, dono, cont) {
-  const ed = !cont, and = !!window.APP_ANDROID;
+  const ed = !cont, and = !!window.APP_LOJA;
   const l = [
     { k: 'dica-feriados', ir: 'feriados', alt: 'Feriado da sua cidade já entra na escala: nacionais, do estado e da cidade.' },
     ed && { k: 'dica-ausencias', ir: 'colaboradores/ausencias', alt: 'Férias e atestado num toque. A escala se ajusta sozinha.' },
@@ -546,7 +546,7 @@ async function telaInicio() {
     // aulas do app (banco de horas, folgas, virada): capa em HTML (capaAulaApp em aula.js)
     ...(typeof licoesApp === 'function' ? licoesApp() : []).map((l, i, _, n = lic.length + i + 2) => cartaoImg({ ir: `aula/${l.k}`, img: capaAulaApp(l, n), tit: `Aula ${n}: ${l.tit}`, sub: vistas.has(n) ? 'Assistida' : l.video ? 'Novo · Vídeo' : 'Novo · Leitura de 1 min' }))];
   // Seus materiais (liberado: baixar; não liberado: preço)
-  const mats = (Array.isArray(extras) ? extras : []).filter(x => x.comprado || !window.APP_ANDROID).map(x => cartaoImg({
+  const mats = (Array.isArray(extras) ? extras : []).filter(x => x.comprado || !window.APP_LOJA).map(x => cartaoImg({
     ...(x.comprado ? { ir: 'materiais' } : { href: typeof comEmail === 'function' ? comEmail(x.checkout) : x.checkout, alvo: true }),
     img: capa(CAPA_MAT[x.extra] || 'mat-kit'), tit: x.nome, sub: x.comprado ? 'Liberado' : reais(x.preco) }));
   v.innerHTML = `<div class="nf">
@@ -686,7 +686,7 @@ function itensMenu() {
   const config = ['configuracoes', 'Configurações', [...(!mc && ed ? [['funcionamento', 'Funcionamento']] : []), ['unidades', 'Unidades e empresas'], ...(dono ? [['empresa', 'Dados da empresa']] : []),
     ['configuracoes/aparencia', 'Aparência'], ['conta', 'Minha conta']]];
   // Ferramentas: os materiais vendidos à parte; o que a pessoa comprou ganha um brilho ao lado do nome
-  const ex = (window.extrasMenu || []).filter(x => x.comprado || !window.APP_ANDROID);
+  const ex = (window.extrasMenu || []).filter(x => x.comprado || !window.APP_LOJA);
   const ferr = !mc && ex.length ? ['materiais', 'Ferramentas', ex.map(x => [`materiais/${x.extra}`, NOME_FERR[x.extra] || x.nome, x.comprado])] : null;
   const principal = mc ? [['contador', 'Suas empresas']] : cont ? [...(eu?.contador ? [['contador', 'Suas empresas']] : []), fech, rel, escala, colab] : [['inicio', 'Início'], escala, colab, fech, rel, ...(ferr ? [ferr] : [])];
   const recursos = [['aula', 'Aprenda mais'], ['noticias', 'Notícias']];
@@ -989,7 +989,7 @@ function novaInterface() {
 // Indique e ganhe só faz sentido para quem paga o mensal: o desconto é no próximo pagamento.
 // Anual e sem vencimento não têm o que ganhar, então não veem banner, cartão nem pop-up.
 function ganhaIndicando() {
-  return conta?.papel === 'dono' && !ehModoContador() && !window.APP_ANDROID && eu?.plano === 'mensal';
+  return conta?.papel === 'dono' && !ehModoContador() && !window.APP_LOJA && eu?.plano === 'mensal';
 }
 window.ganhaIndicando = ganhaIndicando;
 const CHAVE_INDICA = 'indica_pop';
@@ -1098,6 +1098,7 @@ const pushPossivel = () => 'serviceWorker' in navigator && 'PushManager' in wind
 const b64u8 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
 async function pushInscricao() { try { const r = await navigator.serviceWorker.getRegistration('/'); return r ? await r.pushManager.getSubscription() : null; } catch { return null; } }
 async function ativaPush() {
+  if (window.APP_IOS) { const ok = await AppIOS.ativaAvisos(); toast(ok ? 'Pronto. Os avisos chegam no iPhone mesmo com o app fechado.' : 'Os avisos estão desligados. Libere em Ajustes, Notificações, Sua Escala 5x2.'); pintaPush(); return ok; }
   if (!pushPossivel()) { toast('Este aparelho não recebe avisos. No Android, use o app da Google Play.'); return false; }
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') { toast(perm === 'denied' ? 'Os avisos estão bloqueados. Libere nas configurações do celular: Apps → Sua Escala 5x2 → Notificações.' : 'Tudo bem. Dá para ativar depois pelo sino.'); pintaPush(); return false; }
@@ -1112,6 +1113,14 @@ async function ativaPush() {
 // linha no painel do sino: aparece enquanto o aparelho não recebe os avisos
 async function pintaPush() {
   const el = $('#notPush'); if (!el) return;
+  if (window.APP_IOS) {
+    const est = await AppIOS.estadoAvisos();
+    el.hidden = est !== 'perguntar' && est !== 'negado'; if (el.hidden) return;
+    el.innerHTML = est === 'negado' ? '<span>Avisos desligados neste iPhone. Libere em Ajustes, Notificações, Sua Escala 5x2.</span>'
+      : '<span>Receba estes avisos no iPhone, mesmo com o app fechado.</span><button type="button" class="btn pq" id="notPushBtn">Ativar</button>';
+    const b = $('#notPushBtn'); if (b) b.onclick = e => { e.stopPropagation(); ativaPush(); };
+    return;
+  }
   const ativo = pushPossivel() && Notification.permission === 'granted' && await pushInscricao();
   if (!pushPossivel() || ativo) { el.hidden = true; return; }
   el.hidden = false;
@@ -1124,7 +1133,8 @@ async function pintaPush() {
 const CHAVE_PUSH = 'push_pop';
 function popPush() {
   const instalado = window.APP_ANDROID || matchMedia('(display-mode: standalone)').matches;
-  if (!instalado || !pushPossivel() || Notification.permission !== 'default' || jaViu(CHAVE_PUSH) || $('#folha')?.open || $('#tour')) return false;
+  const cabe = window.APP_IOS ? window.AppIOS?.podePerguntar() : instalado && pushPossivel() && Notification.permission === 'default';
+  if (!cabe || jaViu(CHAVE_PUSH) || $('#folha')?.open || $('#tour')) return false;
   if ((eu?.dias_uso || 0) < 1 && !eu?.vistos?.[CHAVE_NOVA]) return false;
   marcaVisto(CHAVE_PUSH);
   const cont = conta?.papel === 'contador';
