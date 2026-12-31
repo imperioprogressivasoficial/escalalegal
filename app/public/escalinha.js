@@ -10,7 +10,7 @@
   // religa sozinho a cada pausa e guarda o que já ouviu; no Android ouve frase a frase (o modo contínuo de lá repete frases).
   const MAX_MIN = 30;
   function Escuta({ aoTexto = () => {}, aoErro = () => {}, aoFim = () => {} } = {}) {
-    const Rec = SR();
+    const Rec = window.APP_IOS ? null : SR(); // no app do iPhone grava e transcreve no servidor
     const podeGravar = !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
     const android = /android/i.test(navigator.userAgent);
     let rec = null, ativo = false, base = '', fim = '', sessao = '', media = null, pedacos = [], fluxo = null, comecou = 0, limite = null;
@@ -210,6 +210,7 @@
     const ajusta = () => { txt.style.height = 'auto'; txt.style.height = Math.min(txt.scrollHeight, 180) + 'px'; };
     async function envia(t) {
       t = String(t || '').trim(); if (!t || ocupado) return;
+      if (!(await autorizaIA())) return;
       const conv = c;
       conv.msgs.push({ de: 'eu', t }); txt.value = ''; ajusta(); ocupado = true; pinta();
       try {
@@ -251,6 +252,7 @@
       if (escuta?.ativo) return paraEEnvia();
       escuta = Escuta({ aoTexto: t => { txt.value = t; ajusta(); }, aoErro: m => { micOn(false); window.toast?.(m); }, aoFim: limite => { if (limite) window.toast?.('Chegou a 30 minutos: enviei o que você falou.'); if (escuta?.ativo) paraEEnvia(); else micOn(false); } });
       if (!escuta.modo) return window.toast?.('Este aparelho não grava aqui. Escreva a mensagem.');
+      if (!(await autorizaIA())) return;
       try { await escuta.comeca(txt.value); micOn(true); } catch (e) { window.toast?.(e.message || 'Não deu para usar o microfone.'); }
     };
     pinta();

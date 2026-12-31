@@ -89,6 +89,15 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
     cache.set(arq, h);
     return h;
   }
+  // páginas públicas abertas de dentro do app do iPhone (?app=ios): só o texto. Sem Pixel, Google Analytics nem cookies de anúncio
+  // (a ficha da App Store diz que não rastreamos) e sem caminho para a página de vendas (a compra lá é só pela App Store).
+  function soTexto(h) {
+    return h.replace(/<script[^>]*src="\/rastreio\.js"[^>]*><\/script>/g, '').replace(ATENDIMENTO, '')
+      .replace(/<a class="btn" href="\/app">[^<]*<\/a>/g, '')
+      .replace(/<a href="#" onclick="preferenciasCookies[^>]*>([^<]*)<\/a>/g, '$1')
+      .replace(/<a([^>]*) href="\/(?:app[^"]*)?"([^>]*)>([\s\S]*?)<\/a>/g, '<span$1$2>$3</span>')
+      .replace(/href="\/(ajuda|termos|privacidade|excluir-conta)(#[^"]*)?"/g, (_, p, a) => `href="/${p}?app=ios${a || ''}"`);
+  }
   function perguntas(h) {
     return [...h.matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
       .map(m => ({ '@type': 'Question', name: m[1].replace(/<[^>]+>/g, '').trim(), acceptedAnswer: { '@type': 'Answer', text: m[2].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() } }));
@@ -130,7 +139,7 @@ module.exports = function site({ app, APP_URL, BLOG_URL = '', PRODUCAO, seg, q, 
   }
   for (const [rota, arq] of Object.entries(PAGINAS)) {
     const rotas = rota === '/' ? ['/', '/index.html'] : [rota, rota + '.html'];
-    app.get(rotas, (_req, res) => res.type('html').set('Cache-Control', PRODUCAO ? 'public, max-age=300' : 'no-store').send(render(arq, rota)));
+    app.get(rotas, (req, res) => res.type('html').set('Cache-Control', PRODUCAO ? 'public, max-age=300' : 'no-store').send(req.query.app === 'ios' && rota !== '/' ? soTexto(render(arq, rota)) : render(arq, rota)));
   }
   app.get('/reembolso', (_req, res) => res.redirect(301, '/termos#reembolso'));
   app.get('/cookies', (_req, res) => res.redirect(301, '/privacidade#cookies'));
@@ -192,6 +201,7 @@ ${BLOG_URL ? `- [Gerador de escala 5x2 grátis](${BLOG_URL}/gerador): 1 semana, 
   // o rastreio também confere o domínio: uma cópia que puxa este arquivo do nosso servidor volta para o site real
   const guardaJs = seg && seg.guarda() ? seg.guarda().replace(/^<script[^>]*>|<\/script>$/g, '') + '\n' : '';
   const rastreio = () => `${guardaJs}(function(){
+if(/[?&]app=ios\\b/.test(location.search)){window.rastrear=function(){};window.preferenciasCookies=function(){};return} // página aberta de dentro do app do iPhone: não rastreia
 if(window.__rastreioIniciado)return;window.__rastreioIniciado=1; // carregado de novo (SPA): não repete o aviso nem o rastreio
 var C=${JSON.stringify({ pixel: PIXEL, ga: GA, gtm: GTM, aw: AW, awg: AW_GEROU, awc: AW_CLIQUE, capi: !!CAPI, dom: /\./.test(DOM_COOKIE) && !/^[\d.]+$/.test(DOM_COOKIE) ? DOM_COOKIE : '' })};
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;
@@ -236,7 +246,12 @@ else{
 // dentro do app o aviso nunca aparece (a pessoa já viu no site): só usa a escolha guardada na conta, se houver
 try{fetch('/api/cookies',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){var c=j&&j.escolha;if(c==='sim'||c==='nao')guardaEscolha(c)}).catch(function(){})}catch(e){}}
 })();`;
-  app.get(['/rastreio.js', '/pixel.js'], (_req, res) => res.type('application/javascript').set('Cache-Control', 'public, max-age=600').send(rastreio()));
+  app.get(['/rastreio.js', '/pixel.js'], (req, res) => {
+    res.type('application/javascript').vary('User-Agent');
+    // app do iPhone: sem Pixel nem Google Analytics (a Apple exige permissão de rastreamento; preferimos não rastrear)
+    if (/\bSuaEscalaiOS\b/.test(req.get('user-agent') || '')) return res.set('Cache-Control', 'no-store').send('window.rastrear=function(){};window.preferenciasCookies=function(){};');
+    res.set('Cache-Control', 'public, max-age=600').send(rastreio());
+  });
 
   // ---------- compra direto do servidor para a Meta (não perde venda por bloqueador de anúncio) ----------
   const h256 = v => crypto.createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex');

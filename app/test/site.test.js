@@ -28,6 +28,13 @@ test('site público pronto para busca, anúncios e LGPD', { skip: pular }, async
     const r = await get(u);
     assert.equal(r.status, 200, u); assert.ok(r.txt.includes('<link rel="canonical"'), u); assert.ok(!r.txt.includes('{{'), u);
   }
+  // abertas de dentro do app do iPhone: mesmo texto, sem medição de anúncio, sem atendimento de vendas e sem caminho para a página de vendas
+  for (const u of ['/ajuda', '/privacidade', '/termos', '/excluir-conta']) {
+    const r = await get(u + '?app=ios');
+    assert.equal(r.status, 200, u); assert.ok(r.txt.includes('<h1'), u);
+    for (const x of ['/rastreio.js', 'data-modo', "dataset.modo='site'", 'href="/"', 'href="/app', 'kiwify', 'onclick="preferenciasCookies']) assert.ok(!r.txt.includes(x), `${u} no iPhone ainda tem ${x}`);
+    assert.ok(!/href="\/(ajuda|termos|privacidade|excluir-conta)["#]/.test(r.txt), u + ': os links entre as páginas continuam na versão do iPhone');
+  }
   const obr = await get('/obrigado');
   assert.ok(obr.txt.includes('noindex') && !obr.txt.includes('rel="canonical"') && !obr.txt.includes("rastrear('Purchase'"));
 

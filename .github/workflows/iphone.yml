@@ -1,0 +1,87 @@
+# App do iPhone: confere se compila num Mac da nuvem e tira as telas no simulador, com uma empresa de demonstração
+# num servidor montado ali mesmo (nunca o de produção). Não assina nem envia nada à Apple.
+name: App do iPhone
+on:
+  push:
+    paths: ["ios/**", "!ios/*.md", "app/public/ios.js", "app/apple.js", ".github/workflows/iphone.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write # só para o ramo telas-iphone
+concurrency: { group: "iphone-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  compila:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: postgres://localhost:5432/escala
+      WEBHOOK_TOKEN: tk-demo
+      ADMIN_PASS: adm-demo
+      SESSION_SECRET: segredo-demo
+      APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: Conferir o certificado raiz da Apple usado para validar as compras
+        run: |
+          curl -fsS https://www.apple.com/certificateauthority/AppleRootCA-G3.cer -o "$RUNNER_TEMP/raiz.cer"
+          DA_APPLE=$(openssl x509 -inform der -in "$RUNNER_TEMP/raiz.cer" -noout -fingerprint -sha256 | sed 's/.*=//; s/://g')
+          NOSSO=$(node -p "require('./app/apple.js').RAIZ_APPLE")
+          echo "Apple: $DA_APPLE"; echo "app:   $NOSSO"; test "$DA_APPLE" = "$NOSSO"
+      - name: Compilar para iPhone, como vai para a loja (sem assinar)
+        run: xcodebuild -project ios/SuaEscala.xcodeproj -scheme SuaEscala -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Compilar para o simulador
+        run: xcodebuild -project ios/SuaEscala.xcodeproj -scheme SuaEscala -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGN_IDENTITY=- build -quiet
+      - name: Servidor de demonstração
+        run: |
+          brew list postgresql@16 >/dev/null 2>&1 || brew install -q postgresql@16
+          export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
+          initdb -D "$RUNNER_TEMP/pg" --auth=trust >/dev/null && pg_ctl -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start && createdb escala
+          (cd app && npm ci --no-audit --no-fund && PORT=3000 APPLE_COBRANCA=1 nohup node server.js > "$RUNNER_TEMP/servidor.log" 2>&1 & echo $! > "$RUNNER_TEMP/pid")
+          for i in $(seq 90); do curl -fs localhost:3000/api/config >/dev/null && break; sleep 1; done
+          node ios/telas/demo.js > "$RUNNER_TEMP/sid"
+      - name: Telas no simulador
+        run: |
+          mkdir -p telas
+          APARELHO=$(xcrun simctl list devices available -j | node -e 'const d=Object.values(JSON.parse(require("fs").readFileSync(0)).devices).flat();const a=d.filter(x=>/^iPhone.*Pro Max/.test(x.name)).pop()||d.find(x=>/^iPhone/.test(x.name));console.error(a.name);console.log(a.udid)')
+          xcrun simctl boot "$APARELHO"; xcrun simctl bootstatus "$APARELHO" -b
+          xcrun simctl status_bar "$APARELHO" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$APARELHO" "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/SuaEscala.app
+          export SIMCTL_CHILD_SUA_ESCALA_URL=http://localhost:3000 SIMCTL_CHILD_SUA_ESCALA_SESSAO="$(cat "$RUNNER_TEMP/sid")"
+          tira() { SIMCTL_CHILD_SUA_ESCALA_TELA="$2" xcrun simctl launch --terminate-running-process "$APARELHO" com.suaescala5x2.app; sleep "${3:-9}"; xcrun simctl io "$APARELHO" screenshot "telas/$1.png"; }
+          export SIMCTL_CHILD_SUA_ESCALA_PRECOS='com.suaescala5x2.app.mensal=R$ 19,90;com.suaescala5x2.app.anual=R$ 97,90'
+          tira 0-abertura inicio 25
+          tira 1-inicio inicio
+          tira 2-dia escala
+          tira 3-semana escala/semana
+          tira 4-mes escala/mes
+          tira 5-equipe colaboradores
+          tira 6-relatorios relatorios
+          tira 7-conta conta
+          tira 8-escalinha escalinha
+          tira 9-plano plano
+          export SIMCTL_CHILD_SUA_ESCALA_JS='autorizaIA()';              tira 11-autorizar-ia escalinha 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='folhaExportar()';           tira 12-enviar escala/semana 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='baixar(new Blob(["Ana;Folga"],{type:"text/csv"}),"escala-loja-centro.csv")'; tira 13-compartilhar escala/semana 13
+          export SIMCTL_CHILD_SUA_ESCALA_JS='imprimirSems([Object.assign({},semana.escala,{linhas:semanaDados()})])';  tira 14-imprimir escala/semana 15
+          export SIMCTL_CHILD_SUA_ESCALA_JS='document.querySelector("#tExcluir").scrollIntoView()'; tira 15-excluir conta 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='document.querySelector("#plRenovar").scrollIntoView({block:"center"})'; tira 17-comprar plano 11
+          export SIMCTL_CHILD_SUA_ESCALA_JS='abreTesteGratis();setTimeout(function(){document.querySelector("#tgVer").click()},3000)'; tira 18-teste-gratis inicio 14
+          export SIMCTL_CHILD_SUA_ESCALA_JS='location.href="/privacidade"'; tira 19-privacidade conta 14
+          unset SIMCTL_CHILD_SUA_ESCALA_JS
+          tira 16-semana-de-novo escala/semana
+          kill "$(cat "$RUNNER_TEMP/pid")" || true; pkill -f "node server.js" || true
+          tira 10-sem-internet escala 14
+          xcrun simctl spawn "$APARELHO" log show --last 6m --predicate 'process == "SuaEscala" AND eventMessage CONTAINS "SUAESCALA"' --style compact | tail -20
+      - name: Guardar as telas no ramo telas-iphone, no tamanho que a App Store pede
+        run: |
+          cp -R telas "$RUNNER_TEMP/cheias"
+          git switch -q --orphan telas-iphone
+          git add telas && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Telas do app do iPhone (${GITHUB_SHA::8})"
+          git push -qf origin telas-iphone
+      - name: Registro do servidor, se algo falhar
+        if: failure()
+        run: tail -50 "$RUNNER_TEMP/servidor.log" "$RUNNER_TEMP/pg.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: telas-iphone, path: "${{ runner.temp }}/cheias", if-no-files-found: ignore }

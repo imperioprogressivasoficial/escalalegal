@@ -56,5 +56,5 @@
       }, function () { return []; });
     });
   }
-  window.Play = { pronto: pronto, preco: preco, comprar: comprar, recuperar: recuperar };
+  window.Play = { loja: 'Google Play', rota: '/api/play/', pronto: pronto, preco: preco, comprar: comprar, recuperar: recuperar };
 })();

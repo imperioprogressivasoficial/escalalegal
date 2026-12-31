@@ -50,6 +50,12 @@ services:
       # compra pelo Google Play no app Android (android/COBRANCA-GOOGLE-PLAY.md)
       GOOGLE_PLAY_SA_JSON: ${GOOGLE_PLAY_SA_JSON:-}
       PLAY_TESTE_EMAILS: ${PLAY_TESTE_EMAILS:-}
+      # app do iPhone: compra pela App Store e avisos (desligados enquanto vazios)
+      APPLE_COBRANCA: ${APPLE_COBRANCA:-}
+      APPLE_SANDBOX_EMAILS: ${APPLE_SANDBOX_EMAILS:-}
+      APNS_CHAVE_P8: ${APNS_CHAVE_P8:-}
+      APNS_CHAVE_ID: ${APNS_CHAVE_ID:-}
+      APPLE_TIME_ID: ${APPLE_TIME_ID:-}
     depends_on:
       db: { condition: service_healthy }
     healthcheck:

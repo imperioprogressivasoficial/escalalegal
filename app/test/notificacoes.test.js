@@ -29,6 +29,15 @@ test('notificações: escopo por empresa, papel e sem repetir', { skip: pular },
   const a = await dono('a'), b = await dono('b');
   ids.push(a.id, b.id);
 
+  // iPhone: o código do aparelho fica com quem está logado; se outra pessoa entra no mesmo aparelho, passa para ela
+  const codigo = 'ab'.repeat(32), donoDoAparelho = async () => (await pool.query('select usuario_id from push_inscricoes where endpoint=$1', ['apns:' + codigo])).rows.map(x => x.usuario_id);
+  assert.equal((await chama('/api/push/iphone', { method: 'POST', cookie: a.cookie, body: { codigo: 'x' } })).status, 400);
+  assert.equal((await chama('/api/push/iphone', { method: 'POST', cookie: a.cookie, body: { codigo } })).status, 200);
+  assert.equal((await chama('/api/push/iphone', { method: 'POST', cookie: b.cookie, body: { codigo } })).status, 200);
+  assert.deepEqual(await donoDoAparelho(), [b.id]);
+  await chama('/api/push/sair', { method: 'POST', cookie: b.cookie, body: { endpoint: 'apns:' + codigo } });
+  assert.deepEqual(await donoDoAparelho(), []);
+
   // A monta a escala: vira notificação de A
   const r = await chama('/api/onboarding', { method: 'POST', cookie: a.cookie, body: { unidade: { nome: 'Loja A', setor: 'varejo' },
     pessoas: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu'].map(nome => ({ nome })), inicio: '2027-03-01', semanas: 2 } });

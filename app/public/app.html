@@ -36,7 +36,7 @@
 </style>
 <script src="/sem-zoom.js?v=1"></script>
 <meta name="theme-color" content="#071d41">
-<script>(function(){var a=false;try{if(/[?&]origem=android\b/.test(location.search)||document.referrer.indexOf('android-app://')===0)localStorage.setItem('appAndroid','1');a=localStorage.getItem('appAndroid')==='1'}catch(e){a=/[?&]origem=android\b/.test(location.search)}window.APP_ANDROID=a;if(a)document.documentElement.classList.add('app-android')})()</script>
+<script>(function(){var a=false;try{if(/[?&]origem=android\b/.test(location.search)||document.referrer.indexOf('android-app://')===0)localStorage.setItem('appAndroid','1');a=localStorage.getItem('appAndroid')==='1'}catch(e){a=/[?&]origem=android\b/.test(location.search)}window.APP_ANDROID=a;var i=/\bSuaEscalaiOS\b/.test(navigator.userAgent);window.APP_IOS=i;window.APP_LOJA=a||i;var c=document.documentElement.classList;if(a)c.add('app-android');if(i)c.add('app-ios');if(a||i)c.add('app-loja')})()</script>
 <script>try{var t=localStorage.getItem('tema');if(t==='escuro'||t==='auto')document.documentElement.dataset.tema=t}catch(e){}</script>
 <meta name="robots" content="noindex">
 <meta name="description" content="Sua Escala 5x2: a escala da sua equipe dentro da nova lei.">
@@ -849,7 +849,7 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 .opcoes input{display:none}
 .opcoes label:has(input:checked){border-color:var(--azul);background:var(--azul-claro)}
 .impressao{display:none}
-.app-android .ent-comprar{display:none!important}
+.app-loja .ent-comprar{display:none!important}
 .q-nomes{display:grid;gap:14px;margin-top:6px}.q-nomes-fn{display:grid;gap:8px}.q-nomes-fn .jn-tit{margin:0}.q-nome{width:100%}
 .q-reg{display:grid;gap:8px;margin-top:6px}.q-reg-l{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--linha,#dfe3ea);border-radius:12px}.q-reg-l span{display:grid;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}.q-reg-l small{font-weight:500;opacity:.7;font-size:.78rem}.q-reg-l select{width:auto;max-width:56%;margin:0}
 .q-reg-fn{margin-top:14px}.q-reg-tit{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.q-reg-tit b{font-family:var(--titulo,inherit)}
@@ -2487,6 +2487,8 @@ body.pg-escalinha #principal{max-width:1180px}
 .tabela-escala th.cab-dia:hover .cad-dia{color:#1351b4;border-color:#cdd6e4;background:#fff}
 .cad-dia.fechado{color:#b42318;background:#fdecea;border-color:#f5c2bd}
 .cad-dia.sugere{color:#7a5a00;background:#fff4c2;border-color:#f3d36b}
+/* celular: a coluna do dia é estreita; o nome do feriado aparece ao tocar no dia */
+@media screen and (max-width:700px){.tabela-escala thead .fer-nome,.tabela-escala .cad-dia.sugere b{display:none}}
 @media print{.cad-dia{display:none}}
 .eshc-wrap{position:relative;display:grid;grid-template-columns:250px minmax(0,1fr);gap:0;height:calc(100dvh - 130px);min-height:420px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;overflow:hidden}
 .eshc-lado{display:flex;flex-direction:column;background:#f4f7fb;border-right:1px solid #e3e8f0;min-height:0}
@@ -2892,6 +2894,7 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-bal{display:none!important}
         <button class="btn cheio sec" style="margin-top:16px">Trocar senha</button>
         <p class="erro" id="erroSenhaConta"></p>
       </form>
+      <section class="cartao hide" id="mcIphone" style="margin-top:12px"></section>
       <section class="cartao" style="margin-top:12px" aria-labelledby="tExcluir">
         <h3 id="tExcluir">Excluir minha conta</h3>
         <p class="dica" style="margin:6px 0 12px">Apaga o seu login, a empresa, a equipe e as escalas. Não dá para desfazer.</p>
@@ -2936,18 +2939,19 @@ body.pg-escalinha .sp-fab,body.pg-escalinha .sp-bal{display:none!important}
 <script src="/ooxml.js?v=37"></script>
 <script src="/exportar.js?v=73"></script>
 <script src="/aula.js?v=42"></script>
-<script src="/extras.js?v=39"></script>
+<script src="/extras.js?v=40"></script>
 <script src="/atualizando.js?v=2"></script>
 <script src="/feriados-ico.js?v=2"></script>
-<script src="/inicio.js?v=131"></script>
+<script src="/inicio.js?v=133"></script>
 <script src="/materiais-personalizados.js?v=5"></script>
-<script src="/extras-materiais.js?v=43"></script>
-<script src="/play.js?v=1"></script>
-<script src="/app.js?v=147"></script>
-<script src="/escalinha.js?v=4"></script>
+<script src="/extras-materiais.js?v=44"></script>
+<script src="/play.js?v=2"></script>
+<script src="/ios.js?v=1"></script>
+<script src="/app.js?v=149"></script>
+<script src="/escalinha.js?v=5"></script>
 <script src="/relatorios.js?v=2"></script>
 <script src="/colaborador.js?v=2"></script>
-<script src="/teste.js?v=2"></script>
-<script src="/suporte.js?v=16" defer></script>
+<script src="/teste.js?v=4"></script>
+<script src="/suporte.js?v=18" defer></script>
 </body>
 </html>

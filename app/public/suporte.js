@@ -17,7 +17,7 @@
     zapTexto: 'Uma pessoa da nossa equipe responde pelo WhatsApp. A mensagem já vai pronta com a sua dúvida.', zapBotao: 'Falar com uma pessoa no WhatsApp',
     mensagem: '/api/atendimento/mensagem', chamado: '/api/atendimento/chamado', max: 800,
   } : {
-    chave: 'sp-', faq: '/suporte/faq.js?v=8', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
+    chave: 'sp-', faq: '/suporte/faq.js?v=9', global: 'SuporteFAQ', fab: 'Ajuda', fabAria: 'Ajuda: dúvidas frequentes e suporte',
     tit: 'Escalinha', sub: 'Dúvidas frequentes da Sua Escala 5x2', titChat: 'Escalinha', busca: 'Busque: trocar folga, férias, contador…',
     conversar: 'Conversar com a Escalinha', ola: 'Oi! Sou a Escalinha. Escreva sua dúvida ou toque numa pergunta aqui embaixo.',
     zapTexto: 'Uma pessoa do suporte continua o atendimento pelo WhatsApp. A mensagem já vai pronta com o seu nome, a empresa e a dúvida.', zapBotao: 'Falar com o suporte no WhatsApp',
@@ -345,7 +345,7 @@
       h += `<p class="sp-tit">${achados.length ? 'Resultados' : 'Nada encontrado'}</p>`;
       h += achados.length ? `<div class="sp-cat"><div class="sp-lista" style="border:0">${achados.map(htmlPergunta).join('')}</div></div>` : `<p class="sp-vazio">Não achamos essa dúvida na lista. ${SITE ? 'O atendimento pode ajudar.' : 'Pergunte para a Escalinha na aba Conversar.'}</p>`;
     } else {
-      h += '<p class="sp-tit">Dúvidas frequentes</p>' + FAQ.CATEGORIAS.map(c => {
+      h += '<p class="sp-tit">Dúvidas frequentes</p>' + CATS().map(c => {
         const ab = abertaCat === c.id;
         return `<div class="sp-cat"><button type="button" data-cat="${esc(c.id)}" aria-expanded="${ab}" aria-controls="spc-${esc(c.id)}"><span><b>${esc(c.nome)}</b><small>${esc(c.resumo)}</small></span><span class="sp-seta" aria-hidden="true">›</span></button>
           ${ab ? `<div class="sp-lista" id="spc-${esc(c.id)}">${c.perguntas.map(htmlPergunta).join('')}</div>` : ''}</div>`;
@@ -396,7 +396,9 @@
   }
   // perguntas prontas: a resposta sai na hora, da lista de dúvidas, sem esperar o assistente
   const POPULARES = ['trocar-folga', 'ausencia', 'publicar', 'folga-fixa-sumiu', 'banco-ponto', 'contador'];
-  const todasQ = () => FAQ.CATEGORIAS.flatMap(c => c.perguntas);
+  // no app do iPhone o faq.js já tira ou troca o que não vale lá (instalar pelo navegador, compra fora da App Store)
+  const CATS = () => FAQ.CATEGORIAS;
+  const todasQ = () => CATS().flatMap(c => c.perguntas);
   const populares = () => POPULARES.map(id => todasQ().find(q => q.id === id)).filter(Boolean);
   function respondeFaq(id) {
     const q = todasQ().find(x => x.id === id); if (!q || ocupado) return;
@@ -415,6 +417,7 @@
   async function enviar(texto) {
     texto = String(texto || '').trim();
     if (!texto || ocupado) return;
+    if (!SITE && typeof autorizaIA === 'function' && !(await autorizaIA())) return;
     const ta = painel.p.querySelector('#spTexto'); ta.value = ''; ta.style.height = ''; sugere('');
     const historico = msgs.filter(m => !m.aviso).slice(-12).map(m => ({ de: m.de, texto: m.texto }));
     msgs.push({ de: 'cliente', texto }); ocupado = true; salvaConversa(); desenha(); vivo('O assistente está escrevendo.');

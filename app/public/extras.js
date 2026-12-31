@@ -5,7 +5,7 @@ let pedidoInstalar = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
 window.addEventListener('appinstalled', () => { gravar('instalado', '1'); toast('Pronto! O ícone está na sua tela inicial.'); });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-const naTelaInicial = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const naTelaInicial = () => !!window.APP_IOS || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ehIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ehAndroid = () => /android/i.test(navigator.userAgent);
 const ehCelular = () => ehIphone() || ehAndroid();

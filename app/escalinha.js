@@ -157,7 +157,8 @@ module.exports = function escalinha({ app, q, erro, limpa, L, soDono, limite, CI
     try {
       const r = await chamaN8n(url, { conversa_id: `${req.u.id}-${req.conta.id}-${conversa}`, mensagem, contexto: await contexto(req.conta.id, req.conta.empresa),
         historico: historicoTxt(antes), memoria: await memoria(req.u.id, req.conta.id, conversa),
-        conhecimento: require('./suporte/escalinha-conhecimento.js').conhecimento() }, E, 60000);
+        conhecimento: require('./suporte/escalinha-conhecimento.js').conhecimento()
+          + (/\bSuaEscalaiOS\b/.test(req.get('user-agent') || '') ? '\n- Quem pergunta está no aplicativo do iPhone: a compra e a renovação são só pela App Store, em Menu → Minha Escala 5x2 → Meu plano. Não cite preço, Pix, cartão, cupom, indicação nem compra pelo site.' : '') }, E, 60000);
       const resposta = String(r?.resposta || '').slice(0, 8000).trim();
       if (!resposta) throw new Error('vazio');
       const msgs = [...antes, { de: 'eu', t: mensagem.slice(0, 6000) }, { de: 'ela', t: resposta }].slice(-80);
